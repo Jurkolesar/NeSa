@@ -79,9 +79,9 @@ def rank(finding: dict, tower: dict, weather: dict) -> dict:
         reasons.append("manual review required")
 
     if defect != "none" or review:
-        age = tower["age"]
+        age = tower.get("age")
         repairs = len(tower["history"])
-        if age >= 20:
+        if age is not None and age >= 20:
             score += 10 if age >= 40 else 5
             reasons.append(f"tower age {age} years")
         if repairs:
