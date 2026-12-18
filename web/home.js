@@ -13,7 +13,10 @@
     }
   });
   function updateHeader() {
-    $('header').classList.toggle('solid', scrollY > 30);
+    $('header').classList.toggle('solid', scrollY > 38);
+    const progress = Math.min(1, scrollY / innerHeight);
+    $('#field').style.transform = `scale(${1 + progress * 1.35})`;
+    $('#field').style.opacity = 1 - progress;
   }
   window.addEventListener('scroll', updateHeader, {passive: true});
   updateHeader();
@@ -53,6 +56,7 @@
   let selected;
   const gust = $('#gust');
   const weather = $('#weather');
+  const forecast = $('#forecast');
   const presets = document.querySelectorAll('.presets button');
   function rank() {
     // Same thresholds as vision/rank.py for these fixtures: one prior repair,
@@ -71,8 +75,10 @@
       'Within the gust threshold. Site clearance still required.';
     if (storm !== (weather.getAttribute('aria-pressed') === 'true')) {
       weather.setAttribute('aria-pressed', storm);
+      forecast.setAttribute('aria-pressed', storm);
+      forecast.querySelector('span').textContent = storm ? 'Clear storm' : 'Simulate storm';
       weather.querySelector('use').setAttribute('href', storm ? '#storm' : '#night');
-      $('.hero').dispatchEvent(new CustomEvent('forecast', {detail: {storm}}));
+      $('#grid').dispatchEvent(new CustomEvent('forecast', {detail: {storm}}));
     }
     presets.forEach(button => button.setAttribute('aria-pressed', Number(button.dataset.gust) === speed));
     const priority = review ? 'Review within 1 day' : `Repair target: ${risk >= 75 ? '1 day' : '3 days'}`;
@@ -85,7 +91,7 @@
       rank();
     };
   }
-  weather.onclick = () => {
+  forecast.onclick = weather.onclick = () => {
     gust.value = gust.valueAsNumber > 50 ? 20 : 75;
     rank();
   };

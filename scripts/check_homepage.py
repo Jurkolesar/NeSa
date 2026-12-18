@@ -3,6 +3,22 @@
 from playwright.sync_api import expect, sync_playwright
 
 
+def check_motion(browser):
+    page = browser.new_page(viewport={"width": 1440, "height": 900})
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.goto("http://127.0.0.1:8765/")
+    expect(page.locator("#stage")).to_have_text("risk assessment", timeout=15000)
+    page.locator("#motion").click()
+    expect(page.locator("#stage span")).to_have_css("opacity", "1")
+    for name in ("outage planning", "crew dispatch", "grid inspections"):
+        page.locator("#trace").click()
+        expect(page.locator("#stage")).to_have_text(name)
+    assert not errors, errors
+    page.close()
+    print("Animated and manual stages passed")
+
+
 def check(browser, width, height):
     page = browser.new_page(viewport={"width": width, "height": height}, reduced_motion="reduce")
     errors = []
@@ -12,7 +28,10 @@ def check(browser, width, height):
     page.on("request", lambda r: errors.append(r.url) if r.method == "POST" else None)
     page.goto("http://127.0.0.1:8765/")
     get = page.locator
-    expect(get("#title")).to_have_text("Elostirion")
+    expect(get(".wordmark")).to_have_text("Elostirion")
+    expect(get("#stage")).to_have_text("grid inspections")
+    get("#trace").click()
+    expect(get("#stage")).to_have_text("risk assessment")
     assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
     expect(get("#motion")).to_have_attribute("aria-label", "Play animation")
     get("#motion").click()
@@ -26,6 +45,11 @@ def check(browser, width, height):
 
     get("#weather").click()
     expect(get("#weather")).to_have_attribute("aria-pressed", "true")
+    get('.horizon a').click()
+    expect(get("#forecast")).to_have_attribute("aria-pressed", "true")
+    get("#forecast").click()
+    expect(get("#weather")).to_have_attribute("aria-pressed", "false")
+    get("#forecast").click()
     get(".pin").first.click()
     expect(get("#viewer")).to_be_visible()
     expect(get("#reading")).to_have_text("Risk 97 / 100")
@@ -71,7 +95,12 @@ def check(browser, width, height):
     expect(get("#download")).not_to_be_visible()
 
     get("header .brand").click()
-    get("#listen").click()
+    if get("#listen").is_visible():
+        get("#listen").click()
+    else:
+        get("#menu").click()
+        get('nav a[href="#voice"]').click()
+        get("#toggle").click()
     page.wait_for_function("document.querySelector('audio').currentTime > 0.1")
     get("#rate").click()
     expect(get("#rate")).to_have_text("1.5×")
@@ -93,5 +122,6 @@ def check(browser, width, height):
 if __name__ == "__main__":
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
+        check_motion(browser)
         for viewport in [(1366, 768), (800, 950), (390, 844), (320, 670)]:
             check(browser, *viewport)
