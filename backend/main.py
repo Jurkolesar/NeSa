@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from backend.access import authorize, paid_enabled
+from backend.assignments import router as assignments
 from backend.calls import enabled
 from backend.calls import router as calls
 from backend.dispatcher import references, window
@@ -57,6 +58,7 @@ app.include_router(router)
 app.include_router(dispatcher)
 app.include_router(resources)
 app.include_router(calls)
+app.include_router(assignments)
 app.post("/pipeline", status_code=202)(pipeline)
 
 
@@ -149,6 +151,7 @@ def dashboard(request: Request):
     return {
         **shared,
         "demo": db.demo,
+        "proposals": list(state.get("proposals", {}).values()),
         "calls_enabled": enabled() and bool(os.getenv("LIVEKIT_PUBLIC_URL")),
         "mode": state["mode"],
         "running": bool(state["job"]),

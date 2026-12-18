@@ -123,3 +123,20 @@ class CallsTest(unittest.TestCase):
         self.provider.room.delete_room.assert_awaited_once()
         self.assertNotIn("incoming_call", self.office.get("/events?once=true").text)
         self.assertNotIn(self.secret, str(self.store.read()))
+
+    def test_office_proposal_to_dispatch(self):
+        body = {**self.ref, "technician_id": "TECH-02"}
+        proposal = self.field.post("/propose_assignment", json=body).raise_for_status().json()
+        ref = {"proposal_id": proposal["proposal_id"]}
+        self.assertEqual(self.field.post("/approve_assignment", json=ref).status_code, 403)
+        self.assertNotIn("proposals", self.field.get("/dashboard").json())
+        self.assertEqual(self.office.get("/dashboard").json()["proposals"], [proposal])
+        self.office.post("/approve_assignment", json=ref).raise_for_status()
+        call = {**self.ref, "kind": "dispatch", "person_id": "TECH-02"}
+        wrong = self.field.post("/calls", json={**call, "person_id": "TECH-01"})
+        self.assertEqual(wrong.status_code, 409)
+        created = self.office.post("/calls", json=call).raise_for_status().json()
+        saved = self.office.get("/dashboard").json()["proposals"][0]
+        self.assertEqual(saved["call_id"], created["call_id"])
+        self.assertEqual(saved["status"], "approved")
+        self.dispatch.assert_awaited_once()

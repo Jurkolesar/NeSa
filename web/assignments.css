@@ -1,0 +1,15 @@
+.assignments {grid-column:1/-1;margin-bottom:20px;overflow-wrap:anywhere}
+.assignments .section-head {flex-wrap:wrap;gap:14px}
+.assignments ul {list-style:none;margin:0;padding:0}
+.assignments li,.assignments>p {padding:17px 23px;border-top:1px solid var(--line)}
+.assignments li {display:flex;align-items:center;justify-content:space-between;gap:16px}
+.assignments li>div {min-width:0}
+.assignments button {flex:none;white-space:normal;padding-block:10px}
+.assignments p {margin:0;color:var(--muted)}
+.assignments li p {margin-top:4px}
+.assignments small {display:block;margin-top:6px;color:var(--link)}
+.assignments [role="alert"] {color:#ffad94}
+@media (max-width:640px) {
+  .assignments li {flex-direction:column;align-items:stretch;padding:16px}
+  .assignments button {width:100%}
+}

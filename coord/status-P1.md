@@ -1,6 +1,7 @@
 # P1 status
 
 - Current task: LiveKit calls, worker page, assignment proposals, close-ups, weather and video. New route contracts published first. Default demo restoration for the hackathon; operational mode isolated via ELO_WORKSPACE=operational. No change to deployed release 9328349 yet.
+- Done: POST /propose_assignment (Bearer), /approve_assignment (office only), dashboard decision panel and retryable per-order dispatch. 15 proposal, dispatch and scoped-call checks passed. A proposal cannot accept work on a technician's behalf.
 - Done: Worker invitation page and manager ring event intake. Verified actual room and explicit manager job metadata on isolated local LiveKit server, plus 21 field/call tests. No connected voice worker or cloud call verified.
 - Done: Demo default and append-only uploads, POST /calls and /worker_access, scoped GET /call_token and /events. Tested 34 cases including actual LiveKit SDK token grants, mocked network dispatch, worker isolation, failure handling and field compatibility. Browser clients require LIVEKIT_PUBLIC_URL as their public WSS endpoint.
 - What you need from the other person: Could you confirm availability of LiveKit agents named manager, dispatcher and field and the proposed metadata and closeup fields? This checkout has no configured LiveKit credentials.

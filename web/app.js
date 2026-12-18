@@ -153,6 +153,9 @@ function inspections() {
 }
 
 function approval(o) {
+  if (o.status==='pending' && data.proposals.some(p=>p.work_order_id===o.id && p.status==='pending')) {
+    return link('orders/pending','Návrh agenta');
+  }
   return o.status === 'pending' ? `<button class="primary compact" data-action="approve" data-id="${esc(o.id)}" ${data.running?'disabled':''}>${icon('check',16)} Approve</button>` : '';
 }
 
@@ -291,7 +294,8 @@ function render() {
   const progress = data.running || ['failed','error'].includes(p?.stage) || (page==='inspections' && p) ? `<div class="progress" role="status">
     <b>${esc((p?.stage || 'Starting').replaceAll('_',' ').replace(/^./,c=>c.toUpperCase()))}</b> · ${p?.stage==='ranking' ? 'Checking forecasts' : esc(p?.message || 'Inspecting photos…')}
     ${data.running && p?.total ? ` · ${esc(p.completed)}/${esc(p.total)}<progress aria-label="Photos processed" max="${esc(p.total)}" value="${esc(p.completed)}"></progress>`:''}</div>` : '';
-  main.innerHTML = lead + progress + (home ? overview() : {inspections,orders,calls,reports,resources}[page]());
+  const proposals = page==='orders' || (home && data.proposals.length) ? assignmentPanel() : '';
+  main.innerHTML = lead + progress + proposals + (home ? overview() : {inspections,orders,calls,reports,resources}[page]());
 }
 
 function modal(title, content, wide=false) {

@@ -173,6 +173,11 @@ def start_call(store, body, key=None):
     details["expires_at"] = expiry(120)
     with store.edit() as state:
         state["calls"][cid].update(status="ringing", expires_at=details["expires_at"])
+        if body.kind == "dispatch":
+            pid = state["logs"][body.work_order_id].get("assignment_proposal")
+            proposal = state.get("proposals", {}).get(pid)
+            if proposal and proposal["technician_id"] == body.person_id:
+                proposal["call_id"] = cid
         state.emit("incoming_call", f"{caller} → {body.person_id}", body.work_order_id)
         state["events"][-1].update(details)
     return details

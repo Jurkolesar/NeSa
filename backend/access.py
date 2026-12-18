@@ -54,6 +54,7 @@ FIELD_POST = {
     "/close_work_order",
     "/call_transcript",
     "/calls",
+    "/propose_assignment",
 }
 
 
