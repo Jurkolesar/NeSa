@@ -1,6 +1,7 @@
 # P1 status
 
 - Current task: Office cutover ready on the feature branch. Production still on previous release pending approval.
+- Done (public website): Combined the violet walkthrough with main's dashboard and field updates. The office reuses the compact static landscape without public demo controls. Verified 68 backend and vision tests, motion and browser checks at four sizes, and both canvas layers in an empty operational workspace. Files: web/{index.html,home.css,home.js,assets/grid.svg,landscape.js}, scripts/check_homepage.py. No website blockers or contract changes.
 - Done: 65 tests, desktop/mobile checks and PostgreSQL persistence. Office starts empty. Resources → Towers, Technicians, Windows and Stock register operational data; sample runs and simulated calls cannot write to this workspace. Prior tables preserved separately.
 - P2: use actual registered IDs, never assume WO-001 or TECH-01 exists. Field dashboard still returns orders/findings/towers. Dispatch acceptance required before logging work. A 409 on unknown stock means ask office to enter a count. Coordinate active calls before cutover. Earlier notes below refer to historical rehearsal data.
 - Done: Production verified all 16 public paths, audio range playback support, PostgreSQL startup and authentication challenges on /office.html, /dashboard, /events, /app.js and /work_order/WO-001.
