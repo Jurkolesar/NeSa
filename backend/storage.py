@@ -21,6 +21,13 @@ def now():
 
 
 class Workspace(dict):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Pre-merge office builds used maps where the Mazed API uses lists.
+        for old, new in (("calls", "live_calls"), ("proposals", "assignments")):
+            if isinstance(self.get(old), dict):
+                self.setdefault(new, {}).update(self.pop(old))
+
     def emit(self, kind, message, order_id=None):
         self["sequence"] += 1
         event = {
@@ -37,7 +44,7 @@ class Store:
     def __init__(self, folder=DATA, url=None, *, demo=None):
         self.folder = Path(folder)
         self.url = os.getenv("DATABASE_URL") if url is None else url
-        self.demo = os.getenv("ELO_WORKSPACE", "demo") != "operational" if demo is None else demo
+        self.demo = workspace_mode() == "demo" if demo is None else demo
         self._ready = False
         self._init_lock = threading.Lock()
 
@@ -185,4 +192,13 @@ class Store:
             return bytes(row[0]) if row else None
 
 
-store = Store(Path(os.getenv("ELO_DATA_DIR") or DATA))
+def workspace_mode():
+    """ELO_WORKSPACE=demo (default) or operational. Each mode has its own tables,
+    so switching never deletes or overwrites the other workspace."""
+    mode = os.getenv("ELO_WORKSPACE", "").strip().lower() or "demo"
+    if mode not in {"demo", "operational"}:
+        raise RuntimeError("ELO_WORKSPACE must be demo or operational")
+    return mode
+
+
+store = Store(Path(os.getenv("ELO_DATA_DIR") or DATA), demo=workspace_mode() == "demo")

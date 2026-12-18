@@ -1,5 +1,8 @@
 # P1 status
 
+- Integration: `main`'s manager proposal, JPEG comparison, voice forecast, watchdog weather request, people, ring and answer formats retained alongside office calls. Dashboard approval is still required. Verified the 13 Mazed checks and 25 focused compatibility tests. The new worker page takes a private invitation instead of the office password.
+- What you need from the other person: Could we verify the live microphone / camera session with `mazed/run_all.py` on the same LiveKit project? The watchdog owns the dispatch into `weather-{work_order_id}` for its own requests.
+
 - Done: weather monitoring also covers departure for 30 minutes after a fixed/closed report. Full proposal → dispatch → repair → report → weather call test passed without reopening the job. Integrating main's field wire formats and the website update.
 
 - Done: /pipeline and office upload accept a single MP4, MOV or WebM up to 3 MiB. 1 fps with frame_time 0–29 s, standard inference cache and paid opt-in. 27 checks passed, including real MP4/WebM decoding, repeated clips and frame limits. Bundled FFmpeg fallback also passed all three video tests.

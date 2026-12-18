@@ -14,7 +14,14 @@ from fastapi import APIRouter, HTTPException, Request
 from livekit import api
 from pydantic import BaseModel, ConfigDict
 
-from backend.field import Text, guard, lookup, resources
+from backend.field import (
+    OutboundCall,
+    Text,
+    guard,
+    lookup,
+    request_weather_calls,
+    resources,
+)
 from backend.storage import now
 
 router = APIRouter()
@@ -125,8 +132,11 @@ def validate_target(state, body):
             )
 
 
-async def dispatch(call):
-    metadata = json.dumps({k: call[k] for k in ("call_id", "kind", "work_order_id", "person_id")})
+async def dispatch(call, *, reason=None, watchdog=False):
+    meta = {k: call[k] for k in ("call_id", "kind", "work_order_id", "person_id")}
+    if reason:
+        meta["reason"] = reason
+    metadata = json.dumps(meta)
     async with (
         asyncio.timeout(15),
         api.LiveKitAPI(
@@ -141,6 +151,10 @@ async def dispatch(call):
                 departure_timeout=30,
             )
         )
+        if watchdog:
+            # mazed/watchdog.py dispatches the field agent into this room
+            # itself when it receives its legacy {"calls": [...]} response.
+            return
         try:
             await client.agent_dispatch.create_dispatch(
                 api.CreateAgentDispatchRequest(
@@ -154,7 +168,7 @@ async def dispatch(call):
             raise
 
 
-def start_call(store, body, key=None):
+def start_call(store, body, key=None, *, reason=None, watchdog=False):
     """Reserve before network IO; simultaneous retries cannot dispatch twice."""
     if key and len(key) > 150:
         raise HTTPException(422, "Invalid Idempotency-Key")
@@ -163,8 +177,10 @@ def start_call(store, body, key=None):
     details = dict(
         body.model_dump(), call_id=cid, room=f"elo-{cid}", agent_name=agent, caller_name=caller
     )
+    if watchdog:
+        details["room"] = f"weather-{body.work_order_id}"
     with store.edit() as state:
-        calls = state.setdefault("calls", {})
+        calls = state.setdefault("live_calls", {})
         for prior in calls.values():
             same_target = all(prior[k] == v for k, v in body.model_dump().items())
             repeated = key and prior.get("key") == key
@@ -180,20 +196,27 @@ def start_call(store, body, key=None):
         if not enabled():
             raise HTTPException(503, "LiveKit is not configured")
         public_endpoint()
-        calls[cid] = dict(details, status="starting", key=key, expires_at=expiry(30))
+        calls[cid] = dict(
+            details,
+            status="starting",
+            key=key,
+            expires_at=expiry(30),
+            reason=reason,
+            timestamp=now(),
+        )
     try:
-        asyncio.run(dispatch(details))
+        asyncio.run(dispatch(details, reason=reason, watchdog=watchdog))
     except Exception:  # noqa: BLE001 - sanitize all provider errors at this boundary
         with store.edit() as state:
-            state["calls"][cid]["status"] = "failed"
+            state["live_calls"][cid]["status"] = "failed"
             state.emit("call_failed", "LiveKit dispatch failed", body.work_order_id)
         raise HTTPException(502, "LiveKit dispatch failed") from None
     details["expires_at"] = expiry(120)
     with store.edit() as state:
-        state["calls"][cid].update(status="ringing", expires_at=details["expires_at"])
+        state["live_calls"][cid].update(status="ringing", expires_at=details["expires_at"])
         if body.kind == "dispatch":
             pid = state["logs"][body.work_order_id].get("assignment_proposal")
-            proposal = state.get("proposals", {}).get(pid)
+            proposal = state.get("assignments", {}).get(pid)
             if proposal and proposal["technician_id"] == body.person_id:
                 proposal["call_id"] = cid
         state.emit("incoming_call", f"{caller} → {body.person_id}", body.work_order_id)
@@ -202,14 +225,41 @@ def start_call(store, body, key=None):
 
 
 @router.post("/calls")
-def create_call(body: Call, request: Request):
-    return start_call(request.app.state.store, body, request.headers.get("idempotency-key"))
+def create_call(body: Call | OutboundCall, request: Request):
+    db = request.app.state.store
+    if request.state.field and body.kind == "weather":
+        legacy = OutboundCall.model_validate(body.model_dump(exclude_unset=True))
+        result = request_weather_calls(request, legacy)
+        if enabled():
+            for item in result["calls"]:
+                oid = item["work_order_id"]
+                person = item["person_id"]
+                with db.edit() as state:
+                    alerts = state.setdefault("weather_advisories", {})
+                    if alerts.get(oid) == person:
+                        continue
+                    alerts[oid] = person
+                try:
+                    start_call(
+                        db,
+                        Call(kind="weather", work_order_id=oid, person_id=person),
+                        reason=item["reason"],
+                        watchdog=True,
+                    )
+                except HTTPException:
+                    with db.edit() as state:
+                        state["weather_advisories"].pop(oid, None)
+                    raise
+        return result
+    if not isinstance(body, Call):
+        raise HTTPException(422, "Use an explicit target for office calls")
+    return start_call(db, body, request.headers.get("idempotency-key"))
 
 
 @router.get("/call_token")
 def call_token(call_id: str, request: Request):
     state = request.app.state.store.read()
-    record = lookup(state.get("calls", {}), call_id, "call")
+    record = lookup(state.get("live_calls", {}), call_id, "call")
     person = request.state.worker or "MANAGER"
     if person != record["person_id"]:
         raise HTTPException(403, "Call belongs to another person")

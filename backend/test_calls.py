@@ -64,7 +64,7 @@ class CallsTest(unittest.TestCase):
         self.assertFalse(claims["video"].get("roomAdmin"))
         self.assertLessEqual(claims["exp"] - claims["nbf"], 91)
         with self.store.edit() as state:
-            state["calls"][result["call_id"]]["expires_at"] = "2000-01-01T00:00:00Z"
+            state["live_calls"][result["call_id"]]["expires_at"] = "2000-01-01T00:00:00Z"
         self.assertEqual(self.office.get(url).status_code, 410)
 
     def test_worker_scope_and_dispatch(self):
@@ -144,8 +144,15 @@ class CallsTest(unittest.TestCase):
     @patch("backend.forecast.fetch_forecast")
     def test_watch_calls_once_per_adverse_period(self, fetch):
         fetch.return_value = {"tower_id": "T-001", "alert": True}
-        for user in (self.field, self.office):
-            self.assertTrue(user.get("/weather_forecast/T-001").raise_for_status().json()["alert"])
+        self.assertTrue(
+            self.office.get("/weather_forecast/T-001").raise_for_status().json()["alert"]
+        )
+        with patch(
+            "backend.field.half_hour", return_value={"warning": None, "source": "open-meteo"}
+        ):
+            self.assertIsNone(
+                self.field.get("/weather_forecast/T-001").raise_for_status().json()["warning"]
+            )
         self.assertEqual(self.field.post("/weather_watch", json=self.ref).status_code, 403)
         self.office.post("/approve", json=self.ref).raise_for_status()
         self.assertEqual(self.office.post("/weather_watch", json=self.ref).status_code, 409)
@@ -160,6 +167,43 @@ class CallsTest(unittest.TestCase):
         self.assertEqual(job.agent_name, "field")
         self.assertEqual(json.loads(job.metadata)["kind"], "weather")
         self.assertEqual(json.loads(job.metadata)["person_id"], "TECH-01")
+
+    def test_legacy_ring_reaches_the_same_scoped_worker(self):
+        worker = self.worker("TECH-01")
+        self.office.post("/approve", json=self.ref).raise_for_status()
+        body = {**self.ref, "kind": "dispatch", "person_id": "TECH-01", "reason": "Briefing"}
+        ring = self.office.post("/ring", json=body).raise_for_status().json()
+        self.assertEqual(self.office.get("/ringing?person=TECH-01").json()["call"], ring)
+        self.assertIn(ring["id"], worker.get("/events?once=true").text)
+        self.assertEqual(self.field.post("/ring", json=body).status_code, 403)
+        reply = {"call_id": ring["id"], "accept": True}
+        res = self.office.post("/answer", json=reply).raise_for_status().json()
+        self.assertEqual(res["url"], "wss://public.invalid")
+        self.assertEqual(self.office.post("/answer", json=reply).status_code, 409)
+        self.assertIsNone(self.office.get("/ringing?person=TECH-01").json()["call"])
+        self.dispatch.assert_awaited_once()
+
+    def test_watchdog_and_dashboard_share_one_weather_ring(self):
+        worker = self.worker("TECH-01")
+        self.office.post("/approve", json=self.ref).raise_for_status()
+        self.field.post(
+            "/dispatch", json={**self.ref, "accepted": True, "technician_id": "TECH-01"}
+        ).raise_for_status()
+        for check in ("C1", "C2", "C3"):
+            self.field.post(
+                "/log_check", json={**self.ref, "check_id": check, "passed": True}
+            ).raise_for_status()
+        body = {**self.ref, "kind": "weather", "person_id": "TECH-01", "reason": "Strong gusts"}
+        result = self.field.post("/calls", json=body).raise_for_status().json()
+        self.assertEqual(result["calls"][0]["status"], "requested")
+        with patch("backend.forecast.fetch_forecast", return_value={"alert": True}):
+            self.office.post("/weather_watch", json=self.ref).raise_for_status()
+        self.room.assert_awaited_once()
+        self.dispatch.assert_not_awaited()  # The Mazed watchdog dispatches into this room.
+        self.assertIn("weather-WO-001", worker.get("/events?once=true").text)
+        self.assertEqual(
+            json.loads(self.room.await_args.args[0].metadata)["reason"], "Strong gusts"
+        )
 
     def test_worker_closeup_persists_into_report_and_pdf(self):
         from backend.test_closeups import image

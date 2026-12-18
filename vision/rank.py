@@ -44,6 +44,101 @@ def _forecast(tower: dict) -> dict:
     }
 
 
+def warning_from_slots(slots):
+    """First wind or rain hazard whose lead time is 15 to 30 minutes.
+
+    Gusts over 50 km/h, or at least 0.2 mm of rain in that slot. A slot at
+    45 minutes is too far out to page someone off the tower.
+    """
+    for slot in slots:
+        minutes = slot.get("minutes")
+        if not isinstance(minutes, (int, float)) or not 15 <= minutes <= 30:
+            continue
+        gusts = slot.get("gusts_kmh")
+        rain = slot.get("rain_mm")
+        wind = isinstance(gusts, (int, float)) and gusts > 50
+        wet = isinstance(rain, (int, float)) and rain >= 0.2
+        if not wind and not wet:
+            continue
+        kind = "wind_rain" if wind and wet else "wind" if wind else "rain"
+        parts = []
+        if wind:
+            parts.append(f"gusts {gusts:g} km/h")
+        if wet:
+            parts.append(f"rain {rain:g} mm")
+        return {
+            "kind": kind,
+            "minutes": minutes,
+            "gusts_kmh": gusts,
+            "rain_mm": rain,
+            "reason": f"{' and '.join(parts)} expected in about {minutes:g} minutes",
+        }
+    return None
+
+
+def _half_hour_payload(tower, data):
+    current = data["current"]
+    gusts = data["minutely_15"]["wind_gusts_10m"]
+    rain = data["minutely_15"]["precipitation"]
+    slots = [
+        {"minutes": 15 * index, "gusts_kmh": _number(gusts[index], 0), "rain_mm": _number(rain[index], 0)}
+        for index in range(min(len(gusts), len(rain), 3))
+    ]
+    outlook = next((slot for slot in slots if slot["minutes"] == 30), slots[-1] if slots else None)
+    return {
+        "tower_id": tower["id"],
+        "source": "open-meteo",
+        "current": {
+            "wind_kmh": _number(current["wind_speed_10m"], 0),
+            "gusts_kmh": _number(current["wind_gusts_10m"], 0),
+            "rain_mm": _number(current.get("precipitation", 0), 0),
+        },
+        "next_30_min": {
+            "gusts_kmh": None if outlook is None else outlook["gusts_kmh"],
+            "rain_mm": None if outlook is None else outlook["rain_mm"],
+        },
+        "warning": warning_from_slots(slots),
+    }
+
+
+def half_hour(tower: dict) -> dict:
+    """Current wind and the next 30 minutes, plus a 15–30 minute warning."""
+    missing = {
+        "tower_id": tower.get("id"),
+        "source": "unavailable",
+        "current": {"wind_kmh": None, "gusts_kmh": None, "rain_mm": None},
+        "next_30_min": {"gusts_kmh": None, "rain_mm": None},
+        "warning": {
+            "kind": "unavailable",
+            "minutes": None,
+            "gusts_kmh": None,
+            "rain_mm": None,
+            "reason": "Forecast unavailable",
+        },
+    }
+    for attempt in range(2):
+        try:
+            response = httpx.get(
+                "https://api.open-meteo.com/v1/forecast",
+                params={
+                    "latitude": _number(tower["lat"], -90, 90),
+                    "longitude": _number(tower["lon"], -180, 180),
+                    "current": "wind_speed_10m,wind_gusts_10m,precipitation",
+                    "minutely_15": "wind_gusts_10m,precipitation",
+                    "forecast_minutely_15": 3,
+                    "wind_speed_unit": "kmh",
+                    "timezone": "UTC",
+                },
+                timeout=5,
+            )
+            response.raise_for_status()
+            return _half_hour_payload(tower, response.json())
+        except (httpx.HTTPError, LookupError, ValueError, TypeError, OverflowError):
+            if not attempt:
+                time.sleep(0.5)
+    return missing
+
+
 def fetch_weather(tower: dict) -> dict:
     """Current wind and gusts (km/h), humidity (%), temperature (°C) and outlook."""
     for attempt in range(2):

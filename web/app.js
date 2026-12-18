@@ -323,6 +323,12 @@ function reports() {
 
 function render() {
   if (!data) return;
+  const ws = $('#workspace');
+  if (ws && data.workspace) {
+    ws.hidden = false;
+    ws.textContent = data.workspace === 'demo' ? 'Demo workspace' : 'Operational workspace';
+    ws.className = 'workspace ' + data.workspace;
+  }
   const [key,selected] = location.hash.slice(1).split('/');
   page = Object.hasOwn(pages,key) ? key : 'overview';
   filter = page==='resources' ? (Object.hasOwn(resourceTabs,selected) ? selected : 'towers') : selected || 'all';

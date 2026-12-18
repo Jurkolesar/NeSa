@@ -15,7 +15,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from PIL import Image
 from pydantic import BaseModel, ConfigDict, Field
 
-from backend.access import paid_enabled
+from backend import access
 from backend.field import OrderRef, Text, guard, log_for, lookup, receipt, remember
 from backend.storage import now
 from backend.workflow import PROCEDURES
@@ -29,6 +29,11 @@ FORMATS = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp"}
 class Closeup(OrderRef):
     image: str = Field(min_length=1, repr=False)
     call_id: Text | None = None
+
+
+class AgentCloseup(OrderRef):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    image_base64: str = Field(min_length=1, max_length=4_000_000, repr=False)
 
 
 class VisualEvidence(BaseModel):
@@ -62,7 +67,7 @@ def _decode(encoded):
             if photo.width * photo.height > 32_000_000 or getattr(photo, "is_animated", False):
                 raise ValueError("Expected one bounded still image")
             photo.load()
-            return raw, photo.format
+            return raw, photo.format, photo.size
     except (ValueError, OSError, SyntaxError, Image.DecompressionBombError):
         raise HTTPException(422, "Invalid or oversized JPEG, PNG or WebP close-up") from None
 
@@ -77,7 +82,7 @@ def _context(request, state, body):
     ):
         raise HTTPException(403, "Worker invitation expired or replaced")
     if worker or body.call_id:
-        call = state.get("calls", {}).get(body.call_id)
+        call = state.get("live_calls", {}).get(body.call_id)
         if (
             not call
             or call.get("kind") != "field"
@@ -151,15 +156,61 @@ def _inspect(order, raw, fmt):
     }
 
 
+def _agent_comparison(request, body):
+    from backend.field import _closeup_body
+    from vision.inspect import inspect_photo
+
+    if not request.state.field or request.state.worker:
+        raise HTTPException(403, "Field credentials required")
+    raw, fmt, size = _decode(body.image_base64)
+    if fmt != "JPEG":
+        raise HTTPException(422, "JPEG required")
+    state = request.app.state.store.read()
+    order = lookup(state["orders"], body.work_order_id, "work order")
+    fid = order.get("finding_id") or order["id"].replace("WO-", "F-", 1)
+    finding = next((row for row in state["findings"] if row["id"] == fid), None)
+    if not access.paid_enabled():
+        return _closeup_body(order, finding, size)
+    if order["status"] == "pending":
+        # A diagnostic is not a work record: do not claim, persist or advance it.
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "frame.jpg"
+            path.write_bytes(raw)
+            classified = inspect_photo(path)
+    else:
+        evidence = _record(
+            Closeup(work_order_id=order["id"], image=body.image_base64), request, raw, fmt
+        )
+        # Translate the stored finite vocabulary, including on retries from either client.
+        defect = next(
+            (key for key, text in OBSERVATIONS.items() if text == evidence["observation"]),
+            "unclear",
+        )
+        classified = {
+            "source": "grok",
+            "defect": defect,
+            "reason": evidence["observation"],
+            "confidence": evidence["confidence"],
+            "needs_review": evidence["needs_review"] or evidence["confirms_defect"] is not True,
+        }
+    return _closeup_body(order, finding, size, classified)
+
+
 @router.post("/closeup")
-def closeup(body: Closeup, request: Request):
+def closeup(body: Closeup | AgentCloseup, request: Request):
     if (
         not (request.state.worker or request.state.field)
         or request.headers.get("x-demo-call") == "1"
     ):
         raise HTTPException(403, "Field credentials required")
+    if isinstance(body, AgentCloseup):
+        return _agent_comparison(request, body)
+    raw, fmt, _ = _decode(body.image)
+    return _record(body, request, raw, fmt)
+
+
+def _record(body, request, raw, fmt):
     db = request.app.state.store
-    raw, fmt = _decode(body.image)
     oid = body.work_order_id
     cid = sha256(oid.encode() + b"\0" + raw).hexdigest()[:32]
     owner = uuid4().hex
@@ -171,7 +222,7 @@ def closeup(body: Closeup, request: Request):
         for row in log.get("closeups", []):
             if row["closeup_id"] == cid:
                 return remember(state, key, digest, row)
-        if not paid_enabled():
+        if not access.paid_enabled():
             raise HTTPException(503, "Paid close-up analysis is not configured")
         # Claim both the image and the retry key before releasing the database lock.
         pending = state.setdefault("closeup_pending", {})

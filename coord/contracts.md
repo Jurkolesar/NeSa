@@ -82,6 +82,19 @@ replace the original orders. Demo resources are fixed, not editable.
   instead of images. Up to 30 frames, one per second from the start; `frame_time`
   in seconds on each finding. Same paid opt-in, 3 MiB request media limit.
 
+### Compatibility with field workers on main
+
+`POST /propose_assignment` also accepts the manager's `finding_id,person_id`
+format documented below. Both formats feed the same office approval panel.
+Only pending orders are actionable; replacements invalidate previous decisions.
+`POST /closeup` also accepts the field agent's JPEG `image_base64` request
+and returns its comparison fields below. For approved active jobs with paid
+analysis the same order-bound analysis and evidence storage apply to both
+clients. Unapproved diagnostic comparisons do not create evidence or clear work.
+The field forecast retains `current`, `next_30_min`, `warning`; the office
+uses the two timestamped forecast slots above. The watchdog's weather request
+format remains supported alongside explicit calls.
+
 ## Project website
 
 `GET /` serves the standalone Elostirion demonstration. Only the page and its
@@ -91,6 +104,25 @@ API. `GET /office.html` serves the Elostirion dashboard under the existing
 office access rules. No change to field or office API authentication.
 For browser navigation to `/office.html`, the HTTP Basic 401 challenge includes
 an HTML help page if sign-in is cancelled. API errors remain JSON.
+
+## Browser calls (office only)
+
+The office rings a person; a Mazed agent joins a LiveKit room; the person
+answers on `/worker.html` (private invitation) or the manager dashboard. LiveKit secrets stay on the
+server.
+
+- `GET /people` → `{"people":[{"id":"TECH-01","name":"Martin Horváth"},…,{"id":"MANAGER","name":"Operations manager"}]}`
+- `POST /ring` `{"kind":"dispatch|field|manager","person_id":"TECH-01","work_order_id":"WO-001","reason":"…"}`
+  → the call record `{"id":"CALL-…","room":"elo-dispatch-call-…","kind","caller","person_id","person_name","work_order_id","tower_id","reason","status":"ringing","timestamp"}`.
+  Agents: dispatch → `dispatcher`, field → `field`, manager → `manager`. Room and
+  dispatch metadata: `{"kind","person_id","work_order_id","reason","call_id"}`.
+  `dispatch` and `field` need a work order.
+- `GET /ringing?person=TECH-01` → `{"call": record or null}`. A pending weather
+  request from `POST /calls` rings that technician with the field agent and
+  `kind: "weather"`.
+- `POST /answer` `{"call_id":"CALL-…","accept":true}` → `{"status":"answered","url":"wss://…","token":"…","room":"…"}`
+  (30-minute token for that room only). `accept:false` → `{"status":"declined"}`.
+  409 if the call is no longer ringing.
 
 ## Integration update · field and office separation
 
@@ -155,9 +187,11 @@ Status: `pending`, `approved`, `in_progress`, `handoff`, `fixed`, `false_alarm`,
 `who` and `reason`; `findings` and `parts` are arrays of strings.
 Dashboard orders additionally include `channel` (null, `field` or `simulation`).
 Both order views also return `dispatch`, `outage`, `reservation`, `purchase_request`
-(null or the corresponding response object above). `part` remains the required
-part name or null; `parts` remains the list actually used. `steps_done` and
-`safety_checks` remain authoritative on reconnect.
+(null or the corresponding response object above), and `proposal` (null, or the
+current assignment proposal below). A proposal does not approve the order and
+does not change `status`. `part` remains the required part name or null; `parts`
+remains the list actually used. `steps_done` and `safety_checks` remain
+authoritative on reconnect.
 
 `GET /tower/T-001`
 ```json
@@ -266,6 +300,72 @@ Errors: 404 `{"detail":"Unknown work order"}`, 409 `{"detail":"Approval required
 or other state conflict; 422 FastAPI validation error (`detail` array). Stop on
 conflict; do not speak a successful confirmation.
 
+## Assignment, close-up, and weather calls
+
+These routes are on the field allowlist. They do not approve work or clear a
+stop. Sample ids below show the shape only.
+
+`GET /technicians` → `{"technicians":[{"id":"TECH-01","name":"Martin Horváth"}]}`.
+
+`GET /proposals` → `{"proposals":[]}`. Empty until a proposal is recorded.
+
+`POST /propose_assignment`
+```json
+{"finding_id":"F-001","person_id":"TECH-02"}
+```
+```json
+{"finding_id":"F-001","work_order_id":"WO-001","person_id":"TECH-02","person_name":"Eva Nováková","defect":"broken_insulator","status":"proposed"}
+```
+Unknown finding is 404. Unknown technician is 409. `work_order_id` is the
+finding id with the `F-` prefix replaced by `WO-` when that order exists,
+otherwise null. The same person again returns the existing proposal. A
+different person replaces it. The order `status` is unchanged.
+
+`GET /weather_forecast/T-001` reads the next 30 minutes and does not latch a
+weather stop.
+```json
+{"tower_id":"T-001","source":"open-meteo","current":{"wind_kmh":12.0,"gusts_kmh":20.0,"rain_mm":0.0},"next_30_min":{"gusts_kmh":18.0,"rain_mm":0.0},"warning":null}
+```
+`warning` is the first slot 15 to 30 minutes ahead with gusts over 50 km/h or
+at least 0.2 mm of rain. A slot at 45 minutes is not a warning.
+```json
+{"kind":"wind","minutes":15,"gusts_kmh":62.0,"rain_mm":0.0,"reason":"gusts 62 km/h expected in about 15 minutes"}
+```
+`kind` is `wind`, `rain`, or `wind_rain`. If the forecast cannot be read,
+`source` is `unavailable` and `warning.kind` is `unavailable`. That is not a
+clearance to stay on the tower.
+
+`POST /closeup`
+```json
+{"work_order_id":"WO-001","image_base64":"<base64 JPEG, at most 3 MB>"}
+```
+```json
+{"work_order_id":"WO-001","localization":"Frame received (8×8). It was not classified, so it is not clearance to work.","what_to_do":["Verify the affected insulator against the work pack.","Record the authorized crew's replacement.","Record site lead verification."],"safe_to_proceed":false,"drone":{"defect":"broken_insulator","severity":5,"reason":"Broken disc"},"comparison":"No classified close-up to set beside the drone finding."}
+```
+Anything that is not a JPEG is 422. Unclassified frames are not stored. `what_to_do` is
+the procedure steps. Without a classified close-up, `safe_to_proceed` is false.
+With paid classification it is true only when the close-up defect matches the
+drone defect, review is not required, and confidence is at least 0.6.
+
+Field Bearer `POST /calls` with `kind:"weather"` records a weather call.
+When configured, the backend creates the `weather-{work_order_id}` room
+and rings the browser. The Mazed watchdog dispatches its own field agent
+to the room. Office-triggered weather calls use explicit server dispatch.
+Weather and legacy ring metadata can include the warning `reason`.
+```json
+{"kind":"weather","work_order_id":"WO-001","person_id":"TECH-01","reason":"gusts 62 km/h expected in about 15 minutes"}
+```
+```json
+{"calls":[{"kind":"weather","work_order_id":"WO-001","person_id":"TECH-01","person_name":"Martin Horváth","tower_id":"T-001","reason":"gusts 62 km/h expected in about 15 minutes","status":"requested","timestamp":"2026-12-18T12:00:00Z"}]}
+```
+Only an `in_progress` order is accepted (409 otherwise). Omit `work_order_id`
+to request one call per in-progress order. Omit `person_id` to use the order's
+technician. An unknown person is 409. A weather call already `requested` for
+that order is returned again instead of a second row.
+
+`POST /call_transcript` stays `{work_order_id, transcript}` only. Put the
+close-up JSON in the transcript text. Do not add a close-up field.
+
 ## Dashboard events
 
 `GET /events` → `text/event-stream`, default `message` events; replay using
@@ -278,6 +378,16 @@ data: {"id":1,"timestamp":"2026-12-18T12:00:00Z","type":"log_check","work_order_
 `type` identifies the tool or pipeline action; `work_order_id` can be null.
 
 ## Office dashboard (not voice tools)
+
+### Workspace modes
+
+`ELO_WORKSPACE` selects the workspace: `demo` (default when unset) or
+`operational`. Each mode has its own tables (`elo_*` for demo, `elo_live_*` for
+operational), so switching never deletes or overwrites the other. Any other value
+stops the server at startup. The office `GET /dashboard` includes
+`workspace: "demo"|"operational"`, and the dashboard header shows it. The demo
+workspace keeps everything in "Demo workspace guarantee". The operational
+workspace is described below and is opt-in.
 
 ### Operational workspace
 

@@ -49,7 +49,7 @@ class CloseupTest(unittest.TestCase):
             order = state["orders"]["WO-001"]
             order.update(status="approved", technician_id="TECH-01")
             log_for(state, "WO-001")["approved_at"] = now()
-            state["calls"] = {
+            state["live_calls"] = {
                 "room": {
                     "person_id": "TECH-01",
                     "kind": "field",
@@ -81,13 +81,68 @@ class CloseupTest(unittest.TestCase):
             ("expires_at", "2000-01-01T00:00:00Z"),
         ):
             with self.db.edit() as state:
-                previous = state["calls"]["room"][key]
-                state["calls"]["room"][key] = value
+                previous = state["live_calls"]["room"][key]
+                state["live_calls"]["room"][key] = value
             self.assertEqual(self.worker.post("/closeup", json=body).status_code, 403)
             with self.db.edit() as state:
-                state["calls"]["room"][key] = previous
+                state["live_calls"]["room"][key] = previous
         self.vision.assert_not_called()
         self.worker.post("/closeup", json=body).raise_for_status()
+
+    def test_agent_diagnostic_never_stores_or_advances(self):
+        with self.db.edit() as state:
+            state["orders"]["WO-001"]["status"] = "pending"
+            state["logs"]["WO-001"]["approved_at"] = None
+        body = {"work_order_id": "WO-001", "image_base64": self.body["image"]}
+        snapshot = self.db.read()
+        prediction = {
+            "source": "grok",
+            "defect": "broken_insulator",
+            "reason": "Crack at the pin",
+            "confidence": 0.91,
+            "needs_review": False,
+        }
+        with (
+            patch.object(self.db, "put") as save,
+            patch("vision.inspect.inspect_photo", return_value=prediction) as inspect,
+        ):
+            with patch("backend.access.paid_enabled", return_value=False):
+                result = self.field.post("/closeup", json=body).raise_for_status().json()
+                self.assertFalse(result["safe_to_proceed"])
+                self.assertIn("Frame received", result["localization"])
+                inspect.assert_not_called()
+            result = self.field.post("/closeup", json=body).raise_for_status().json()
+            self.assertTrue(result["safe_to_proceed"])
+            self.assertIn("broken_insulator", result["comparison"])
+            prediction["defect"] = "corrosion"
+            self.assertFalse(self.field.post("/closeup", json=body).json()["safe_to_proceed"])
+            save.assert_not_called()
+        self.assertEqual(snapshot, self.db.read())
+        self.vision.assert_not_called()
+
+    def test_agent_approved_shares_evidence_with_worker(self):
+        body = {"work_order_id": "WO-001", "image_base64": self.body["image"]}
+        self.assertEqual(self.worker.post("/closeup", json=body).status_code, 403)
+        self.assertEqual(
+            self.field.post("/closeup", json={**body, "image_base64": image("PNG")}).status_code,
+            422,
+        )
+        with patch("vision.inspect.inspect_photo") as inspect:
+            result = self.field.post("/closeup", json=body).raise_for_status().json()
+            inspect.assert_not_called()
+        self.assertTrue(result["safe_to_proceed"])
+        self.assertEqual(result["what_to_do"], PROCEDURES["P-01"])
+        row = (
+            self.worker.post("/closeup", json={**self.body, "call_id": "room"})
+            .raise_for_status()
+            .json()
+        )
+        self.assertEqual(self.field.post("/closeup", json=body).json(), result)
+        self.vision.assert_called_once()
+        self.assertEqual(self.db.read()["logs"]["WO-001"]["closeups"], [row])
+        self.assertEqual(
+            self.db.get("closeup:" + row["closeup_id"]), base64.b64decode(body["image_base64"])
+        )
 
     def test_evidence_and_retry_no_work_mutation(self):
         original = self.db.read()["orders"]["WO-001"]

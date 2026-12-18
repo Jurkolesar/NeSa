@@ -297,3 +297,6 @@ label {display:block;margin-top:12px;color:#cfd6e0;font-size:13px}
   .evidence {display:block}
   .evidence>div {break-inside:avoid}
 }
+
+.workspace {font-weight:600;font-size:13px;padding:6px 14px;border-radius:30px;margin-right:8px;border:1px solid var(--line)}
+.workspace.demo {border-color:#faa833;color:#faa833}

@@ -38,6 +38,7 @@ from backend.jobs import pipeline
 from backend.pipeline import ROOT, accuracy, mock, save, towers, work_orders
 from backend.reports import build_report, report_pdf
 from backend.resources import router as resources
+from backend.ringing import router as ringing
 from backend.storage import now, store
 from backend.workflow import CHECKS, PROCEDURES
 from vision.rank import rank
@@ -63,6 +64,7 @@ app.include_router(calls)
 app.include_router(assignments)
 app.include_router(closeups)
 app.include_router(forecast)
+app.include_router(ringing)
 app.post("/pipeline", status_code=202)(pipeline)
 
 
@@ -155,10 +157,11 @@ def dashboard(request: Request):
     return {
         **shared,
         "demo": db.demo,
-        "proposals": list(state.get("proposals", {}).values()),
+        "proposals": list(state.get("assignments", {}).values()),
         "closeups": [entry for log in state["logs"].values() for entry in log.get("closeups", [])],
         "calls_enabled": enabled() and bool(os.getenv("LIVEKIT_PUBLIC_URL")),
         "mode": state["mode"],
+        "workspace": "demo" if db.demo else "operational",
         "running": bool(state["job"]),
         "progress": state["progress"],
         "grok": bool(os.getenv("XAI_API_KEY", "").strip()),

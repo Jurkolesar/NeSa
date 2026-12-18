@@ -38,7 +38,7 @@ SITE_FILES = {
 }
 
 FIELD_GET = re.compile(
-    r"/(?:(?:work_order|tower|safety_checklist|weather_alert|weather_forecast|outage_windows)/[^/]+|procedure/[^/]+/step/\d+)"
+    r"/(?:(?:work_order|tower|safety_checklist|weather_alert|weather_forecast|outage_windows)/[^/]+|procedure/[^/]+/step/\d+|proposals|technicians)"
 )
 FIELD_POST = {
     "/dispatch",

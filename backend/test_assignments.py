@@ -90,7 +90,7 @@ class AssignmentTest(unittest.TestCase):
         self.assertEqual(self.office.post("/approve_assignment", json=ref).status_code, 409)
         state = self.store.read()
         self.assertEqual(state["orders"]["WO-001"]["status"], "pending")
-        self.assertEqual(state["proposals"][ref["proposal_id"]]["status"], "pending")
+        self.assertEqual(state["assignments"][ref["proposal_id"]]["status"], "pending")
         self.assertEqual(len(self.store.after(0)), 1)
 
     def test_receipts_reject_reused_key(self):
@@ -116,3 +116,39 @@ class AssignmentTest(unittest.TestCase):
             state["towers"]["T-001"] = {"id": "T-001"}
         self.office.post("/approve_assignment", json=ref).raise_for_status()
         self.assertEqual(self.store.read()["orders"]["WO-001"]["technician_id"], "Crew-A")
+
+    def test_finding_proposal_replaces_stale_office_request(self):
+        stale = self.propose()
+        url = "/propose_assignment"
+        body = {"finding_id": "F-001", "person_id": "TECH-02"}
+        first = self.field.post(url, json=body).raise_for_status().json()
+        self.assertEqual(first["person_name"], "Eva Nováková")
+        self.assertEqual(first["status"], "proposed")
+        self.assertEqual(self.store.read()["proposals"], [first])
+        self.assertEqual(len(self.store.after(0)), 1)
+        body["person_id"] = "TECH-01"
+        moved = self.field.post(url, json=body).raise_for_status().json()
+        self.assertEqual(self.field.post(url, json=body).json(), moved)
+        state = self.store.read()
+        self.assertEqual(state["proposals"], [moved])
+        self.assertEqual(state["orders"]["WO-001"]["status"], "pending")
+        self.assertNotIn(stale["proposal_id"], state["proposal_orders"])
+        self.assertEqual(self.office.post("/approve_assignment", json=stale).status_code, 404)
+        (pending,) = state["assignments"].values()
+        self.assertEqual(pending["technician_id"], "TECH-01")
+        ref = {"proposal_id": pending["proposal_id"]}
+        self.office.post("/approve_assignment", json=ref).raise_for_status()
+        self.assertEqual(self.store.read()["orders"]["WO-001"]["status"], "approved")
+
+    def test_finding_without_order_uses_live_roster_but_never_creates_work(self):
+        with self.store.edit() as state:
+            state["operational"] = True
+            state["technicians"] = [{"id": "Crew", "name": "North"}]
+        url = "/propose_assignment"
+        body = {"finding_id": "F-004", "person_id": "Crew"}
+        self.assertEqual(self.field.post(url, json=dict(body, person_id="TECH-01")).status_code, 409)
+        self.assertEqual(self.field.post(url, json=dict(body, finding_id="missing")).status_code, 404)
+        item = self.field.post(url, json=body).raise_for_status().json()
+        self.assertEqual(item["person_name"], "North")
+        self.assertIsNone(item["work_order_id"])
+        self.assertFalse(self.store.read().get("assignments"))

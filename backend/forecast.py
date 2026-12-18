@@ -7,6 +7,7 @@ from time import time
 import httpx
 from fastapi import APIRouter, HTTPException, Request
 
+from backend import field
 from backend.calls import Call, start_call, weather_window
 from backend.field import OrderRef, guard, lookup, resources
 
@@ -78,7 +79,10 @@ def fetch_forecast(tower: dict) -> dict:
 @router.get("/weather_forecast/{tower_id}")
 def weather_forecast(tower_id: str, request: Request):
     state = request.app.state.store.read()
-    return fetch_forecast(lookup(resources(state, "towers"), tower_id, "tower"))
+    tower = lookup(resources(state, "towers"), tower_id, "tower")
+    if getattr(request.state, "field", False):
+        return field.voice_forecast(request.app.state.store, tower)
+    return fetch_forecast(tower)
 
 
 def active_target(state, oid):
@@ -111,7 +115,12 @@ def watch(body: OrderRef, request: Request):
         state.emit("weather_advisory", "30 min · gusts above 50 km/h or precipitation", oid)
         key = f"weather-{state['sequence']}"
     try:
-        start_call(db, Call(kind="weather", work_order_id=oid, person_id=person), key)
+        start_call(
+            db,
+            Call(kind="weather", work_order_id=oid, person_id=person),
+            key,
+            reason="Gusts above 50 km/h or precipitation forecast within 30 minutes",
+        )
     except HTTPException:
         with db.edit() as state:
             if state["weather_advisories"].get(oid) == person:

@@ -9,6 +9,7 @@ from backend.field import (
     OrderRef,
     Text,
     apply_action,
+    check_mode,
     guard,
     log_for,
     lookup,
@@ -25,44 +26,100 @@ class Proposal(OrderRef):
     reason: str | None = Field(None, max_length=500)
 
 
+class FindingProposal(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    finding_id: Text
+    person_id: Text
+
+
 class Approval(BaseModel):
     model_config = ConfigDict(extra="forbid")
     proposal_id: Text
 
 
 def check_technician(state, technician_id):
-    lookup({t["id"]: t for t in resources(state, "technicians")}, technician_id, "technician")
+    return lookup(
+        {t["id"]: t for t in resources(state, "technicians")}, technician_id, "technician"
+    )
+
+
+def pending_assignment(state, order, technician_id, reason, *, replace):
+    assignments = state.setdefault("assignments", {})
+    snapshots = state.setdefault("proposal_orders", {})
+    oid = order["id"]
+    existing = next((p for p in assignments.values() if p["work_order_id"] == oid), None)
+    if existing:
+        guard(existing["status"] == "pending", "Assignment already approved")
+        if existing["technician_id"] == technician_id:
+            guard(replace or existing["reason"] == reason, "Different assignment already proposed")
+            return existing, False
+        guard(replace, "Different assignment already proposed")
+        # Never let an office click for the previous technician approve the new one.
+        old = existing["proposal_id"]
+        del assignments[old]
+        snapshots.pop(old, None)
+
+    pid = uuid4().hex
+    snapshots[pid] = order.copy()
+    assignments[pid] = {
+        "proposal_id": pid,
+        "work_order_id": oid,
+        "technician_id": technician_id,
+        "reason": reason,
+        "status": "pending",
+    }
+    return assignments[pid], True
 
 
 @router.post("/propose_assignment")
-def propose_assignment(request: Request, body: Proposal):
+def propose_assignment(request: Request, body: Proposal | FindingProposal):
     if not request.state.field:
         raise HTTPException(403, "Field credentials required")
     with request.app.state.store.edit() as state:
+        check_mode(request, state)
         key, digest, previous = receipt(request, state, body)
         if previous:
             return previous["result"]
-        oid = body.work_order_id
-        order = lookup(state["orders"], oid, "work order")
-        check_technician(state, body.technician_id)
-        guard(order["status"] == "pending", "Not pending approval")
-        proposals = state.setdefault("proposals", {})
-        for existing in proposals.values():
-            if existing["work_order_id"] == oid:
-                guard(
-                    existing["status"] == "pending"
-                    and existing["technician_id"] == body.technician_id
-                    and existing["reason"] == body.reason,
-                    "Different assignment already proposed",
-                )
-                return remember(state, key, digest, existing)
+        legacy = isinstance(body, FindingProposal)
+        if legacy:
+            fid = body.finding_id
+            finding = lookup({f["id"]: f for f in state["findings"]}, fid, "finding")
+            order = state["orders"].get(fid.replace("F-", "WO-", 1))
+            people = {t["id"]: t for t in resources(state, "technicians")}
+            guard(body.person_id in people, "Unknown technician")
+            person = people[body.person_id]
+            defect = finding["defect"]
+        else:
+            order = lookup(state["orders"], body.work_order_id, "work order")
+            person = check_technician(state, body.technician_id)
+            guard(order["status"] == "pending", "Not pending approval")
+            fid = order["id"].replace("WO-", "F-", 1)
+            defect = order["defect"]
 
-        pid = uuid4().hex
-        proposal = proposals[pid] = dict(body.model_dump(), proposal_id=pid, status="pending")
-        # Keep the original order private, separate from the dashboard payload.
-        state.setdefault("proposal_orders", {})[pid] = order.copy()
-        state.emit("propose_assignment", f"Proposed technician · {body.technician_id}", oid)
-        return remember(state, key, digest, proposal)
+        oid = order["id"] if order else None
+        changed = False
+        if order and order["status"] == "pending":
+            proposal, changed = pending_assignment(
+                state, order, person["id"], None if legacy else body.reason, replace=legacy
+            )
+        listed = state.setdefault("proposals", [])
+        current = next((p for p in listed if p["finding_id"] == fid), None)
+        item = {
+            "finding_id": fid,
+            "work_order_id": oid,
+            "person_id": person["id"],
+            "person_name": person["name"],
+            "defect": defect,
+            "status": "proposed",
+        }
+        if current != item:
+            if current:
+                listed.remove(current)
+            listed.append(item)
+            changed = True
+        if changed:
+            state.emit("propose_assignment", f"Proposed technician · {person['id']}", oid)
+        return remember(state, key, digest, item if legacy else proposal)
 
 
 @router.post("/approve_assignment")
@@ -72,7 +129,7 @@ def approve_assignment(request: Request, body: Approval):
     with request.app.state.store.edit() as state:
         key, digest, previous = receipt(request, state, body)
         pid = body.proposal_id
-        proposal = lookup(state.get("proposals", {}), pid, "proposal")
+        proposal = lookup(state.get("assignments", {}), pid, "proposal")
         oid = proposal["work_order_id"]
         tech = proposal["technician_id"]
         order = lookup(state["orders"], oid, "work order")

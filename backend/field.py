@@ -2,7 +2,7 @@
 
 import hashlib
 from datetime import UTC, datetime, timedelta
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints
@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints
 from backend.pipeline import mock, towers
 from backend.storage import now
 from backend.workflow import CHECKS, PROCEDURES
-from vision.rank import fetch_weather
+from vision.rank import fetch_weather, half_hour
 
 router = APIRouter()
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
@@ -105,6 +105,14 @@ def describe(state, order):
         "parts": log["parts"],
         "weather": log.get("weather"),
         "handoff": log.get("handoff"),
+        "proposal": next(
+            (
+                item
+                for item in state.get("proposals", [])
+                if item.get("work_order_id") == order["id"]
+            ),
+            None,
+        ),
         **{key: log.get(key) for key in ("dispatch", "outage", "reservation", "purchase_request")},
     }
 
@@ -463,3 +471,119 @@ def confirm(request: Request, body: Fix):
 @router.post("/close_work_order")
 def close(request: Request, body: OrderRef):
     return write(request, body)
+
+
+def voice_forecast(db, tower):
+    report = half_hour(tower)
+    with db.edit() as state:
+        state.emit("weather_forecast", f"{tower['id']} · {report['source']}")
+        if report["source"] == "open-meteo" and not report["warning"]:
+            for item in state.get("calls", []):
+                if item["tower_id"] == tower["id"] and item["status"] == "requested":
+                    item["status"] = "cleared"
+                    state.get("weather_advisories", {}).pop(item["work_order_id"], None)
+    return report
+
+
+class OutboundCall(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["weather"]
+    work_order_id: Text | None = None
+    person_id: Text | None = None
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] | None = None
+
+
+def _closeup_body(order, finding, size, classified=None):
+    drone = {
+        "defect": (finding or order)["defect"],
+        "severity": (finding or order)["severity"],
+        "reason": (finding or {}).get("reason") or "",
+    }
+    steps = list(mock["procedures"][order["procedure_id"]])
+    if not classified or classified.get("source") != "grok":
+        return {
+            "work_order_id": order["id"],
+            "localization": (
+                f"Frame received ({size[0]}×{size[1]}). "
+                "It was not classified, so it is not clearance to work."
+            ),
+            "what_to_do": steps,
+            "safe_to_proceed": False,
+            "drone": drone,
+            "comparison": "No classified close-up to set beside the drone finding.",
+        }
+    same = classified["defect"] == drone["defect"] and not classified.get("needs_review")
+    safe = bool(same and classified.get("confidence", 0) >= 0.6)
+    return {
+        "work_order_id": order["id"],
+        "localization": classified["reason"],
+        "what_to_do": steps,
+        "safe_to_proceed": safe,
+        "drone": drone,
+        "comparison": (
+            f"Close-up says {classified['defect']}. The drone finding says {drone['defect']}."
+        ),
+    }
+
+
+@router.get("/technicians")
+def technicians(request: Request):
+    with request.app.state.store.edit() as state:
+        check_mode(request, state)
+        state.emit("technicians", "Roster read")
+        return {"technicians": resources(state, "technicians")}
+
+
+@router.get("/proposals")
+def list_proposals(request: Request):
+    with request.app.state.store.edit() as state:
+        check_mode(request, state)
+        return {"proposals": list(state.get("proposals", []))}
+
+
+def request_weather_calls(request: Request, body: OutboundCall):
+    with request.app.state.store.edit() as state:
+        check_mode(request, state)
+        key, digest, previous = receipt(request, state, body)
+        if previous:
+            return previous["result"]
+        if body.work_order_id:
+            orders = [lookup(state["orders"], body.work_order_id, "work order")]
+        else:
+            orders = [order for order in state["orders"].values() if order["status"] == "in_progress"]
+        guard(orders, "No job is in progress")
+        made = []
+        names = {t["id"]: t["name"] for t in resources(state, "technicians")}
+        book = state.setdefault("calls", [])
+        for order in orders:
+            guard(order["status"] == "in_progress", "Work is not in progress")
+            person = body.person_id or order.get("technician_id")
+            guard(person in names and person == order.get("technician_id"), "Unknown technician")
+            recent = next(
+                (
+                    item
+                    for item in reversed(book)
+                    if item["work_order_id"] == order["id"]
+                    and item["kind"] == "weather"
+                    and item["status"] == "requested"
+                ),
+                None,
+            )
+            if recent:
+                made.append(recent)
+                continue
+            record = {
+                "kind": "weather",
+                "work_order_id": order["id"],
+                "person_id": person,
+                "person_name": names[person],
+                "tower_id": order["tower_id"],
+                "reason": body.reason or "Weather warning",
+                "status": "requested",
+                "timestamp": now(),
+            }
+            book.append(record)
+            state.emit("calls", f"Weather call for {person}", order["id"])
+            made.append(record)
+        result = {"calls": made}
+        return remember(state, key, digest, result)
