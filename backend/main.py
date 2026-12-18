@@ -17,6 +17,7 @@ from backend.access import authorize, paid_enabled
 from backend.assignments import router as assignments
 from backend.calls import enabled
 from backend.calls import router as calls
+from backend.closeups import router as closeups
 from backend.dispatcher import references, window
 from backend.dispatcher import router as dispatcher
 from backend.engineering import grid
@@ -59,6 +60,7 @@ app.include_router(dispatcher)
 app.include_router(resources)
 app.include_router(calls)
 app.include_router(assignments)
+app.include_router(closeups)
 app.post("/pipeline", status_code=202)(pipeline)
 
 
@@ -152,6 +154,7 @@ def dashboard(request: Request):
         **shared,
         "demo": db.demo,
         "proposals": list(state.get("proposals", {}).values()),
+        "closeups": [entry for log in state["logs"].values() for entry in log.get("closeups", [])],
         "calls_enabled": enabled() and bool(os.getenv("LIVEKIT_PUBLIC_URL")),
         "mode": state["mode"],
         "running": bool(state["job"]),
@@ -270,8 +273,12 @@ def pdf(work_order_id: str, request: Request):
     log = db.read()["logs"].get(work_order_id, {})
     result = lookup(log, "report", "report")
     image = db.get("photo:" + result["finding_id"])
+    evidence = {
+        entry["closeup_id"]: db.get("closeup:" + entry["closeup_id"])
+        for entry in result.get("closeups", [])
+    }
     return Response(
-        report_pdf(result, image),
+        report_pdf(result, image, evidence),
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="Elostirion-{work_order_id}.pdf"'},
     )

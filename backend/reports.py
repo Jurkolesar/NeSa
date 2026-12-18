@@ -115,6 +115,10 @@ def build_report(
         )
     if not tower:
         unresolved.append("Tower not registered.")
+    closeups = log.get("closeups", [])
+    for index, entry in enumerate(closeups, 1):
+        if entry["needs_review"]:
+            unresolved.append(f"Close-up {index}: human review required.")
     summary, source = _summary(order, log, transcript, live)
     return {
         "operational": operational,
@@ -137,6 +141,7 @@ def build_report(
         "safety_checks": list(log["checks"].values()),
         "findings": [row["finding"] for row in log["findings"]],
         "finding_log": log["findings"],
+        "closeups": closeups,
         "parts": log["parts"],
         "weather": log["weather"],
         "weather_stop": log["weather_stop"],
@@ -184,7 +189,7 @@ def _text(value, *, color=_INK, size=9, bold=False, heading=False):
     return Paragraph(escape(text), style)
 
 
-def _photo(data):
+def _photo(data, label="Before photo"):
     if data:
         try:
             with Image.open(BytesIO(data), formats=["JPEG", "PNG", "WEBP"]) as src:
@@ -197,10 +202,12 @@ def _photo(data):
                 return Photo(jpeg, width=196, height=132, kind="proportional")
         except (OSError, ValueError, Image.DecompressionBombError):
             pass
-    return _text("Before photo unavailable", color=_RUST)
+    return _text(f"{label} unavailable", color=_RUST)
 
 
-def report_pdf(report: dict, image: bytes | None) -> bytes:
+def report_pdf(
+    report: dict, image: bytes | None, closeup_images: dict[str, bytes | None] | None = None
+) -> bytes:
     """Render the stored snapshot, without live lookups or transcript text."""
     out = BytesIO()
     ref = report["work_order_id"]
@@ -337,5 +344,30 @@ def report_pdf(report: dict, image: bytes | None) -> bytes:
             size=8,
         )
     )
+    for index, entry in enumerate(report.get("closeups", []), 1):
+        cid = entry["closeup_id"]
+        section(f"08.{index}    FIELD CLOSE-UP   /   GROK VISION")
+        verdict = {True: "Supports defect", False: "Does not confirm", None: "Inconclusive"}[
+            entry["confirms_defect"]
+        ]
+        details = [
+            _text(_utc_stamp(entry["timestamp"]), size=8),
+            _text(
+                f"{verdict}   /   Confidence {entry['confidence']:.0%}",
+                color=_RUST if entry["needs_review"] else _INK,
+            ),
+            _text(entry["observation"]),
+        ]
+        if entry["needs_review"]:
+            details.append(_text("Human review required", color=_RUST))
+        if entry["recommended_step"] is not None:
+            details.append(
+                _text(
+                    f"Template reference: {report['procedure_id']} · Step {entry['recommended_step']}"
+                )
+            )
+        details.append(_text("Advisory only. No progress or clearance inferred.", size=8))
+        photo = [_photo((closeup_images or {}).get(cid), "Close-up"), _text(cid, size=8)]
+        rows([[details, photo]], [301, 214])
     doc.build(story, onFirstPage=frame, onLaterPages=frame)
     return out.getvalue()

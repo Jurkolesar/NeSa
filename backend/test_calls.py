@@ -140,3 +140,42 @@ class CallsTest(unittest.TestCase):
         self.assertEqual(saved["call_id"], created["call_id"])
         self.assertEqual(saved["status"], "approved")
         self.dispatch.assert_awaited_once()
+
+    def test_worker_closeup_persists_into_report_and_pdf(self):
+        from backend.test_closeups import image
+
+        self.office.post("/approve", json=self.ref).raise_for_status()
+        self.field.post(
+            "/dispatch", json={**self.ref, "technician_id": "TECH-01", "accepted": True}
+        ).raise_for_status()
+        call = (
+            self.office.post("/calls", json={**self.ref, "kind": "field", "person_id": "TECH-01"})
+            .raise_for_status()
+            .json()
+        )
+        body = {**self.ref, "image": image(), "call_id": call["call_id"]}
+        a = self.worker("TECH-01")
+        self.assertEqual(self.worker("TECH-02").post("/closeup", json=body).status_code, 403)
+        self.assertEqual(a.post("/closeup", json=body).status_code, 503)
+        prediction = {
+            "observation": "broken_insulator",
+            "confidence": 0.9,
+            "recommended_step": 1,
+            "needs_review": False,
+        }
+        with (
+            patch.dict(os.environ, ELO_ALLOW_PAID="1", XAI_API_KEY="test"),
+            patch("backend.closeups.complete_json", return_value=prediction),
+        ):
+            evidence = a.post("/closeup", json=body).raise_for_status().json()
+        report = (
+            self.field.post("/call_transcript", json={**self.ref, "transcript": "Inspection"})
+            .raise_for_status()
+            .json()
+        )
+        self.assertEqual(report["closeups"], [evidence])
+        self.assertEqual(report["steps_done"], [])
+        self.assertNotIn("closeups", self.field.get("/dashboard").json())
+        self.assertEqual(self.office.get("/dashboard").json()["closeups"], [evidence])
+        pdf = self.office.get("/reports/WO-001.pdf").raise_for_status().content
+        self.assertGreaterEqual(pdf.count(b"/Subtype /Image"), 2)

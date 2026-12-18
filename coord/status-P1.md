@@ -1,5 +1,7 @@
 # P1 status
 
+- Done: /closeup, office evidence gallery and PDF photo appendix. 35 tests including a worker-scoped snapshot → transcript → PDF passed with a stubbed xAI response. Set XAI_API_KEY and ELO_ALLOW_PAID=1 for inference.
+
 - Current task: LiveKit calls, worker page, assignment proposals, close-ups, weather and video. New route contracts published first. Default demo restoration for the hackathon; operational mode isolated via ELO_WORKSPACE=operational. No change to deployed release 9328349 yet.
 - Done: POST /propose_assignment (Bearer), /approve_assignment (office only), dashboard decision panel and retryable per-order dispatch. 15 proposal, dispatch and scoped-call checks passed. A proposal cannot accept work on a technician's behalf.
 - Done: Worker invitation page and manager ring event intake. Verified actual room and explicit manager job metadata on isolated local LiveKit server, plus 21 field/call tests. No connected voice worker or cloud call verified.

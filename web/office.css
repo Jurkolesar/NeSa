@@ -23,6 +23,10 @@
 .resource-form>label:first-child,#upload>label:first-child {margin-top:0}
 .resource-form label,.form-pair label {min-width:0}
 .resource-form .muted {margin-top:4px}
+.call-panel .closeup-list {padding:0 22px}
+.closeup-list figure {display:flex;align-items:center;gap:16px;margin:14px 0;break-inside:avoid}
+.closeup-list img {width:clamp(88px,15vw,150px);max-height:155px;object-fit:contain;border-radius:10px}
+.closeup-list figcaption {font-size:13px;overflow-wrap:anywhere}
 main {padding-bottom:40px}
 .activity-list {margin:0}
 .activity li {min-height:52px}

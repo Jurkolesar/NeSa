@@ -200,6 +200,17 @@ function weather(w) {
     · ${esc(w.reason)}<br><small>${esc(w.source)} · ${stamp(w.timestamp)}</small>`;
 }
 
+function closeupEvidence(items) {
+  if (!items?.length) return '';
+  return `<section class="closeup-list"><h3>Detailné zábery z hovoru</h3>${items.map(item=>
+    `<figure><a href="/closeups/${encodeURIComponent(item.closeup_id)}" target="_blank" rel="noopener">
+      <img alt="Detail zo stožiara" loading="lazy" src="/closeups/${encodeURIComponent(item.closeup_id)}"></a>
+      <figcaption><b>${esc(item.observation)}</b>
+        <p>${item.needs_review ? 'Vyžaduje kontrolu' : 'Grok'} · ${Math.round(item.confidence*100)} %${item.recommended_step ? ` · Súvisiaci krok ${esc(item.recommended_step)}` : ''}</p>
+        <small>${stamp(item.timestamp)} · Nenahrádza bezpečnostnú kontrolu</small></figcaption>
+    </figure>`).join('')}</section>`;
+}
+
 function callPanel(o) {
   const tech = data.technicians.find(t => t.id === o.technician_id);
   const report = data.reports.find(r => r.work_order_id === o.id);
@@ -225,6 +236,7 @@ function callPanel(o) {
       ${o.next_step ? `Next step ${esc(o.next_step)} · ${esc(data.procedures[o.procedure_id]?.[o.next_step-1] || '')}` : ''}
       <p><b>Findings</b> · ${recorded(o.findings)}</p><p><b>Parts</b> · ${recorded(o.parts)}</p>
     </div></div>
+    ${closeupEvidence(data.closeups.filter(item=>item.work_order_id===o.id))}
     <div class="call-tip">${report ? link(`reports/${esc(o.id)}`,'View repair report') : 'No report submitted'}
       ${!o.technician_id && o.status==='approved' && !data.technicians.length ?
         '<button class="link" data-action="resource" data-id="technicians">Add technician for dispatch</button>' : ''}</div></article>`;
@@ -270,6 +282,7 @@ function reports() {
     <h3>Findings</h3>${r.finding_log?.map(f=>`<p>${esc(f.finding)} · <small>${stamp(f.timestamp)}</small></p>`).join('') || recorded(r.findings)}
     <h3>Parts used</h3>${recorded(r.parts)}</div></div>
     <h3>Unresolved</h3>${recorded(r.unresolved || [])}
+    ${closeupEvidence(r.closeups)}
     <div class="actions"><button class="secondary compact" data-action="print">Print report</button>
     <a class="primary compact" href="/reports/${encodeURIComponent(r.work_order_id)}.pdf" download>Download PDF</a></div></div></article>`).join('')
     || `<div class="panel">${empty('No repair reports yet','A technician’s call transcript generates a report here.')}</div>`}</div>${filter==='all' && !rows.some(r=>fieldFinding(finding(r.finding_id))) ? evaluation() : ''}`;

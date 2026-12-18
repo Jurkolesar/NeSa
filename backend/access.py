@@ -55,6 +55,7 @@ FIELD_POST = {
     "/call_transcript",
     "/calls",
     "/propose_assignment",
+    "/closeup",
 }
 
 
@@ -90,7 +91,11 @@ async def authorize(request, call_next):
     if field and headers.get("x-demo-call") == "1" and not request.app.state.store.demo:
         return JSONResponse({"detail": "Simulation is disabled in this workspace"}, 403)
     if scheme.lower() == "worker":
-        if (request.method, path) not in {("GET", "/events"), ("GET", "/call_token")}:
+        if (request.method, path) not in {
+            ("GET", "/events"),
+            ("GET", "/call_token"),
+            ("POST", "/closeup"),
+        }:
             return JSONResponse({"detail": "Invitation does not grant this action"}, 403)
         state = await asyncio.to_thread(request.app.state.store.read)
         digest = fingerprint(credential)
