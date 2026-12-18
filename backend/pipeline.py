@@ -94,7 +94,8 @@ def demo_weather(tower):
 
 
 def run(folder=FOLDER, *, demo=False, progress=lambda *args: None,
-        live=False, cache_get=None, cache_put=None, registered_tower=None, existing=None):
+        live=False, cache_get=None, cache_put=None, registered_tower=None, existing=None,
+        fixture_weather=False):
     folder = Path(folder)
     operational = registered_tower is not None
     if operational:
@@ -178,7 +179,7 @@ def run(folder=FOLDER, *, demo=False, progress=lambda *args: None,
     progress("ranking", 0, total, "Checking forecasts")
     with ThreadPoolExecutor(max_workers=5) as pool:
         forecasts = {
-            key: pool.submit(demo_weather if demo else fetch_weather, assets[key])
+            key: pool.submit(demo_weather if demo or fixture_weather else fetch_weather, assets[key])
             for key in {r["tower_id"] for r in findings if "weather" not in r}
         }
         for index, row in enumerate(findings, 1):

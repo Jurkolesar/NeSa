@@ -75,28 +75,39 @@ class FieldTest(unittest.TestCase):
 
     def test_uploaded_photo_requires_explicit_review_without_inference(self):
         raw = self.client.get("/photo/F-001").content
-        upload = {"name": "T-007_sample.jpg", "data": base64.b64encode(raw).decode()}
+        upload = {"name": "T-001_sample.jpg", "data": base64.b64encode(raw).decode()}
+        batch = {"images": [upload], "tower_id": "T-007"}
+        original = self.db.read()
         self.assertEqual(
-            self.client.post("/pipeline", json={"live": True, "images": [upload]}).status_code, 403
+            self.client.post("/pipeline", json={**batch, "live": True}).status_code, 403
         )
-        with patch.object(pipeline, "fetch_weather", pipeline.demo_weather):
-            self.client.post("/pipeline", json={"images": [upload]}).raise_for_status()
+        self.assertEqual(self.client.post("/pipeline", json={"images": [upload]}).status_code, 422)
+        invalid = {**batch, "tower_id": "T-999"}
+        self.assertEqual(self.client.post("/pipeline", json=invalid).status_code, 404)
+        self.client.post("/pipeline", json=batch).raise_for_status()
         state = self.db.read()
-        (row,) = state["findings"]
+        self.assertEqual(state["mode"], "demo")
+        self.assertEqual(state["findings"][:-1], original["findings"])
+        self.assertEqual(state["orders"], original["orders"])
+        row = state["findings"][-1]
         self.assertEqual(row["tower_id"], "T-007")
         self.assertEqual(row["defect"], "unknown")
         self.assertTrue(row["needs_review"])
-        self.assertFalse(state["orders"])
         self.assertEqual(self.client.get("/photo/" + row["id"]).content, raw)
         self.assertEqual(state["progress"]["stage"], "awaiting_approval")
         dashboard = self.client.get("/dashboard").json()
-        self.assertEqual(dashboard["progress"]["stage"], "needs_review")
+        self.assertEqual(dashboard["progress"]["stage"], "awaiting_approval")
         for key in ("severity", "risk_score", "fix_by"):
-            self.assertIsNone(dashboard["findings"][0][key])
+            self.assertIsNone(next(r for r in dashboard["findings"] if r["id"] == row["id"])[key])
         self.client.post(
             "/review", json={"finding_id": row["id"], "defect": "corrosion", "severity": 4}
         ).raise_for_status()
-        self.assertEqual(len(self.db.read()["orders"]), 1)
+        self.client.post("/pipeline", json=batch).raise_for_status()
+        self.client.post("/pipeline", json={}).raise_for_status()
+        final = self.db.read()
+        self.assertEqual(len(final["findings"]), 31)
+        self.assertEqual(len(final["orders"]), len(original["orders"]) + 1)
+        self.assertEqual(final["orders"]["WO-001"], original["orders"]["WO-001"])
 
     def test_technician_call(self):
         order = self.client.get("/work_order/WO-001").json()

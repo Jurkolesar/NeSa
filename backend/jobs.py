@@ -26,7 +26,6 @@ from backend.pipeline import (
     towers,
     work_orders,
 )
-from vision.rank import rank
 
 MAX_BATCH_BYTES = 3 * 1024 * 1024
 
@@ -83,6 +82,8 @@ def reserve(store, total, tower_id=None):
     with store.edit() as state:
         guard(not state["job"] or state["job"]["until"] < time.time(), "Inspection in progress")
         if store.demo:
+            if tower_id is not None and tower_id not in towers:
+                raise HTTPException(404, "Unknown tower")
             guard(
                 all(o["status"] in {"pending", "closed"} for o in state["orders"].values()),
                 "Finish active work before starting a new inspection",
@@ -114,7 +115,7 @@ def append_batch(state, rows):
         else:
             findings[row["id"]] = row
     state["findings"] = list(findings.values())
-    for oid, order in work_orders(rows, operational=True).items():
+    for oid, order in work_orders(rows, operational=bool(state.get("operational"))).items():
         state["orders"].setdefault(oid, order)
 
 
@@ -139,13 +140,12 @@ def inspect_batch(store, key, folder, demo, live, tmp=None):
         store.put("inspection:" + digest, json.dumps(prediction).encode())
 
     try:
-        tower = None
-        existing = None
-        if not store.demo:
-            state = store.read()
-            guard(state["job"] and state["job"]["id"] == key, "Batch superseded")
-            tower = state["towers"][state["job"]["tower_id"]]
-            existing = {row["id"]: row for row in state["findings"]}
+        state = store.read()
+        guard(state["job"] and state["job"]["id"] == key, "Batch superseded")
+        tower_id = state["job"]["tower_id"]
+        catalog = towers if store.demo else state["towers"]
+        tower = catalog[tower_id] if tower_id else None
+        existing = {row["id"]: row for row in state["findings"]}
         rows = run(
             folder,
             demo=demo,
@@ -155,26 +155,14 @@ def inspect_batch(store, key, folder, demo, live, tmp=None):
             cache_put=cache_put,
             registered_tower=tower,
             existing=existing,
+            fixture_weather=store.demo,
         )
         for row in rows:
             store.put("photo:" + row["id"], (folder / row["image"]).read_bytes())
         with store.edit() as state:
             guard(state["job"] and state["job"]["id"] == key, "Batch superseded")
-            if store.demo:
-                for row in rows:
-                    review = state["reviews"].get(row["id"])
-                    if review:
-                        row.update(review)
-                        row.update(rank(row, towers[row["tower_id"]], row["weather"]))
-                camera = [r for r in state["findings"] if r["source"] == "field_agent"]
-                orders = work_orders(rows + camera)
-                orders.update(
-                    {oid: o for oid, o in state["orders"].items() if o["status"] != "pending"}
-                )
-                state.update(findings=rows + camera, orders=orders)
-            else:
-                append_batch(state, rows)
-            state.update(job=None, mode="demo" if demo else "inspection")
+            append_batch(state, rows)
+            state.update(job=None, mode="demo" if store.demo else "inspection")
             if any(r["weather"]["source"] == "unavailable" for r in rows):
                 state.emit(
                     "fallback", "Forecast unavailable for some towers · verify weather manually"
@@ -188,7 +176,7 @@ def inspect_batch(store, key, folder, demo, live, tmp=None):
             }
             state.emit("pipeline", message)
         if store.demo and not store.url:
-            save(store.folder / "findings.json", rows)
+            save(store.folder / "findings.json", state["findings"])
             save(store.folder / "orders.json", list(state["orders"].values()))
         return rows
     finally:
@@ -208,6 +196,8 @@ def pipeline(request: Request, body: Inspection, tasks: BackgroundTasks):
         raise HTTPException(422, "Select a registered tower and upload inspection photos")
     if body.live and not paid_enabled():
         raise HTTPException(403, "Paid inference is disabled")
+    if bool(body.images) != bool(body.tower_id):
+        raise HTTPException(422, "Select a tower for uploaded photos")
     if body.images and body.sample:
         raise HTTPException(422, "Choose one photo source")
     tmp = None
@@ -215,7 +205,7 @@ def pipeline(request: Request, body: Inspection, tasks: BackgroundTasks):
         if body.images:
             tmp = tempfile.TemporaryDirectory(prefix="elostirion-")
             folder = Path(tmp.name)
-            store_uploads(body.images, folder, operational=not store.demo)
+            store_uploads(body.images, folder, operational=True)
         else:
             folder = SAMPLES if body.sample or not FOLDER.exists() or not photos(FOLDER) else FOLDER
         demo = folder == SAMPLES and not body.sample
