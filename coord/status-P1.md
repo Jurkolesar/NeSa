@@ -1,8 +1,7 @@
 # P1 status
 
 - Current task: idle
-- Files I am changing: none
+- Files you are changing: none
 - Done: none
 - Blockers: none
-- Need from P2: none
-- Contract changes: none
+- What you need from the other person: none

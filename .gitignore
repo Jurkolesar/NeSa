@@ -1,13 +1,21 @@
+# Python
 .env
 .venv/
 venv/
 __pycache__/
 *.py[cod]
-.Python
-.DS_Store
-*.log
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
 
-# Local data. Keep the .gitkeep files.
+# Node
+node_modules/
+
+# Logs and OS
+*.log
+.DS_Store
+
+# Local data. Keep the folder placeholders.
 backend/data/*
 !backend/data/.gitkeep
 data/images/*
