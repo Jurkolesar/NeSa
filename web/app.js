@@ -11,7 +11,7 @@ const names = {broken_insulator:'Broken insulator', corrosion:'Corrosion', birds
   missing_part:'Missing part', none:'No defect', unknown:'Unclassified'};
 const statuses = {pending:'Pending approval', approved:'Approved', in_progress:'In progress',
   closed:'Closed', handoff:'Handoff', fixed:'Fix confirmed', false_alarm:'False alarm'};
-let data, ranked, page, filter, zoom = 1, simulation = false;
+let data, ranked, page, filter, zoom = 1, simulation;
 let timer, requestId = 0;
 const esc = value => String(value).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const icon = (name, size=18) => `<svg aria-hidden="true" class="icon" width="${size}" height="${size}"><use href="/assets/icons.svg#${name}"/></svg>`;
@@ -28,8 +28,11 @@ const link = (to, text='View all') => `<a class="link" href="#${to}">${text} ${i
 const empty = (title, detail) => `<div class="empty"><strong>${title}</strong><p>${detail}</p></div>`;
 const iconBtn = (action, symbol, label) => `<button data-action="${action}" title="${label}" aria-label="${label}" class="icon-btn">${icon(symbol)}</button>`;
 
-async function api(path, body) {
-  const res = await fetch('/' + path, body ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)} : {});
+async function api(path, body, demo=false) {
+  const headers = demo ? {'X-Demo-Call':'1'} : {};
+  if (body) headers['Content-Type'] = 'application/json';
+  const res = await fetch('/' + path, {cache:'no-store', headers,
+    method:body ? 'POST' : 'GET', body:JSON.stringify(body)});
   if (!res.ok) {
     const error = await res.json().catch(() => ({}));
     throw Error(typeof error.detail === 'string' ? error.detail : `Request failed (${res.status}). Check your input.`);
@@ -50,10 +53,14 @@ async function refresh() {
   try {
     const state = await api('dashboard');
     if (id !== requestId) return;
+    connection(stream?.readyState === 1 ? 'Live' : 'Polling');
+    if (JSON.stringify(state) === JSON.stringify(data)) return;
     data = state;
     ranked = data.findings.slice().sort((a,b) => b.risk_score - a.risk_score);
     render();
   } catch (error) {
+    if (id !== requestId) return;
+    connection('Offline');
     if (!data) main.innerHTML = empty('Could not load the dashboard', '<button class="link" data-action="refresh">Try again</button>');
     notify(error.message);
   }
@@ -150,33 +157,91 @@ function orders() {
         <button class="order-main" data-action="${f?'detail':'tower'}" data-id="${f?.id || o.tower_id}">
         ${f ? photo(f) : towerIcon}<span class="row-info"><b>${names[o.defect]}</b><small>${o.id} · ${o.tower_id} · ${tower(o.tower_id).name}</small></span></button>
         <span class="deadline">Fix by ${date(o.fix_by)}</span><span class="state ${o.status}">${statuses[o.status]}</span>
-        <div>${approval(o)}</div></div>`;
+        <div>${approval(o) || link(`calls/${o.id}`,o.weather_stop?'Weather stop':'Call details')}</div></div>`;
     }).join('') || empty('No work orders here','Reviewed defects create pending orders.')}</section>`;
 }
 
-function calls() {
-  const approved = data.orders.find(o => o.status === 'approved');
-  return `<section class="panel"><div class="section-head"><h2>${icon('activity')} Live activity</h2>
-    ${simulation ? `<span class="link running">${icon('loader-circle')} Simulating call</span>` :
-      data.mode === 'demo' && approved ? `<button class="primary compact" data-action="simulate" data-id="${approved.id}">${icon('play',15)} Simulate ${approved.id}</button>` : ''}
-    </div>
-    <div class="call-tip">${simulation ? 'Simulating a technician call through the field endpoints…' :
-      'Mazed tool calls and office updates appear here as they happen.'}
-      ${!approved && !simulation ? link('orders','View work orders') : ''}</div>
-    ${data.events.slice().reverse().map(e => `<div class="event"><time>${time(e.timestamp)}</time>
-    <code>${esc(e.type)}</code><span>${esc(e.message)}</span><b>${esc(e.work_order_id || '')}</b></div>`).join('')
-      || empty('Waiting for activity','Approve a work order, then start a technician call.')}</section>`;
+const stamp = value => value ? `${date(value)} · ${new Date(value).toLocaleTimeString('en-GB',{timeZone:'UTC'})} UTC` : 'Not recorded';
+const recorded = items => esc(items.join(' · ') || 'None recorded');
+function weather(w) {
+  if (!w) return 'Not checked';
+  const status = w.alert === false ? 'Below threshold' : w.alert ? 'Alert' : 'Unknown';
+  return `<strong>${status}</strong>${w.gusts_kmh == null ? '' : ` · ${esc(w.gusts_kmh)} km/h gusts`}
+    · ${esc(w.reason)}<br><small>${esc(w.source)} · ${stamp(w.timestamp)}</small>`;
 }
 
+function callPanel(o) {
+  const tech = data.technicians.find(t => t.id === o.technician_id);
+  const report = data.reports.find(r => r.work_order_id === o.id);
+  const canSimulate = data.mode === 'demo' && data.simulation_enabled !== false && !o.weather_stop &&
+    (['approved','in_progress','fixed','false_alarm'].includes(o.status) || (o.status === 'closed' && !report));
+  const checks = Object.entries(data.checks).map(([id,text]) => {
+    const check = o.safety_checks.findLast(c => c.check_id === id);
+    return `<div class="check-row"><span>${esc(text)}</span>
+      <span class="state ${!check?'pending':check.passed?'fixed':'handoff'}">${!check?'Waiting':check.passed?'Passed':'Failed'}</span></div>`;
+  });
+  return `<article class="panel call-panel"><div class="section-head">
+    <h2>${icon('phone-call')} ${o.id} · ${names[o.defect]}</h2><span class="state ${o.status}">${statuses[o.status]}</span></div>
+    <div class="evidence report-body">
+    <div><h3>${esc(tech?.name || o.technician_id)}</h3>${o.tower_id} · ${esc(tower(o.tower_id).name)}
+      <p class="muted">Office approval · ${stamp(o.approved_at)}</p>
+      <h3>Weather check</h3>${weather(o.weather)}
+      ${o.handoff ? `<p class="error">Handoff to ${esc(o.handoff.who)} · ${esc(o.handoff.reason)}</p>`:''}
+      ${o.weather_stop ? `<p class="error">Weather stop in effect</p><button class="secondary compact" data-action="weather" data-id="${o.id}">Refresh forecast & review stop</button>`:''}
+    </div>
+    <div><h3>Safety checks</h3>${checks.join('')}</div>
+    <div><h3>Procedure · ${o.steps_done.length} of ${o.total_steps} logged</h3>
+      <progress max="${o.total_steps}" value="${o.steps_done.length}" aria-label="Steps logged"></progress>
+      ${o.next_step ? `Next step ${o.next_step} · ${esc(data.procedures[o.procedure_id]?.[o.next_step-1] || '')}` : ''}
+      <p><b>Findings</b> · ${recorded(o.findings)}</p><p><b>Parts</b> · ${recorded(o.parts)}</p>
+    </div></div>
+    <div class="call-tip">${report ? link(`reports/${o.id}`,'View repair report') : 'No report submitted'}
+      ${simulation?.id === o.id ? `<button class="secondary compact running" data-action="pause">${icon('loader-circle')} Pause simulation</button>` :
+        canSimulate && !simulation ? `<button class="primary compact" data-action="simulate" data-id="${o.id}" ${data.running?'disabled':''}>${icon('play',15)}
+          ${o.status==='approved' && !o.safety_checks.length?'Simulate':'Resume'} ${o.id}</button>`:''}
+    </div></article>`;
+}
+
+function calls() {
+  const rows = data.orders.filter(o => o.status !== 'pending');
+  const selected = rows.find(o => o.id === filter) || rows.find(o => o.weather_stop) ||
+    rows.find(o => ['in_progress','approved'].includes(o.status)) || rows.at(-1);
+  return `<div class="call-selector"><label>Work order
+    <select id="call-order" ${rows.length?'':'disabled'}>${rows.map(o =>
+      `<option value="${o.id}" ${selected===o?'selected':''}>${o.id} · ${o.tower_id} · ${o.weather_stop?'Weather stop':statuses[o.status]}</option>`).join('')}</select></label>
+    ${link('orders','View work orders')}</div>
+    ${selected ? callPanel(selected) : `<section class="panel call-panel">${empty('Waiting for approval','Approve a work order to follow its field call.')}</section>`}
+    <section class="panel"><div class="section-head"><h2>${icon('activity')} Live activity · All orders</h2></div>
+    ${data.events.slice().reverse().map(e => `<div class="event"><time>${time(e.timestamp)}</time>
+    <code>${esc(e.type)}</code><span>${esc(e.message)}</span><b>${esc(e.work_order_id || '')}</b></div>`).join('')
+      || empty('Waiting for activity','Mazed tool calls and office updates will appear here.')}</section>`;
+}
+
+document.addEventListener('change', e => {
+  if (e.target.id === 'call-order') location.hash = `calls/${e.target.value}`;
+});
+
 function reports() {
-  return `<div class="reports">${data.reports.slice().reverse().map(r =>
+  const rows = data.reports.slice().reverse().filter(r => filter==='all' || r.work_order_id===filter);
+  return `${filter==='all'?'':link('reports','All reports')}<div class="reports">${rows.map(r =>
     `<article class="panel"><div class="section-head"><h2>${r.work_order_id} · Repair report</h2><span class="state ${r.result}">${statuses[r.result]}</span></div>
-    <div class="report-body"><p>${esc(r.summary)}</p>
+    <div class="report-body">
+    <b>${esc(r.technician?.name || r.technician)} · ${esc(r.tower_id)} · ${esc(r.tower_name)}</b>
+    <p>${esc(r.finding_id)} · ${names[r.defect]} · Severity ${esc(r.severity)}/5</p>
+    <p class="muted">${stamp(r.generated_at)} · ${r.source==='grok'?'Grok summary':'Local summary'} · Verify against the tool log</p>
+    <p>${esc(r.summary)}</p>
+    <div class="evidence"><div>
+    <h3>Office approval</h3>${stamp(r.approved_at)}
+    <p>${esc(r.sign_off)}</p>
+    <h3>Weather evidence</h3>${weather(r.weather)}
+    </div><div>
     <h3>Safety checks</h3>${r.safety_checks.map(c => `<p>${esc(data.checks[c.check_id])} · ${c.passed?'Passed':'Failed'}<br><time class="muted" datetime="${esc(c.timestamp)}">${date(c.timestamp)} · ${new Date(c.timestamp).toLocaleTimeString('en-GB',{timeZone:'UTC'})} UTC</time></p>`).join('') || 'No checks logged'}
-    <h3>Findings</h3>${esc(r.findings.join(' · ') || 'None recorded')}
-    <h3>Steps completed</h3>${esc(r.steps_done.join(', ') || 'None recorded')}
-    <h3>Parts used</h3>${esc(r.parts.join(', ') || 'None recorded')}
-    <p class="muted">${r.source === 'grok'?'Grok summary':'Local report · transcript excerpt'} · Verify against the field log</p></div></article>`).join('')
+    </div><div><h3>Steps completed</h3>${r.step_log?.map(s=>`<p>Step ${esc(s.step)} · <small>${stamp(s.timestamp)}</small></p>`).join('') || recorded(r.steps_done)}
+    <h3>Findings</h3>${recorded(r.findings)}
+    <h3>Parts used</h3>${recorded(r.parts)}</div></div>
+    <h3>Unresolved</h3>${recorded(r.unresolved || [])}
+    <div class="actions"><button class="secondary compact" data-action="print">Print report</button>
+    <a class="primary compact" href="/reports/${encodeURIComponent(r.work_order_id)}.pdf" download>Download PDF</a></div></div></article>`).join('')
     || `<div class="panel">${empty('No repair reports yet','A technician’s call transcript generates a report here.')}</div>`}</div>${evaluation()}`;
 }
 
@@ -196,10 +261,11 @@ function render() {
     ${home || page === 'inspections' ? `<button class="primary" data-action="upload" ${data.running?'disabled':''}>
     ${data.running?icon('refresh-cw')+' Inspecting…':icon('upload')+' Upload<span> photos</span>'}</button>` : ''}</div>`;
   const progress = data.running ? `<div class="progress">${esc(data.events.at(-1)?.message || 'Inspecting photos…')}</div>` : '';
+  const warning = `<aside class="notice">${icon('triangle-alert',16)} Simulation only. Not authorization for field work or electrical switching.</aside>`;
   main.innerHTML = lead + progress + (home ? `${stats()}
     <div class="overview">${mapPanel()}${risks()}</div>
     <div class="photos-head"><h2>Inspection photos</h2>${link('inspections',`View all ${data.findings.length}`)}</div>
-    ${gallery(data.findings.slice(0,5))}${evaluation()}` : {inspections,orders,calls,reports}[page]());
+    ${gallery(data.findings.slice(0,5))}${evaluation()}` : warning + {inspections,orders,calls,reports}[page]());
   centerMap(main);
 }
 
@@ -251,7 +317,8 @@ function detail(f) {
     <details><summary>Procedure and safety checks</summary>
     <ul>${Object.values(data.checks).map(text=>`<li>${esc(text)}</li>`).join('')}</ul>
     <ol>${data.procedures[o.procedure_id].map(step=>`<li>${esc(step)}</li>`).join('')}</ol></details>
-    ${approval(o) || link('calls','Field calls')}` : ''}</div></div>`);
+    <p class="muted">Simulation only · Not authorization for field work or switching.</p>
+    ${approval(o) || link(`calls/${o.id}`,'Field calls')}` : ''}</div></div>`);
 }
 
 function showTower(id) {
@@ -292,33 +359,48 @@ async function startBatch(files) {
 }
 
 async function simulate(id) {
-  const o = data.orders.find(o => o.id === id);
-  const send = (tool,fields={}) => api(tool,{work_order_id:id,...fields});
-  const pause = () => new Promise(resolve => setTimeout(resolve,750));
-  simulation = true;
+  if (simulation) return;
+  simulation = {id};
+  location.hash = `calls/${id}`;
   render();
+  const get = path => api(path,undefined,true);
+  const send = async (tool,fields={}) => {
+    await new Promise(resolve => setTimeout(resolve,750));
+    if (simulation.paused) throw Error('Simulation paused. Resume from the last logged action.');
+    await api(tool,{work_order_id:id,...fields},true);
+    await refresh();
+  };
   try {
-    await api(`work_order/${id}`);
-    await api(`tower/${o.tower_id}`);
-    const checklist = await api(`safety_checklist/${id}`);
-    for (const check of checklist.checks) {
-      await pause();
-      await send('log_check',{check_id:check.id,passed:true});
+    let o = await get(`work_order/${id}`);
+    if (o.weather_stop || !['approved','in_progress','fixed','false_alarm','closed'].includes(o.status)) {
+      throw Error('Simulation blocked. Check approval and safety status.');
     }
-    await pause();
-    await send('log_finding',{finding:`Simulated call: ${names[o.defect]} confirmed`,false_alarm:false});
-    const steps_done = [];
-    for (const [i] of data.procedures[o.procedure_id].entries()) {
-      await pause();
-      await api(`procedure/${o.procedure_id}/step/${i+1}`);
-      steps_done.push(i+1);
+    await get(`tower/${o.tower_id}`);
+    if (['approved','in_progress'].includes(o.status)) {
+      const checklist = await get(`safety_checklist/${id}`);
+      for (const check of checklist.checks) {
+        if (check.passed === false) throw Error('Safety check failed. Simulation stopped.');
+        if (check.passed == null) await send('log_check',{check_id:check.id,passed:true});
+      }
+      if (!o.findings.length) await send('log_finding',{finding:`Simulated call: ${names[o.defect]} confirmed`,false_alarm:false});
+      const resumeAt = o.next_step;
+      while (o.next_step != null) {
+        const step = o.next_step;
+        if (step === resumeAt || step === o.total_steps) {
+          const w = await get(`weather_alert/${o.tower_id}`);
+          if (w.alert !== false) throw Error('Simulation stopped. Weather not cleared.');
+        }
+        await get(`procedure/${o.procedure_id}/step/${step}`);
+        await send('log_step',{step});
+        o = await get(`work_order/${id}`);
+        if (!o.steps_done.includes(step) || o.next_step === step) throw Error('Step not recorded. Simulation stopped.');
+      }
+      await send('confirm_fix',{steps_done:o.steps_done,parts:o.part?[o.part]:[]});
     }
-    await send('confirm_fix',{steps_done,parts:o.part?[o.part]:[]});
-    await pause();
-    await send('close_work_order');
-    await send('call_transcript',{transcript:`Demo technician: Confirmed ${names[o.defect]} at ${o.tower_id}. All safety checks logged. Completed steps 1, 2 and 3. Repair verified by site lead.`});
+    if (o.status !== 'closed') await send('close_work_order');
+    await send('call_transcript',{transcript:`Demo technician: ${names[o.defect]} at ${o.tower_id}. Logged steps: ${o.steps_done.join(', ') || 'none'}.`});
     notify('Simulation complete. View the repair report in Reports.');
-  } finally { simulation = false; await refresh(); }
+  } finally { simulation = null; render(); await refresh(); }
 }
 
 document.addEventListener('click', async e => {
@@ -354,6 +436,25 @@ document.addEventListener('click', async e => {
       await refresh();
     }
     if (action === 'simulate') await simulate(id);
+    if (action === 'pause' && simulation) simulation.paused = true;
+    if (action === 'print') {
+      const article = button.closest('article');
+      article.classList.add('printing');
+      window.print();
+      article.classList.remove('printing');
+    }
+    if (action === 'weather') {
+      const o = data.orders.find(o=>o.id===id);
+      button.disabled = true;
+      const w = await api(`weather_alert/${o.tower_id}`);
+      button.disabled = false;
+      modal(`${id} · Weather stop`, `<div class="detail-body">${weather(w)}
+        ${w.alert !== false ? '<p>Stop remains in effect. The forecast is not clear.</p>' :
+          `<form id="clear-stop" data-id="${id}"><p>Clearing the weather stop requires another C3 safety check. Other handoffs remain in effect.</p>
+          <label>Office reason<input type="text" name="reason" required pattern=".*\\S.*"></label>
+          <button class="primary">Clear weather stop</button></form>`}</div>`);
+      await refresh();
+    }
   } catch (err) { button.disabled = false; showError(err); }
 });
 
@@ -372,7 +473,13 @@ dialog.addEventListener('submit', async event => {
   event.submitter.disabled = true;
   try {
     if (form.id === 'upload') return await startBatch([...form.querySelector('input').files]);
-    const {defect,severity} = Object.fromEntries(new FormData(form));
+    const {defect,severity,reason} = Object.fromEntries(new FormData(form));
+    if (form.id === 'clear-stop') {
+      await api('clear_stop',{work_order_id:form.dataset.id,reason:reason.trim()});
+      dialog.close();
+      notify('Weather stop cleared. Recheck C3 before resuming.');
+      return await refresh();
+    }
     await api('review',{finding_id:form.dataset.id,defect,severity:defect==='none'?1:Number(severity)});
     dialog.close();
     notify(defect === 'none' ? 'Review saved · No defect' : 'Review saved · Work order awaits approval');
@@ -381,16 +488,23 @@ dialog.addEventListener('submit', async event => {
 });
 
 window.addEventListener('hashchange', () => { dialog.close(); window.scrollTo(0,0); render(); });
-const stream = new EventSource('/events');
+const stream = window.EventSource ? new EventSource('/events') : null;
 const status = $('#connection');
+function connection(label) {
+  status.textContent = label;
+  status.className = label === 'Live' ? 'online' : 'connecting';
+}
 let pending;
-stream.onopen = () => { status.textContent = 'Live'; status.className = 'online'; refresh(); };
-stream.onerror = () => { status.textContent = 'Reconnecting'; status.className = 'connecting'; };
-stream.onmessage = event => {
+stream?.addEventListener('open',refresh);
+stream?.addEventListener('error',() => connection('Polling'));
+stream?.addEventListener('message',event => {
   const update = JSON.parse(event.data);
   if (update.id <= (data?.events.at(-1)?.id || 0)) return;
   if (update.type === 'pipeline' || update.type === 'fallback') notify(update.message);
   clearTimeout(pending);
   pending = setTimeout(refresh,80);
-};
+});
+setInterval(() => {
+  if (stream?.readyState !== 1 || data?.running || status.textContent === 'Offline') refresh();
+}, 4000);
 refresh();

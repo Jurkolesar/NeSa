@@ -150,6 +150,33 @@ footer {padding:27px 0 32px;font-size:12px;flex-wrap:wrap}
 .report-body,.detail-body {line-height:1.6;overflow-wrap:anywhere}
 .report-body h3,.detail-body h3 {margin-top:18px}
 .report-body p,.detail-body p {margin:9px 0}
+.notice {display:flex;align-items:center;gap:8px;color:#805307;background:#fff4db;padding:12px 15px;font-size:13px;margin-bottom:18px;border-radius:10px}
+.call-selector,.check-row {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.call-selector,.call-panel {margin-bottom:18px}
+.call-selector label {margin:0;max-width:100%;font-size:13px;font-weight:560}
+.call-selector select {font-size:14px;font-weight:450}
+.check-row {padding:9px 0;font-size:13px}
+.check-row+.check-row,.call-panel .call-tip,.reports .evidence {border-top:1px solid var(--line)}
+.evidence {display:grid;gap:24px;grid-template-columns:repeat(3,minmax(0,1fr));font-size:13px;color:#485972}
+.evidence h3 {color:var(--ink);margin-bottom:5px}
+.call-panel h3:first-child {margin-top:0}
+.call-panel .section-head,.reports .section-head {height:auto;min-height:62px;flex-wrap:wrap;padding-block:12px}
+.call-panel .call-tip {background:#f9fbff;padding-block:13px}
+progress {display:block;width:100%;height:10px;margin:10px 0;accent-color:var(--blue)}
+#clear-stop input {width:100%;border:1px solid #ccd5e3;border-radius:8px;padding:9px}
+@media (max-width:960px) {
+  .evidence {grid-template-columns:1fr;gap:12px}
+  .call-panel .evidence>div+div {border-top:1px solid var(--line);padding-top:12px}
+}
+@media print {
+  body {background:white}
+  header,footer,.toast,.lead,.actions,.evaluation,.reports article:not(.printing),main>.link {display:none}
+  .reports,.reports article {display:block;overflow:visible;border:0;box-shadow:none}
+  .reports article:not(.printing) {display:none}
+  .wrap {width:100%}
+  .evidence {display:block}
+  .evidence>div {break-inside:avoid}
+}
 dialog {width:min(560px,94%);border:0;border-radius:17px;color:inherit;max-height:91dvh;padding:0;box-shadow:0 18px 60px #001d4140}
 dialog::backdrop {background:#101e36a1;backdrop-filter:blur(3px)}
 dialog>.section-head {position:sticky;top:0;background:white;z-index:2}
