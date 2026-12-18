@@ -19,6 +19,7 @@ PREDICTION = {
     "severity": 3,
     "confidence": 0.91,
     "reason": "Rust visible on the crossarm.",
+    "bounding_box": None,
 }
 FINDING = {**PREDICTION, "needs_review": False, "source": "grok"}
 TOWER = {"id": "T-001", "lat": 48.211, "lon": 16.977, "age": 10, "section": "West", "history": []}
@@ -87,7 +88,7 @@ class InspectionTests(unittest.TestCase):
             complete_json("Summarize", {"type": "object"})
         self.assertEqual(self.post.call_count, 2)
 
-    def test_strict_local_validation_in_retry_loop(self):
+    def test_invalid_predictions_are_not_rebilled(self):
         for change in (
             {"defect": "unknown"},
             {"severity": "3"},
@@ -99,6 +100,13 @@ class InspectionTests(unittest.TestCase):
             {"defect": "none"},
             {"source": "grok"},
             {"defect": "other"},
+            {"bounding_box": [0, 0, 1, 1]},
+            {"bounding_box": [0, 0, 1]},
+            {"bounding_box": [0, 0, 1.1, 1]},
+            {"bounding_box": [0.2, 0, 0.2, 1]},
+            {"bounding_box": [0, 0.2, 1, 0.1]},
+            {"bounding_box": [0, False, 0.9, 1]},
+            {"bounding_box": [0, 0, 0.9, 1], "defect": "none", "severity": 1},
         ):
             with self.subTest(change=change):
                 self.post.reset_mock()
@@ -106,8 +114,21 @@ class InspectionTests(unittest.TestCase):
                     completion({**PREDICTION, **change}),
                     completion(PREDICTION),
                 ]
-                self.assertEqual(inspect_photo(self.photo), FINDING)
-                self.assertEqual(self.post.call_count, 2)
+                self.assertEqual(inspect_photo(self.photo)["source"], "error")
+                self.assertEqual(self.post.call_count, 1)
+
+    def test_transient_failure_and_localization(self):
+        result = {**PREDICTION, "bounding_box": [0, 0.1, 0.3, 1]}
+        self.post.side_effect = [response({}, 503), completion(result)]
+        self.assertEqual(inspect_photo(self.photo)["bounding_box"], result["bounding_box"])
+        self.assertEqual(self.post.call_count, 2)
+
+    def test_never_retry_rejected_or_ambiguous_inspections(self):
+        for failure in (response({}, 401), response({}, 400), httpx.ReadTimeout("timeout")):
+            self.post.reset_mock()
+            self.post.side_effect = [failure, completion(PREDICTION)]
+            self.assertEqual(inspect_photo(self.photo)["source"], "error")
+            self.post.assert_called_once()
 
     def test_review_preserves_prediction_with_exact_confidence_cutoff(self):
         for defect in ("none", "birds_nest", "missing_part", "corrosion", "broken_insulator"):
@@ -126,7 +147,7 @@ class InspectionTests(unittest.TestCase):
                     )
 
     def test_bad_photo_does_not_poison_next_inspection(self):
-        self.post.side_effect = [response({}), completion({}), completion(PREDICTION)]
+        self.post.side_effect = [response({}), completion(PREDICTION)]
         failed = inspect_photo(self.photo)
         self.assertEqual(failed["source"], "error")
         self.assertEqual(failed["defect"], "unknown")

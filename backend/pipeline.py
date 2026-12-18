@@ -8,7 +8,7 @@ from hashlib import sha256
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from vision.inspect import inspect_photo
+from vision.inspect import REVIEW_THRESHOLD, cache_key, cached_prediction, inspect_photo, unavailable
 from vision.rank import fetch_weather, rank
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -68,7 +68,8 @@ def demo_prediction(index, sample):
         "severity": severity,
         "confidence": confidence,
         "reason": sample["description"],
-        "needs_review": confidence < 0.6,
+        "needs_review": confidence < REVIEW_THRESHOLD,
+        "bounding_box": None,
         "source": "demo",
     }
 
@@ -86,9 +87,11 @@ def demo_weather(tower):
     }
 
 
-def run(folder=FOLDER, *, demo=False, progress=lambda message: None):
-    samples = json.loads((SAMPLES / "photos.json").read_text())
+def run(folder=FOLDER, *, demo=False, progress=lambda *args: None,
+        live=False, cache_get=None, cache_put=None):
+    folder = Path(folder)
     if demo or folder == SAMPLES:
+        samples = json.loads((SAMPLES / "photos.json").read_text())
         paths = [SAMPLES / s["file"] for s in samples]
         labels = {s["file"]: LABELS.get(s["fault"]) for s in samples}
     else:
@@ -105,36 +108,60 @@ def run(folder=FOLDER, *, demo=False, progress=lambda message: None):
             raise ValueError(f"Unknown tower {key}")
         assigned.append(key)
 
-    findings = []
+    total = len(paths)
+    progress("inspecting", 0, total, "Inspecting photos")
+    paid = live is True and bool(os.getenv("XAI_API_KEY", "").strip())
+    findings, tasks, results = [], {}, {}
+    # Only model calls run on inspection workers. Cache callbacks stay on the
+    # caller's thread; a duplicate photo shares one result but keeps its own ID.
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        inputs = []
+        for index, (tower, path) in enumerate(zip(assigned, paths), 1):
+            if demo:
+                key = suffix = f"{index:03}"
+                results[key] = demo_prediction(index, samples[index - 1])
+            else:
+                data = path.read_bytes()
+                suffix = sha256(tower.encode() + path.name.encode() + data).hexdigest()[:12]
+                key = cache_key(sha256(data).digest())
+                if key not in tasks and key not in results:
+                    hit = cached_prediction(cache_get(key)) if cache_get else None
+                    if hit:
+                        results[key] = hit
+                    elif paid:
+                        tasks[key] = pool.submit(inspect_photo, path)
+                    else:
+                        results[key] = unavailable("Live inspection disabled or key missing. Review manually.")
+            inputs.append((key, suffix, tower, path))
+
+        for index, (key, suffix, tower, path) in enumerate(inputs, 1):
+            if key in tasks:
+                result = tasks.pop(key).result()
+                if cache_put and result["source"] == "grok":
+                    cache_put(key, result.copy())
+                results[key] = result
+            row = results[key].copy()
+            label = labels.get(path.name)
+            row.update(id=f"F-{suffix}", tower_id=tower, image=path.name,
+                       label=label if label in (*PARTS, "none") else None,
+                       prediction=row["defect"])
+            findings.append(row)
+            progress("inspecting", index, total, f"{tower} · {row['defect']} ({row['source']})")
+
+    progress("ranking", 0, total, "Checking forecasts")
     with ThreadPoolExecutor(max_workers=5) as pool:
         forecasts = {
             key: pool.submit(demo_weather if demo else fetch_weather, towers[key])
             for key in set(assigned)
         }
-        predictions = None if demo else pool.map(inspect_photo, paths)
-        for index, (key, path) in enumerate(zip(assigned, paths), 1):
-            row = demo_prediction(index, samples[index - 1]) if demo else next(predictions)
-            weather = forecasts[key].result()
-            label = labels.get(path.name)
-            if label not in {*PARTS, "none"}:
-                label = None
-            # Real batch identifiers cannot accidentally reuse a demo approval.
-            suffix = (
-                f"{index:03}"
-                if demo
-                else sha256(key.encode() + path.name.encode() + path.read_bytes()).hexdigest()[:12]
-            )
-            row.update(
-                id=f"F-{suffix}",
-                tower_id=key,
-                image=path.name,
-                label=label,
-                prediction=row["defect"],
-                weather=weather,
-            )
-            row.update(rank(row, towers[key], weather))
-            findings.append(row)
-            progress(f"{index}/{len(paths)} · {key} · {row['defect']} ({row['source']})")
+        for index, row in enumerate(findings, 1):
+            tower = row["tower_id"]
+            row["weather"] = forecasts[tower].result()
+            row.update(rank(row, towers[tower], row["weather"]))
+            progress("ranking", index, total, f"{tower} · risk {row['risk_score']}")
+    progress("planning", 0, total, "Preparing pending work")
+    orders = work_orders(findings)
+    progress("planning", total, total, f"{len(orders)} pending orders")
     return findings
 
 
@@ -161,12 +188,49 @@ def work_orders(findings):
 
 
 def accuracy(findings):
-    rows = [f for f in findings if f["source"] == "grok" and f["label"] is not None]
-    defects = [f for f in rows if f["label"] != "none"]
+    """Multiclass exact matches and binary defect detection, before human edits."""
+    classes = ["none", *PARTS]
+    matrix = [[0] * len(classes) for _ in classes]
+    eligible = 0
+    for row in findings:
+        if row["source"] == "demo" or row.get("label") not in classes:
+            continue
+        eligible += 1
+        if row["source"] == "grok" and row.get("prediction") in classes:
+            matrix[classes.index(row["label"])][classes.index(row["prediction"])] += 1
+
+    def ratio(a, b):
+        return a / b if b else None
+
+    def metrics(tp, actual, predicted):
+        return {
+            "precision": ratio(tp, predicted),
+            "recall": ratio(tp, actual),
+            "f1": ratio(2 * tp, actual + predicted),
+        }
+
+    labeled = sum(map(sum, matrix))
+    correct = sum(row[i] for i, row in enumerate(matrix))
+    defects = labeled - sum(matrix[0])
+    missed = sum(row[0] for row in matrix[1:])
+    caught = defects - missed
+    alarms = sum(matrix[0][1:])
     return {
-        "labeled": len(rows),
-        "correct": sum(f["prediction"] == f["label"] for f in rows),
-        "defects": len(defects),
-        "caught": sum(f["prediction"] != "none" for f in defects),
-        "false_alarms": sum(f["label"] == "none" and f["prediction"] != "none" for f in rows),
+        "eligible": eligible,
+        "failed": eligible - labeled,
+        "coverage": ratio(labeled, eligible),
+        "labeled": labeled,
+        "correct": correct,
+        "accuracy": ratio(correct, labeled),
+        "defects": defects,
+        "caught": caught,
+        "false_alarms": alarms,
+        "false_negatives": missed,
+        **metrics(caught, defects, caught + alarms),
+        "classes": classes,
+        "matrix": matrix,
+        "per_class": {
+            name: {"support": sum(row), **metrics(row[i], sum(row), sum(col))}
+            for i, (name, row, col) in enumerate(zip(classes, matrix, zip(*matrix)))
+        },
     }
