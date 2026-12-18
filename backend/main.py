@@ -33,6 +33,7 @@ from backend.field import (
     remember,
     router,
 )
+from backend.forecast import router as forecast
 from backend.jobs import pipeline
 from backend.pipeline import ROOT, accuracy, mock, save, towers, work_orders
 from backend.reports import build_report, report_pdf
@@ -61,6 +62,7 @@ app.include_router(resources)
 app.include_router(calls)
 app.include_router(assignments)
 app.include_router(closeups)
+app.include_router(forecast)
 app.post("/pipeline", status_code=202)(pipeline)
 
 

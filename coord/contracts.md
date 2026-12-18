@@ -52,7 +52,8 @@ replace the original orders. Demo resources are fixed, not editable.
 - Field Bearer `POST /propose_assignment` takes
   `{"work_order_id":"WO-001","technician_id":"TECH-01","reason":"Nearby"}`.
   Reason optional. Returns `{"proposal_id":"...","work_order_id":"WO-001","technician_id":"TECH-01","reason":"Nearby","status":"pending"}`.
-  Office `/dashboard` adds `proposals` (array), `demo` (boolean), `calls_enabled` (boolean).
+  Office `/dashboard` adds `proposals` (array; approved proposals may have `call_id`),
+  `closeups` (array of saved evidence), `demo` (boolean), `calls_enabled` (boolean).
   Office only `POST /approve_assignment` with `{"proposal_id":"..."}` atomically
   approves and assigns, returns the proposal with `status:"approved"`. Dashboard
   then posts one `/calls` per approved proposal, kind dispatch. Acceptance still
@@ -70,7 +71,10 @@ replace the original orders. Demo resources are fixed, not editable.
   Next two 15-minute marks within 30 minutes, km/h and mm; >50 km/h or
   precipitation >0 triggers an advisory. Missing data: source `unavailable`,
   alert null, empty forecast. No replacement for `/weather_alert` safety checks.
-  Office monitor checks active work; a new advisory can trigger a weather call.
+  While open, the office checks accepted, active work every minute via office-only
+  `POST /weather_watch` with `{"work_order_id":"WO-001"}`. Returns the same
+  shape as `/weather_forecast`. A new advisory triggers one weather call for
+  that technician; missing forecasts never reset an advisory or clear a stop.
 - Completed inspections with new defects trigger one manager call per batch.
   Office `POST /pipeline` also accepts `{"tower_id":"T-001","video":{"name":"flight.mp4","data":"<base64>"},"live":false}`
   instead of images. Up to 30 frames, one per second from the start; `frame_time`

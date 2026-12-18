@@ -1,5 +1,7 @@
 # P1 status
 
+- Done: GET /weather_forecast/{tower_id} for field and office; office POST /weather_watch checks accepted active jobs while the dashboard is open. One field-agent job with kind weather per new adverse period. 31 checks passed, Open-Meteo returned a valid 15-minute series for T-001. No change to /weather_alert or clearance.
+
 - Done: /closeup, office evidence gallery and PDF photo appendix. 35 tests including a worker-scoped snapshot → transcript → PDF passed with a stubbed xAI response. Set XAI_API_KEY and ELO_ALLOW_PAID=1 for inference.
 
 - Current task: LiveKit calls, worker page, assignment proposals, close-ups, weather and video. New route contracts published first. Default demo restoration for the hackathon; operational mode isolated via ELO_WORKSPACE=operational. No change to deployed release 9328349 yet.

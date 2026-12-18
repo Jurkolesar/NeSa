@@ -38,7 +38,7 @@ SITE_FILES = {
 }
 
 FIELD_GET = re.compile(
-    r"/(?:(?:work_order|tower|safety_checklist|weather_alert|outage_windows)/[^/]+|procedure/[^/]+/step/\d+)"
+    r"/(?:(?:work_order|tower|safety_checklist|weather_alert|weather_forecast|outage_windows)/[^/]+|procedure/[^/]+/step/\d+)"
 )
 FIELD_POST = {
     "/dispatch",
@@ -144,7 +144,11 @@ async def authorize(request, call_next):
             )
         if field and headers.get("x-demo-call") == "1":
             request.state.simulated = True
-        elif field and path != "/calls" and not path.startswith("/weather_alert/"):
+        elif (
+            field
+            and path != "/calls"
+            and not path.startswith(("/weather_alert/", "/weather_forecast/"))
+        ):
             return JSONResponse({"detail": "Field credentials required"}, 401)
     if path.startswith("/resources/") and request.app.state.store.demo:
         return JSONResponse({"detail": "Demo resources are fixed"}, 409)

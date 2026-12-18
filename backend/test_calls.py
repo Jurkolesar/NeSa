@@ -141,6 +141,26 @@ class CallsTest(unittest.TestCase):
         self.assertEqual(saved["status"], "approved")
         self.dispatch.assert_awaited_once()
 
+    @patch("backend.forecast.fetch_forecast")
+    def test_watch_calls_once_per_adverse_period(self, fetch):
+        fetch.return_value = {"tower_id": "T-001", "alert": True}
+        for user in (self.field, self.office):
+            self.assertTrue(user.get("/weather_forecast/T-001").raise_for_status().json()["alert"])
+        self.assertEqual(self.field.post("/weather_watch", json=self.ref).status_code, 403)
+        self.office.post("/approve", json=self.ref).raise_for_status()
+        self.assertEqual(self.office.post("/weather_watch", json=self.ref).status_code, 409)
+        self.field.post(
+            "/dispatch", json={**self.ref, "accepted": True, "technician_id": "TECH-01"}
+        ).raise_for_status()
+        for alert in (True, True, None, True, False, True):
+            fetch.return_value["alert"] = alert
+            self.office.post("/weather_watch", json=self.ref).raise_for_status()
+        self.assertEqual(self.dispatch.await_count, 2)
+        job = self.dispatch.await_args.args[0]
+        self.assertEqual(job.agent_name, "field")
+        self.assertEqual(json.loads(job.metadata)["kind"], "weather")
+        self.assertEqual(json.loads(job.metadata)["person_id"], "TECH-01")
+
     def test_worker_closeup_persists_into_report_and_pdf(self):
         from backend.test_closeups import image
 

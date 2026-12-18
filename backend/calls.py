@@ -154,7 +154,7 @@ def start_call(store, body, key=None):
                 guard(same_target, "Idempotency key reused for a different call")
             if prior["status"] == "failed":
                 continue
-            if repeated or (same_target and prior["expires_at"] > now()):
+            if repeated or (not key and same_target and prior["expires_at"] > now()):
                 guard(prior["status"] == "ringing" or prior["expires_at"] <= now(), "Call starting")
                 if prior["status"] == "ringing":
                     return {k: prior[k] for k in (*details, "expires_at")}

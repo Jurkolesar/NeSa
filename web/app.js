@@ -71,6 +71,7 @@ async function refresh() {
     const score = f => hasRisk(f) ? f.risk_score : 0;
     ranked = data.findings.slice().sort((a,b) => score(b) - score(a));
     render();
+    watchWeather();
   } catch (error) {
     if (id !== requestId) return;
     connection('Offline');
@@ -200,6 +201,31 @@ function weather(w) {
     · ${esc(w.reason)}<br><small>${esc(w.source)} · ${stamp(w.timestamp)}</small>`;
 }
 
+const forecasts = new Map();
+const monitored = o => ['approved','in_progress'].includes(o.status) && o.dispatch?.dispatch==='accepted';
+function forecastText(id) {
+  const result = forecasts.get(id)?.result;
+  if (!result) return 'Checking forecast…';
+  if (result.alert == null) return 'Forecast unavailable · verify conditions directly';
+  const rows = result.forecast.map(r =>
+    `${time(r.time)} · ${esc(r.wind_gusts_10m)} km/h · ${esc(r.precipitation)} mm`);
+  return `${result.alert ? '<b class="error">Weather advisory</b><br>' : ''}${rows.join('<br>')}`;
+}
+function watchWeather() {
+  for (const o of data?.orders.filter(monitored) || []) {
+    const prior = forecasts.get(o.id);
+    if (prior && Date.now() - prior.started < 60000) continue;
+    const entry = {started:Date.now(), result:prior?.result};
+    forecasts.set(o.id,entry);
+    api('weather_watch',{work_order_id:o.id}).catch(()=>({alert:null})).then(result=>{
+      entry.result = result;
+      const node = $('#short-forecast');
+      if (node?.dataset.id===o.id) node.innerHTML = forecastText(o.id);
+    });
+  }
+}
+setInterval(watchWeather, 10000);
+
 function closeupEvidence(items) {
   if (!items?.length) return '';
   return `<section class="closeup-list"><h3>Detailné zábery z hovoru</h3>${items.map(item=>
@@ -227,6 +253,7 @@ function callPanel(o) {
       ${!o.technician_id && o.status==='approved' ? '<p>Assignment starts when a technician accepts the dispatch.</p>' : ''}
       <p class="muted">Office approval · ${stamp(o.approved_at)}</p>
       <h3>Weather check</h3>${weather(o.weather)}
+      ${monitored(o)?`<h3>Next 30 min · Open-Meteo</h3><div id="short-forecast" data-id="${esc(o.id)}">${forecastText(o.id)}</div>`:''}
       ${o.handoff ? `<p class="error">Handoff to ${esc(o.handoff.who)} · ${esc(o.handoff.reason)}</p>`:''}
       ${o.weather_stop ? `<p class="error">Weather stop in effect</p><button class="secondary compact" data-action="weather" data-id="${esc(o.id)}">Refresh forecast &amp; review stop</button>`:''}
     </div>
