@@ -203,6 +203,38 @@ data: {"id":1,"timestamp":"2026-12-18T12:00:00Z","type":"log_check","work_order_
 
 ## Office dashboard (not voice tools)
 
+### Operational workspace
+
+Live service starts with empty orders, findings, towers, technicians, outages,
+stock and events. Old demo data stays separate, never auto-imported. Existing
+field routes and top-level dashboard names are unchanged. Register real resources
+before use. IDs entered by staff use ASCII letters, digits, `_` or `-` (1–40).
+Names and sections are plain text. Use the returned IDs, not fixture IDs.
+
+- Office-only `POST /resources/towers` accepts
+  `{"id":"...","name":"...","lat":48.2,"lon":17.1,"section":"...","age":null}`.
+  Age in years optional. Returns the tower including `history:[]`.
+- `POST /resources/technicians` takes and returns `{"id":"...","name":"..."}`.
+- `POST /resources/outages` takes `{"id":"...","section":"...","start":"2027-01-02T07:00:00Z","hours":4}`.
+  Must be a future timestamp with zone. Returns the saved window with `available:true`.
+- `POST /resources/stock` takes and returns `{"part":"insulator","quantity":2}`
+  (absolute current quantity, nonnegative; insulator, coating or fastener).
+  Unreported stock is unknown, not zero. Registrations return 409 for duplicate
+  IDs. All four operations are office only and emit `resource` events.
+- Office `GET /dashboard` also has `outages` (including `booked_by`, `available`),
+  `mode:"inspection"` and only entered inventory counts. Procedures and checks
+  are fixed workflow templates, not evidence of completion. Unassigned orders
+  have `technician_id:null` until accepted. In live mode, dispatch acceptance
+  precedes recording work. Unknown locations, technicians and windows are refused.
+- Live `POST /pipeline` requires `tower_id` for the entire `images` batch,
+  optional `live:true` for paid vision. Browser sends up to 3 MB of image bytes
+  per request to fit hosted limits. No sample import, generated assignments,
+  simulated calls, debug weather or fictitious grid topology in live mode.
+  Additional batches preserve previous orders and findings.
+
+The sample responses below illustrate shapes only. Demo-only behaviors are
+available for isolated local tests, not in the operational dashboard.
+
 - `GET /dashboard` → `{"mode":"demo","running":false,"grok":false,"towers":[],"findings":[],"orders":[],"reports":[],"events":[],"stock":{},"part_notes":{},"technicians":[],"procedures":{},"checks":{},"accuracy":{"labeled":0,"correct":0,"defects":0,"caught":0,"false_alarms":0}}`. Arrays contain the records above and below. `mode` is `demo` or `inspection`. Optional cached Olostep entries in `part_notes` are keyed by part, e.g. `{"insulator":{"supplier":"example.com","excerpt":"Public catalog description","fetched_at":"2026-12-18T12:00:00Z"}}`. Render as text only; these are references, not verified stock or repair instructions.
 - `POST /pipeline` with `{}` scans the local folder (or loads the sample batch when empty). Alternatively send `{"images":[{"name":"T-001.jpg","data":"<base64 JPEG bytes>"}]}` for a new inspection batch. Returns 202 `{"running":true}`. A second concurrent run returns 409. Existing field records are preserved for the same photo. Changing batches with active field work is refused.
 - `POST /review` with `{"finding_id":"F-004","defect":"corrosion","severity":3}` → `{"finding_id":"F-004","needs_review":false}`. `none` dismisses; all other classifications create a pending order. The original model prediction remains the basis for evaluation.
