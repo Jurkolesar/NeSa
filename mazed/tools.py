@@ -5,6 +5,7 @@ OFFICE_TOOLS are read-only. All use the field key, which cannot approve work.
 """
 
 import base64
+import asyncio
 import os
 import uuid
 from pathlib import Path
@@ -21,7 +22,7 @@ import runtime  # noqa: E402
 from watchdog import watch  # noqa: E402  (reads the same .env)
 
 BASE = os.environ.get("GRIDMIND_API", "http://127.0.0.1:8765").rstrip("/")
-client = httpx.AsyncClient(base_url=BASE, timeout=20)
+client = httpx.AsyncClient(base_url=BASE, timeout=30)
 
 
 def auth_headers():
@@ -44,10 +45,20 @@ async def call(method, path, body=None):
     headers = auth_headers()
     if method == "POST":
         headers["Idempotency-Key"] = uuid.uuid4().hex
-    try:
-        response = await client.request(method, path, json=body, headers=headers)
-    except httpx.HTTPError as e:
-        raise ToolError(f"The office system did not answer: {type(e).__name__}")
+    # One retry covers a dropped connection or a cold start on the hosted API.
+    # Writes keep the same Idempotency-Key, so a retry never records twice.
+    for attempt in (1, 2):
+        try:
+            response = await client.request(method, path, json=body, headers=headers)
+        except httpx.HTTPError as e:
+            if attempt == 2:
+                raise ToolError(f"The office system did not answer: {type(e).__name__}")
+            await asyncio.sleep(1.5)
+            continue
+        if response.status_code in (502, 503, 504) and attempt == 1:
+            await asyncio.sleep(1.5)
+            continue
+        break
     if response.status_code >= 400:
         try:
             detail = response.json().get("detail")
