@@ -242,7 +242,15 @@ class FieldTest(unittest.TestCase):
                 self.assertEqual(self.client.get(path).status_code, 200, path)
             for path in ("/office.html", "/app.js", "/dashboard", "/photo/F-001", "/events"):
                 self.assertEqual(self.client.get(path).status_code, 401, path)
-            self.assertEqual(self.client.get("/office.html", auth=("office", "dashboard")).status_code, 200)
+            cancelled = self.client.get("/office.html", headers={"Accept": "text/html"})
+            self.assertEqual(cancelled.status_code, 401)
+            self.assertIn("Office sign-in", cancelled.text)
+            self.assertIn("Basic", cancelled.headers["www-authenticate"])
+            self.assertEqual(
+                self.client.get("/office.html", auth=("office", "dashboard")).status_code, 200
+            )
+            self.assertEqual(self.client.get("/samples/photos.json").status_code, 401)
+            self.assertEqual(self.client.post("/approve", json=self.ref).status_code, 401)
 
     def test_role_separation(self):
         with patch.dict(os.environ, FIELD_API_KEY="voice", OFFICE_API_KEY="dashboard"):
