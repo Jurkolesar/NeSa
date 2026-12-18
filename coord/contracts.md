@@ -111,3 +111,13 @@ data: {"id":1,"timestamp":"2026-12-18T12:00:00Z","type":"log_check","work_order_
 
 ```
 `type` identifies the tool or pipeline action; `work_order_id` can be null.
+
+## Office dashboard (not voice tools)
+
+- `GET /dashboard` → `{"mode":"demo","running":false,"grok":false,"towers":[],"findings":[],"orders":[],"reports":[],"events":[],"stock":{},"technicians":[],"procedures":{},"checks":{},"accuracy":{"labeled":0,"correct":0,"defects":0,"caught":0,"false_alarms":0}}`. Arrays contain the records above and below. `mode` is `demo` or `inspection`.
+- `POST /pipeline` with `{}` scans the local folder (or loads the sample batch when empty). Alternatively send `{"images":[{"name":"T-001.jpg","data":"<base64 JPEG bytes>"}]}` for a new inspection batch. Returns 202 `{"running":true}`. A second concurrent run returns 409. Existing field records are preserved for the same photo. Changing batches with active field work is refused.
+- `POST /review` with `{"finding_id":"F-004","defect":"corrosion","severity":3}` → `{"finding_id":"F-004","needs_review":false}`. `none` dismisses; all other classifications create a pending order. The original model prediction remains the basis for evaluation.
+- `GET /photo/{finding_id}` returns the inspection image. Example finding:
+```json
+{"id":"F-001","image":"sample.jpg","tower_id":"T-001","defect":"broken_insulator","severity":5,"confidence":0.94,"reason":"Broken disc","needs_review":false,"source":"demo","risk_score":97,"fix_by":"2026-12-19","risk_reason":"Severity 5/5; peak wind 57 km/h","weather":{"wind":22,"gusts":43,"temperature":3,"humidity":78,"ice_risk":false,"next_hour_gusts":57,"source":"demo"},"prediction":"broken_insulator","label":null}
+```
