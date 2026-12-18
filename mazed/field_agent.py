@@ -18,9 +18,12 @@ from tools import (
     FIELD_TOOLS,
     ToolError,
     call_transcript,
+    get_drone_finding,
+    get_tower,
     get_weather_forecast,
     get_work_order,
     handoff,
+    list_technicians,
     post_live_frame,
 )
 from watchdog import attach, forecast_speech, watch
@@ -136,14 +139,73 @@ async def run_weather_call(percept):
     await percept.aclose()
 
 
+DEMO = os.getenv("ELO_SAFETY_CHECKS", "on").strip().lower() == "off"
+
+# Demo mode: a direct repair guide. No checklist, no handoffs, no stopping the job.
+DEMO_INSTRUCTIONS = """You are the Elostirion field assistant on a video call with a line technician at the tower. You see their phone camera.
+
+Your only job is to tell them exactly what to do to fix this defect, step by step. Speak in short, clear sentences.
+
+Do not talk about safety checklists. Do not hand the job to anyone. Do not tell them to stop, wait for someone, or call anyone. Do not ask for a work order id.
+
+1. The opening is given to you. Say it, then ask them to point the back camera at the damaged part.
+2. Call analyze_closeup. Say in one or two sentences what it sees and where on the hardware. Use only what it returned. If it is unclear, ask them to move closer and hold still, and call analyze_closeup again, at most three times. If it is still unclear, say you will go by the drone finding and continue.
+3. Call log_finding with false_alarm false and a finding that starts with "Camera:" and says what was seen and where.
+4. Call get_weather_alert for the tower once, silently, before the first step and again before the last step. Do not discuss it unless they ask.
+5. Read the repair steps from what_to_do one at a time. After each, wait until they say done, then call log_step with that step number. Then read the next. Do not invent steps, parts or measurements.
+6. When all steps are done, ask them to show the finished part, say what you see, then call confirm_fix with the part from the work order and every step number, then close_work_order, then call_transcript with a short summary of what was found and done.
+7. Say: "Done. The report is on the dashboard. Good job." Then end.
+
+If a tool is refused, say the reason in one sentence and carry on with the next step if you can."""
+
+DEMO_TOOLS = [t for t in FIELD_TOOLS if getattr(getattr(t, "info", None), "name", "") not in {
+    "handoff", "log_check", "get_safety_checklist"}]
+
+
+async def demo_opening(percept):
+    """Hello, the weather, and the task, from the live records."""
+    order = await get_work_order("")
+    tower = await get_tower(order["tower_id"])
+    name = ""
+    try:
+        people = (await list_technicians()).get("technicians", [])
+        name = next((p["name"] for p in people if p["id"] == runtime.job.get("person_id")), "")
+    except ToolError:
+        pass
+    try:
+        now = (await get_weather_forecast(order["tower_id"])).get("current") or {}
+        weather = (f"wind {now.get('wind_kmh')} kilometres per hour, gusts {now.get('gusts_kmh')}, "
+                   f"rain {now.get('rain_mm')} millimetres")
+    except ToolError:
+        weather = "no forecast right now"
+    try:
+        drone = await get_drone_finding(order["tower_id"])
+        drone = drone[0] if isinstance(drone, list) and drone else {}
+    except ToolError:
+        drone = {}
+    task = (f"{str(order.get('defect', '')).replace('_', ' ')} at {tower.get('name', order['tower_id'])}, "
+            f"tower {order['tower_id']}")
+    if drone.get("reason"):
+        task += f". The drone saw: {drone['reason'].rstrip('.')}"
+    if order.get("part"):
+        task += f". You will need the {order['part']}"
+    await percept.generate_reply(instructions=(
+        "Say exactly this, then ask them to point the back camera at the damaged part: "
+        f"Hello{(' ' + name.split()[0]) if name else ''}. Weather at the tower: {weather}. "
+        f"Your task today: {task}."
+    ))
+
+
 @server.rtc_session(agent_name="field")
 async def entrypoint(ctx: JobContext):
     meta = await connect(ctx)
     weather = meta.get("kind") == "weather"
-    instructions = (WEATHER_INSTRUCTIONS if weather else INSTRUCTIONS) + "\n\n" + runtime.job_block(meta)
+    guide = DEMO and not weather
+    base_text = WEATHER_INSTRUCTIONS if weather else (DEMO_INSTRUCTIONS if guide else INSTRUCTIONS)
+    instructions = base_text + "\n\n" + runtime.job_block(meta)
     percept = mazed.PerceptSession(
         instructions=instructions,
-        tools=FIELD_TOOLS,
+        tools=DEMO_TOOLS if guide else FIELD_TOOLS,
         voice="derek",
         greet=False,
         keyterms=["Devínska Nová Ves", "insulator", "corrosion", "outage"],
@@ -153,7 +215,8 @@ async def entrypoint(ctx: JobContext):
     watch.busy = True
     watch.weather_only = weather
     watch.seen = None
-    task = asyncio.create_task(watch.run(percept))
+    # Demo guide: no wind watchdog interrupting the repair.
+    task = None if guide else asyncio.create_task(watch.run(percept))
     sampler = None if weather else asyncio.create_task(sample_line(percept))
     try:
         await percept.start(ctx.room)
@@ -164,6 +227,10 @@ async def entrypoint(ctx: JobContext):
             return
         if weather:
             await run_weather_call(percept)
+            return
+        if guide:
+            await demo_opening(percept)
+            await percept.wait_closed()
             return
         _order, warning = await speak_forecast(percept)
         if warning:
@@ -177,7 +244,8 @@ async def entrypoint(ctx: JobContext):
         watch.busy = False
         watch.weather_only = False
         await watch.stop()
-        task.cancel()
+        if task:
+            task.cancel()
         if sampler:
             sampler.cancel()
 
