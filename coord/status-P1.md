@@ -1,6 +1,7 @@
 # P1 status
 
-- Current task: Integrate the website demo at / with authenticated operations at /office.html. No field route changes.
+- Current task: Website integration ready for release approval. P2 should keep using the same API base URL.
+- Done: 58 tests passed. Verified interactive tower inspection, wind scoring, audio transcript seeking, mock work pack, mobile navigation and office handoff. The new / is public; /office.html remains protected with HTTP Basic. Cancelled sign-in shows guidance. No field route changes.
 - Done: Vercel production startup verified PostgreSQL. Public presentation contract and access tests imported from the website branch; all operational routes remain authenticated on Vercel.
 - Done: 57 tests passed. PostgreSQL concurrent booking and single stock decrement verified. Fresh process and desktop/mobile dashboard showed WO-001 acceptance, OUT-1 and reservation; reviewing field F-031 created pending WO-031. No real purchase or switching.
 - P2: POST /dispatch is ready. Declines advance the roster; exhaustion triggers office handoff.

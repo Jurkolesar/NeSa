@@ -5,7 +5,9 @@ import os
 import re
 from secrets import compare_digest
 
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+
+from backend.pipeline import ROOT
 
 # Only the standalone presentation and its bundled media. Never match a
 # directory prefix: the same static mount also holds the office application.
@@ -97,10 +99,16 @@ async def authorize(request, call_next):
         if not local_demo and not (
             office and scheme.lower() == "basic" and compare_digest(credential.encode(), expected)
         ):
+            challenge = {
+                "WWW-Authenticate": 'Basic realm="Elostirion office"',
+                "Cache-Control": "private, no-store",
+            }
+            if path == "/office.html" and "text/html" in headers.get("accept", ""):
+                return FileResponse(ROOT / "web/sign-in.html", status_code=401, headers=challenge)
             return JSONResponse(
                 {"detail": "Authentication required"},
                 401,
-                headers={"WWW-Authenticate": 'Basic realm="Elostirion office"'},
+                headers=challenge,
             )
         if field and headers.get("x-demo-call") == "1":
             request.state.simulated = True

@@ -13,6 +13,8 @@ explicitly listed static presentation assets (including three public InsPLAD
 examples) are available without office credentials. The demo never calls an
 API. `GET /office.html` serves the Elostirion dashboard under the existing
 office access rules. No change to field or office API authentication.
+For browser navigation to `/office.html`, the HTTP Basic 401 challenge includes
+an HTML help page if sign-in is cancelled. API errors remain JSON.
 
 ## Integration update · field and office separation
 
