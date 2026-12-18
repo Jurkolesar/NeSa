@@ -40,3 +40,10 @@ These are mandatory for every agent.
 ## Data
 
 Images come from the public InsPLAD dataset (CC BY-NC). All company data is mock.
+
+
+# Multi-agent rules
+- Shared state lives in .grok/state/TASKS.md (backlog, in progress, done, blocked) and .grok/state/LOG.md.
+- Only the lead agent edits TASKS.md priorities. Subagents only update their own task's status and write results to LOG.md.
+- Every task needs: goal, files in scope, acceptance check, owner, status.
+- Nothing counts as done until it was verified by a different agent than the one that did it.
