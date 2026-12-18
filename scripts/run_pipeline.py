@@ -1,19 +1,31 @@
 """Run from the NeSa root: python scripts/run_pipeline.py [--demo | --sample]."""
+
 import argparse
 import json
-from pathlib import Path
 import sys
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from backend.pipeline import DATA, FOLDER, SAMPLES, accuracy, photos, run, save, work_orders
+from backend.pipeline import (
+    DATA,
+    FOLDER,
+    SAMPLES,
+    accuracy,
+    photos,
+    run,
+    save,
+    work_orders,
+)
 
 
 def main():
     parser = argparse.ArgumentParser(description="Inspect data/images and rank pending work.")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--demo", action="store_true", help="Offline fixtures, no paid calls")
-    modes.add_argument("--sample", action="store_true", help="Run Grok on the bundled InsPLAD subset")
+    modes.add_argument(
+        "--sample", action="store_true", help="Run Grok on the bundled InsPLAD subset"
+    )
     args = parser.parse_args()
     demo = args.demo or (not args.sample and not photos(FOLDER))
     folder = SAMPLES if demo or args.sample else FOLDER
@@ -24,11 +36,22 @@ def main():
     save(DATA / "findings.json", rows)
     save(DATA / "orders.json", list(orders.values()))
     save(DATA / "batch.json", {"folder": str(folder), "findings": rows})
-    print(json.dumps({"photos": len(rows), "needs_review": sum(r["needs_review"] for r in rows),
-                      "pending": len(orders), "accuracy": accuracy(rows)}, indent=2))
+    print(
+        json.dumps(
+            {
+                "photos": len(rows),
+                "needs_review": sum(r["needs_review"] for r in rows),
+                "pending": len(orders),
+                "accuracy": accuracy(rows),
+            },
+            indent=2,
+        )
+    )
     if any(r["source"] == "error" for r in rows):
-        print("Inspection failed for some photos. Check XAI_API_KEY and XAI_MODEL; review manually.",
-              file=sys.stderr)
+        print(
+            "Inspection failed for some photos. Check XAI_API_KEY and XAI_MODEL; review manually.",
+            file=sys.stderr,
+        )
         return 1
     return 0
 
