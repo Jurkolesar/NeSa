@@ -36,6 +36,10 @@ class LiveWorkspaceTest(unittest.TestCase):
                 ELO_ALLOW_PAID="",
                 ELO_WORKSPACE="operational",
                 XAI_API_KEY="",
+                LIVEKIT_URL="",
+                LIVEKIT_API_KEY="",
+                LIVEKIT_API_SECRET="",
+                LIVEKIT_PUBLIC_URL="",
             )
         )
         self.enterContext(patch.object(app.state, "store", Store(self.folder, url="")))
@@ -204,7 +208,9 @@ class LiveWorkspaceTest(unittest.TestCase):
         dispatch = {**ref, "technician_id": tech["id"], "accepted": True}
         self.post(self.field, "/dispatch", dispatch, 409)
         self.post(self.field, "/approve", ref, 403)
-        self.post(self.office, "/approve", ref)
+        approved = self.post(self.office, "/approve", ref)
+        self.assertEqual(approved["technician_id"], tech["id"])
+        self.assertEqual(self.dashboard()["orders"][0]["technician_id"], tech["id"])
         self.post(self.field, "/reserve_part", ref, 409)
         checks = self.field.get(f"/safety_checklist/{order['id']}").json()["checks"]
         self.assertTrue(checks)
@@ -259,3 +265,44 @@ class LiveWorkspaceTest(unittest.TestCase):
             base64.b64decode(upload["images"][0]["data"]),
         )
         self.assertTrue(self.office.get(f"/reports/{order['id']}.pdf").content.startswith(b"%PDF"))
+
+    def test_unclassified_west_record_is_removed_without_touching_real_work(self):
+        store = app.state.store
+        finding_id = "F-32b7b434e216459285836da4"
+        order_id = "WO-32b7b434e216459285836da4"
+        with store.edit() as state:
+            state["towers"]["3"] = {"id": "3", "name": "west", "section": "west", "lat": 45.0, "lon": 45.0}
+            state["towers"]["Ridge_A"] = {"id": "Ridge_A", "name": "North Ridge"}
+            state["findings"] = [
+                {"id": finding_id, "tower_id": "3", "image": "000.png", "source": "error"},
+                {"id": "F-real", "tower_id": "Ridge_A", "image": "a.jpg", "source": "grok"},
+            ]
+            state["orders"][order_id] = {"id": order_id, "status": "approved"}
+            state["orders"]["WO-real"] = {"id": "WO-real", "status": "pending"}
+            state["logs"][order_id] = {"approved_at": "2026-12-18T14:30:33Z"}
+            state["technicians"] = [
+                {"id": "TECH-01", "name": "Technician 1"},
+                {"id": "TECH-02", "name": "Technician 2"},
+                {"id": "Crew_7", "name": "Alex Ridge"},
+            ]
+            state["events"] = [
+                {"id": 1, "type": "review", "message": "3 reviewed · birds_nest"},
+                {"id": 2, "type": "resource", "message": "Tower registered · 3"},
+                {"id": 3, "type": "resource", "message": "Technician registered · TECH-01"},
+            ]
+            state["sequence"] = 3
+        store.put("photo:" + finding_id, b"not-a-photo")
+        store.drop_unclassified_west_record()
+        state = store.read()
+        self.assertNotIn("3", state["towers"])
+        self.assertEqual(state["towers"]["Ridge_A"]["name"], "North Ridge")
+        self.assertEqual([item["id"] for item in state["findings"]], ["F-real"])
+        self.assertNotIn(order_id, state["orders"])
+        self.assertIn("WO-real", state["orders"])
+        self.assertNotIn(order_id, state["logs"])
+        self.assertIsNone(store.get("photo:" + finding_id))
+        names = {item["id"]: item["name"] for item in state["technicians"]}
+        self.assertEqual(names["TECH-01"], "Martin Horváth")
+        self.assertEqual(names["TECH-02"], "Eva Nováková")
+        self.assertEqual(names["Crew_7"], "Alex Ridge")
+        self.assertEqual([event["type"] for event in state["events"]], ["resource"])

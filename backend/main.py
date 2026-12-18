@@ -17,6 +17,8 @@ from backend.access import authorize, paid_enabled
 from backend.assignments import router as assignments
 from backend.calls import enabled
 from backend.calls import router as calls
+from backend.chief import public_thread
+from backend.chief import router as chief
 from backend.closeups import router as closeups
 from backend.dispatcher import references, window
 from backend.dispatcher import router as dispatcher
@@ -59,6 +61,7 @@ app.state.store = store
 app.middleware("http")(authorize)
 app.include_router(router)
 app.include_router(dispatcher)
+app.include_router(chief)
 app.include_router(resources)
 app.include_router(calls)
 app.include_router(assignments)
@@ -154,8 +157,24 @@ def dashboard(request: Request):
     }
     if request.state.field_view:
         return shared
+    orders = []
+    for row in shared["orders"]:
+        request_row = row.get("purchase_request")
+        recorded = (state.get("purchase_requests") or {}).get((request_row or {}).get("request_id")) or {}
+        if request_row and recorded.get("part") and recorded.get("quantity"):
+            row = {
+                **row,
+                "purchase_request": {
+                    **request_row,
+                    "part": recorded["part"],
+                    "quantity": recorded["quantity"],
+                },
+            }
+        orders.append(row)
     return {
         **shared,
+        "orders": orders,
+        "chief": public_thread(state),
         "demo": db.demo,
         "proposals": list(state.get("assignments", {}).values()),
         "closeups": [entry for log in state["logs"].values() for entry in log.get("closeups", [])],

@@ -6,7 +6,8 @@ const pages = {
   orders: ['clipboard-list', 'Work orders'],
   calls: ['phone-call', 'Field calls'],
   reports: ['file-text', 'Reports'],
-  resources: ['layers', 'Resources']
+  resources: ['layers', 'Resources'],
+  chief: ['headset', 'Chief']
 };
 const names = {broken_insulator:'Broken insulator', corrosion:'Corrosion', birds_nest:'Bird’s nest',
   missing_part:'Missing part', none:'No defect', unknown:'Unassessed'};
@@ -158,7 +159,9 @@ function approval(o) {
   if (o.status==='pending' && data.proposals.some(p=>p.work_order_id===o.id && p.status==='pending')) {
     return link('orders/pending','Agent proposal');
   }
-  return o.status === 'pending' ? `<button class="primary compact" data-action="approve" data-id="${esc(o.id)}" ${data.running?'disabled':''}>${icon('check',16)} Approve</button>` : '';
+  const call = o.technician_id || data.technicians.length;
+  const label = call ? 'Approve and call' : 'Approve';
+  return o.status === 'pending' ? `<button class="primary compact" data-action="approve" data-id="${esc(o.id)}" ${data.running?'disabled':''}>${icon('check',16)} ${label}</button>` : '';
 }
 
 function dispatchDetails(o) {
@@ -172,7 +175,7 @@ function dispatchDetails(o) {
     <span><b>Dispatch</b> <span class="${exhausted?'exhausted':''}">${status}</span></span>
     ${outage ? `<span><b>Outage booked</b> ${esc(outage.outage_id)} · ${stamp(outage.start)} · ${esc(outage.hours)} h</span>` : ''}
     ${reservation ? `<span><b>${reservation.reserved?'Reserved':reservation.stock_left==null?'Stock unknown':'Out of stock'}</b> ${esc(reservation.part)}${reservation.stock_left==null?'':` · ${esc(reservation.stock_left)} left at request`}</span>` : ''}
-    ${request ? `<span><b>Purchase request</b> ${esc(request.request_id)} · ${esc(request.status)} · Not purchased</span>` : ''}
+    ${request ? `<span><b>Part order</b> ${esc(request.request_id)}${request.quantity ? ` · ${esc(request.quantity)} × ${esc(request.part)}` : ''} · ${esc(request.status)}</span>` : ''}
   </div>`;
 }
 
@@ -331,7 +334,7 @@ function render() {
   page = Object.hasOwn(pages,key) ? key : 'overview';
   filter = page==='resources' ? (Object.hasOwn(resourceTabs,selected) ? selected : 'towers') : selected || 'all';
   const home = page === 'overview';
-  const title = home ? 'Operations overview' : pages[page][1];
+  const title = home ? 'Operations overview' : page === 'chief' ? 'Chief technician' : pages[page][1];
   document.title = `${title} · Elostirion`;
   $('nav').innerHTML = Object.entries(pages).map(([id,[symbol,name]]) =>
     `<a href="#${id}" aria-label="${name}" ${id === page?'aria-current="page"':''}>${icon(symbol,17)}<span>${name}</span><small>${({orders:'Orders',calls:'Calls'})[id] || name}</small></a>`).join('');
@@ -346,7 +349,8 @@ function render() {
     <b>${esc((p?.stage || 'Starting').replaceAll('_',' ').replace(/^./,c=>c.toUpperCase()))}</b> · ${p?.stage==='ranking' ? 'Checking forecasts' : esc(p?.message || 'Inspecting photos…')}
     ${data.running && p?.total ? ` · ${esc(p.completed)}/${esc(p.total)}<progress aria-label="Photos processed" max="${esc(p.total)}" value="${esc(p.completed)}"></progress>`:''}</div>` : '';
   const proposals = (page==='orders' || home) && data.proposals?.length ? assignmentPanel() : '';
-  main.innerHTML = lead + progress + proposals + (home ? overview() : {inspections,orders,calls,reports,resources}[page]());
+  main.innerHTML = lead + progress + proposals + (home ? overview() : {inspections,orders,calls,reports,resources,chief:chiefPage}[page]());
+  chiefMounted();
 }
 
 function modal(title, content, wide=false) {
@@ -572,9 +576,12 @@ document.addEventListener('click', async e => {
     if (action === 'resource') resourceModal(id,button.dataset.part);
     if (action === 'approve') {
       button.disabled = true;
-      await api('approve',{work_order_id:id});
+      const result = await api('approve',{work_order_id:id});
       dialog.close();
-      notify(`${shortOrder(id)} approved · Awaiting dispatch acceptance`);
+      const tech = data.technicians.find(t => t.id === result.technician_id);
+      notify(result.call_id && tech ? `${shortOrder(id)} approved · Calling ${tech.name}`
+        : tech ? `${shortOrder(id)} approved · ${tech.name} is assigned`
+        : `${shortOrder(id)} approved · Add a technician to place the call`);
       await refresh();
     }
     if (action === 'print') {

@@ -188,6 +188,12 @@ def start_call(store, body, key=None, *, reason=None, watchdog=False):
                 guard(same_target, "Idempotency key reused for a different call")
             if prior["status"] == "failed":
                 continue
+            # Approval rings with no idempotency key. A later keyed /calls for the
+            # same person joins that room. A different key still starts its own call.
+            if key and same_target and not prior.get("key") and prior["expires_at"] > now():
+                prior["key"] = key
+                guard(prior["status"] == "ringing", "Call starting")
+                return {k: prior[k] for k in (*details, "expires_at")}
             if repeated or (not key and same_target and prior["expires_at"] > now()):
                 guard(prior["status"] == "ringing" or prior["expires_at"] <= now(), "Call starting")
                 if prior["status"] == "ringing":
@@ -222,6 +228,19 @@ def start_call(store, body, key=None, *, reason=None, watchdog=False):
         state.emit("incoming_call", f"{caller} → {body.person_id}", body.work_order_id)
         state["events"][-1].update(details)
     return details
+
+
+def offer_dispatch(store, work_order_id, person_id):
+    """Ring a technician after an office decision. A missing provider does not undo that decision."""
+    if not person_id or not enabled():
+        return None
+    try:
+        public_endpoint()
+        return start_call(
+            store, Call(kind="dispatch", work_order_id=work_order_id, person_id=person_id)
+        )
+    except HTTPException:
+        return None
 
 
 @router.post("/calls")

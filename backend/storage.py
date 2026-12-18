@@ -96,6 +96,89 @@ class Store:
                 if query("SELECT id FROM elo_state WHERE id=1").fetchone() is None:
                     self.seed(query)
             self._ready = True
+        if not self.demo:
+            self.drop_unclassified_west_record()
+
+    def drop_unclassified_west_record(self):
+        """Remove the unclassified smoke-test tower and give the two placeholder crews their names.
+
+        The live board had tower ``3`` / ``west`` at 45°N, 45°E, photo ``000.png``,
+        source ``error``. Grok never classified it. Only that exact record is removed.
+        """
+        if self.demo:
+            return
+        finding_id = "F-32b7b434e216459285836da4"
+        order_id = "WO-32b7b434e216459285836da4"
+        state = self.read()
+        row = next((item for item in state.get("findings") or [] if item.get("id") == finding_id), None)
+        names = {item.get("id"): item.get("name") for item in state.get("technicians") or []}
+        placeholders = names.get("TECH-01") == "Technician 1" or names.get("TECH-02") == "Technician 2"
+        smoke = (
+            row is not None
+            and row.get("tower_id") == "3"
+            and row.get("image") == "000.png"
+            and row.get("source") == "error"
+        )
+        leftover = any((event.get("message") or "") == "Tower registered · 3" for event in state.get("events") or [])
+        if not smoke and not placeholders and not leftover:
+            return
+        empty = False
+        with self.edit() as state:
+            if smoke:
+                state["findings"] = [
+                    item for item in state.get("findings") or [] if item.get("id") != finding_id
+                ]
+                state.get("orders", {}).pop(order_id, None)
+                state.get("logs", {}).pop(order_id, None)
+                state.get("reviews", {}).pop(finding_id, None)
+                towers = state.get("towers")
+                if isinstance(towers, dict) and (towers.get("3") or {}).get("name") == "west":
+                    towers.pop("3", None)
+                empty = not state["findings"] and not state["orders"]
+                state["events"] = [
+                    event
+                    for event in state.get("events") or []
+                    if not self._smoke_event(event, finding_id, order_id, empty)
+                ]
+                if empty:
+                    state["progress"] = None
+                    state["job"] = None
+            if smoke or leftover:
+                state["events"] = [
+                    event
+                    for event in state.get("events") or []
+                    if (event.get("message") or "") != "Tower registered · 3"
+                ]
+            for tech in state.get("technicians") or []:
+                if tech.get("id") == "TECH-01" and tech.get("name") == "Technician 1":
+                    tech["name"] = "Martin Horváth"
+                if tech.get("id") == "TECH-02" and tech.get("name") == "Technician 2":
+                    tech["name"] = "Eva Nováková"
+        if not smoke and not leftover:
+            return
+        with self.connect(write=True) as query:
+            query("DELETE FROM elo_assets WHERE key=?", ("photo:" + finding_id,))
+            for event_id, body in query("SELECT id, body FROM elo_events").fetchall():
+                text = body.decode() if isinstance(body, bytes) else body
+                try:
+                    event = json.loads(text)
+                except json.JSONDecodeError:
+                    continue
+                if self._smoke_event(event, finding_id, order_id, empty):
+                    query("DELETE FROM elo_events WHERE id=?", (event_id,))
+
+    @staticmethod
+    def _smoke_event(event, finding_id, order_id, empty):
+        if (event.get("message") or "") == "Tower registered · 3":
+            return True
+        if event.get("type") == "resource":
+            return False
+        if event.get("work_order_id") == order_id:
+            return True
+        message = event.get("message") or ""
+        if finding_id in message or order_id in message or "000.png" in message or "birds_nest" in message:
+            return True
+        return bool(empty and event.get("type") != "incoming_call")
 
     def seed(self, query):
         if not self.demo:

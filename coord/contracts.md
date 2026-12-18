@@ -56,11 +56,18 @@ the original orders. Demo resources are fixed, not editable.
   Office `/dashboard` adds `proposals` (array; approved proposals may have `call_id`),
   `closeups` (array of saved evidence), `demo` (boolean), `calls_enabled` (boolean).
   Office only `POST /approve_assignment` with `{"proposal_id":"..."}` atomically
-  approves and assigns, returns the proposal with `status:"approved"`. Dashboard
-  then posts one `/calls` per approved proposal, kind dispatch. Acceptance still
-  goes through `/dispatch`. When a proposal was approved, only the selected
-  technician can respond first. A decline still allows the existing fallback.
-  No implicit approval by the agent.
+  approves and assigns, returns the proposal with `status:"approved"`. The
+  server then places one dispatch call to that technician. `POST /approve` does
+  the same for the technician already on the order. An operational order with
+  no technician is assigned the pending proposal, or else the first registered
+  technician, and that person is rung. The returned body adds `technician_id`
+  and, when the ring was placed, `call_id`. A decline still returns
+  `next_technician_id` and the server rings that person. In the demo roster
+  TECH-01 is Martin Horváth and TECH-02 is Eva Nováková. Acceptance still goes
+  through `/dispatch`. When a proposal was approved, only the selected
+  technician can respond first. The dashboard may also post `/calls`; an active
+  ring for the same person and order is reused. LiveKit being down does not
+  undo the approval or the decline. No implicit approval by the agent.
 - Field Bearer or matching worker `POST /closeup` takes
   `{"work_order_id":"WO-001","image":"<base64 JPEG/PNG/WebP>","call_id":"..."}`.
   `call_id` optional only for field Bearer. A worker must have a matching field
@@ -425,6 +432,33 @@ Names and sections are plain text. Use the returned IDs, not fixture IDs.
   per request to fit hosted limits. No sample import, generated assignments,
   simulated calls, debug weather or fictitious grid topology in live mode.
   Additional batches preserve previous orders and findings.
+
+### Written chief technician
+
+Office-only `POST /chief` with `{"message":"Order the insulator"}`. Not a field
+tool and not on the voice allowlist. The model call, when paid Grok is on,
+returns one action. Python checks the work order, technician, part and outage
+against the live workspace before any write. The model text never approves,
+never invents a tower, person, stock count or window, and never becomes the
+write by itself.
+
+Actions: `reply`, `propose`, `ring`, `reserve`, `order_part`, `book`.
+`propose` records the same pending assignment as `POST /propose_assignment`.
+`ring` places one existing dispatch call, only for an approved order's assigned
+technician, and only when the message asks to call that person. `reserve` and
+`book` require an approved or in-progress order and a recorded stock count or
+a listed window. `order_part` records the same `purchase_requests` entry as
+`POST /purchase_request` (`PR-00N`, status `requested`). It may do so on a
+pending order. It does not decrement stock and it does not approve the climb.
+The part must be the order's own part, or a part whose count is already
+recorded. Unrecorded stock stays unrecorded. Parts are `insulator`, `coating`
+and `fastener`. One request per order.
+
+Success: `{"reply":"...","action":"order_part","call_id":null,"messages":[{"role":"office","text":"...","at":"...","action":null}]}`.
+`call_id` is set only when a dispatch call was placed. `messages` is also on
+office `GET /dashboard` as `chief` (last 40). Without paid Grok the route only
+reads the board and writes no order, proposal, reservation or call. A model
+failure writes nothing except that refusal. Field Bearer receives 403.
 
 The sample responses below illustrate shapes only. Demo-only behaviors are
 available for isolated local tests, not in the operational dashboard.

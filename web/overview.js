@@ -38,7 +38,11 @@ function activity() {
 
 function overview() {
   const latest = data.findings.filter(hasPhoto).slice(-5).reverse();
-  return `${intake()}${stats()}
+  const last = (data.chief || []).findLast(message => message.role === 'chief');
+  const strip = `<a class="panel chief-strip" href="#chief"><span class="tile">${icon('headset',20)}</span>
+    <div><b>Chief technician</b><p>${last ? esc(last.text) : 'Propose a crew, place the dispatch call, and order the part on the work order.'}</p></div>
+    ${icon('chevron-right',16)}</a>`;
+  return `${intake()}${stats()}${strip}
     <div class="overview">${risks()}${activity()}</div>
     ${latest.length ? `<div class="photos-head"><h2>Recent photos</h2>${link('inspections')}</div>${gallery(latest)}` : ''}
     ${evaluation()}`;

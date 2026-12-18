@@ -144,7 +144,25 @@ class CallsTest(unittest.TestCase):
         self.assertEqual(self.field.post("/dispatch", json=fallback).status_code, 409)
         declined = self.field.post("/dispatch", json={**body, "accepted": False}).raise_for_status()
         self.assertEqual(declined.json()["next_technician_id"], "TECH-01")
+        self.assertEqual(self.dispatch.await_count, 2)
+        self.assertEqual(json.loads(self.dispatch.await_args.args[0].metadata)["person_id"], "TECH-01")
         self.field.post("/dispatch", json=fallback).raise_for_status()
+
+    def test_approval_rings_assigned_technician_and_decline_rings_eva(self):
+        result = self.office.post("/approve", json=self.ref).raise_for_status().json()
+        self.assertEqual(result["technician_id"], "TECH-01")
+        self.assertEqual(result["call_id"], json.loads(self.dispatch.await_args.args[0].metadata)["call_id"])
+        self.assertEqual(self.dispatch.await_args.args[0].agent_name, "dispatcher")
+        declined = self.field.post(
+            "/dispatch",
+            json={**self.ref, "technician_id": "TECH-01", "accepted": False, "reason": "Busy"},
+        ).raise_for_status()
+        self.assertEqual(declined.json()["next_technician_id"], "TECH-02")
+        self.assertEqual(self.dispatch.await_count, 2)
+        meta = json.loads(self.dispatch.await_args.args[0].metadata)
+        self.assertEqual(meta["person_id"], "TECH-02")
+        self.assertEqual(meta["kind"], "dispatch")
+        self.assertEqual(meta["work_order_id"], "WO-001")
 
     @patch("backend.forecast.fetch_forecast")
     def test_watch_calls_once_per_adverse_period(self, fetch):
@@ -167,7 +185,7 @@ class CallsTest(unittest.TestCase):
         for alert in (True, True, None, True, False, True):
             fetch.return_value["alert"] = alert
             self.office.post("/weather_watch", json=self.ref).raise_for_status()
-        self.assertEqual(self.dispatch.await_count, 2)
+        self.assertEqual(self.dispatch.await_count, 3)
         job = self.dispatch.await_args.args[0]
         self.assertEqual(job.agent_name, "field")
         self.assertEqual(json.loads(job.metadata)["kind"], "weather")
@@ -203,8 +221,9 @@ class CallsTest(unittest.TestCase):
         self.assertEqual(result["calls"][0]["status"], "requested")
         with patch("backend.forecast.fetch_forecast", return_value={"alert": True}):
             self.office.post("/weather_watch", json=self.ref).raise_for_status()
-        self.room.assert_awaited_once()
-        self.dispatch.assert_not_awaited()  # The Mazed watchdog dispatches into this room.
+        self.assertEqual(self.room.await_count, 2)
+        self.assertEqual(self.dispatch.await_count, 1)
+        self.assertEqual(self.dispatch.await_args.args[0].agent_name, "dispatcher")
         self.assertIn("weather-WO-001", worker.get("/events?once=true").text)
         self.assertEqual(
             json.loads(self.room.await_args.args[0].metadata)["reason"], "Strong gusts"

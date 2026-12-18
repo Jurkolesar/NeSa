@@ -143,16 +143,26 @@ def approve_assignment(request: Request, body: Approval):
                 and not log.get("dispatch"),
                 "Assignment is no longer awaiting dispatch",
             )
-            return previous["result"] if previous else remember(state, key, digest, proposal)
+            result = previous["result"] if previous else remember(state, key, digest, proposal)
+            place_call = False
+        else:
+            guard(
+                proposal["status"] == "pending"
+                and state.get("proposal_orders", {}).get(pid) == order,
+                "Work order changed since proposal",
+            )
+            apply_action(state, order, log, OrderRef(work_order_id=oid), "approve")
+            order["technician_id"] = tech
+            log["assignment_proposal"] = pid
+            proposal["status"] = "approved"
+            state.get("proposal_orders", {}).pop(pid, None)
+            state.emit("approve_assignment", f"Assigned by office · {tech}", oid)
+            result = remember(state, key, digest, proposal)
+            place_call = True
+    if place_call:
+        from backend.calls import offer_dispatch
 
-        guard(
-            proposal["status"] == "pending" and state.get("proposal_orders", {}).get(pid) == order,
-            "Work order changed since proposal",
-        )
-        apply_action(state, order, log, OrderRef(work_order_id=oid), "approve")
-        order["technician_id"] = tech
-        log["assignment_proposal"] = pid
-        proposal["status"] = "approved"
-        del state["proposal_orders"][pid]
-        state.emit("approve_assignment", f"Assigned by office · {tech}", oid)
-        return remember(state, key, digest, proposal)
+        call = offer_dispatch(request.app.state.store, oid, tech)
+        if call:
+            result = {**result, "call_id": call["call_id"]}
+    return result

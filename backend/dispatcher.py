@@ -229,7 +229,14 @@ def allocate(request, body):
 
 @router.post("/dispatch")
 def dispatch(request: Request, body: Decision):
-    return allocate(request, body)
+    result = allocate(request, body)
+    nxt = result.get("next_technician_id") if isinstance(result, dict) else None
+    if nxt:
+        from backend.calls import offer_dispatch
+
+        # The next person is whoever has not yet answered. In the demo roster that is Eva.
+        offer_dispatch(request.app.state.store, result["work_order_id"], nxt)
+    return result
 
 
 @router.post("/book_outage")

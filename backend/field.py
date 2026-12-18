@@ -292,9 +292,37 @@ def apply_action(state, order, log, body, tool):
         guard(status == "pending", "Not pending approval")
         lookup(resources(state, "towers"), order["tower_id"], "tower")
         log["approved_at"] = now()
-        if operational:
-            return change("approved", "Office approval recorded · human supervision required")
-        return change("approved", "Approved by office · simulated release only")
+        if operational and not order.get("technician_id"):
+            roster = [t["id"] for t in state.get("technicians") or [] if t.get("id")]
+            pending = next(
+                (
+                    item
+                    for item in state.get("assignments", {}).values()
+                    if item.get("work_order_id") == oid and item.get("status") == "pending"
+                ),
+                None,
+            )
+            chosen = None
+            if pending and pending.get("technician_id") in roster:
+                chosen = pending["technician_id"]
+                pending["status"] = "approved"
+                log["assignment_proposal"] = pending["proposal_id"]
+                state.get("proposal_orders", {}).pop(pending["proposal_id"], None)
+            elif roster:
+                chosen = roster[0]
+            if chosen:
+                order["technician_id"] = chosen
+        message = (
+            "Office approval recorded · human supervision required"
+            if operational
+            else "Approved by office · simulated release only"
+        )
+        change("approved", message)
+        return {
+            "work_order_id": oid,
+            "status": "approved",
+            "technician_id": order.get("technician_id"),
+        }
     if tool == "handoff":
         guard(
             status in {"pending", "approved", "in_progress", "handoff"},
@@ -435,7 +463,15 @@ def write(request, body):
 
 @router.post("/approve")
 def approve(request: Request, body: OrderRef):
-    return write(request, body)
+    result = write(request, body)
+    person = result.get("technician_id") if isinstance(result, dict) else None
+    if isinstance(result, dict) and result.get("status") == "approved" and person:
+        from backend.calls import offer_dispatch
+
+        call = offer_dispatch(request.app.state.store, result["work_order_id"], person)
+        if call:
+            result = {**result, "call_id": call["call_id"]}
+    return result
 
 
 @router.post("/log_check")
