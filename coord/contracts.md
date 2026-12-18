@@ -533,3 +533,14 @@ New optional office fields:
 - Optional supplier references may also include `url`, `specifications` (list of
   strings) and `datasheet_url` (nullable); only trusted operator-configured URLs.
 - `GET /grid` returns 404 in live mode: no topology is assumed from tower locations.
+
+## Demo settings (P2, 18 Dec)
+
+- `ELO_SAFETY_CHECKS=off` skips the spoken safety checklist: the finding and step
+  gates no longer require C1–C3, the field agent does not ask them, and every
+  report lists "Spoken safety checklist skipped (demo setting)". Default is on.
+- `DISPATCH_DELAY_S` (default 15): seconds between a manager decision and the
+  dispatcher call. `POST /manager_assign` (field key) assigns on the manager's
+  spoken, confirmed decision.
+- Close-up evidence adds `location` (≤120 chars, position only). Procedures P-01..P-03
+  keep three steps; their wording is now concrete.

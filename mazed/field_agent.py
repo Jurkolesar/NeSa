@@ -5,6 +5,7 @@ Run all three workers with:  .venv/bin/python mazed/run_all.py
 """
 
 import asyncio
+import os
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -30,6 +31,13 @@ load_dotenv(HERE.parent / ".env")
 base = (HERE / "system_prompt.md").read_text()
 base = base.split("\n", 3)[3] if base.startswith("# ") else base
 CAMERA = (HERE / "camera_prompt.md").read_text()
+if os.getenv("ELO_SAFETY_CHECKS", "on").strip().lower() == "off":
+    # Demo setting: no spoken checklist. The office API skips the gate and reports say so.
+    start = base.find("## Safety gate")
+    end = base.find("\n## ", start + 1)
+    if start != -1:
+        base = base[:start] + base[end + 1 :] if end != -1 else base[:start]
+    base += "\n\nDo not ask safety checklist questions on this call. Go straight to the defect.\n"
 INSTRUCTIONS = base + "\n\n" + CAMERA
 WEATHER_INSTRUCTIONS = """You are the Elostirion field agent on a weather call.
 

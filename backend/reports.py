@@ -72,10 +72,15 @@ def _unresolved(order, log):
         yield "Weather stop active."
     if handoff := log["handoff"]:
         yield f"Handoff requested for {handoff['who']}: {handoff['reason']}"
-    for key in CHECKS:
-        passed = log["checks"].get(key, {}).get("passed")
-        if passed is not True:
-            yield f"Safety check {key}: {'failed' if passed is False else 'not recorded'}."
+    from backend.workflow import safety_checks_on
+
+    if not safety_checks_on():
+        yield "Spoken safety checklist skipped (demo setting ELO_SAFETY_CHECKS=off)."
+    else:
+        for key in CHECKS:
+            passed = log["checks"].get(key, {}).get("passed")
+            if passed is not True:
+                yield f"Safety check {key}: {'failed' if passed is False else 'not recorded'}."
     if not log["findings"]:
         yield "No field finding recorded."
     if not any(row["false_alarm"] for row in log["findings"]):

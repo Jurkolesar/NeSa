@@ -268,6 +268,10 @@ def weather_alert(tower_id: str, request: Request, debug: bool = False):
 
 
 def checked(log):
+    from backend.workflow import safety_checks_on
+
+    if not safety_checks_on():
+        return True
     return all(log["checks"].get(key, {}).get("passed") is True for key in CHECKS)
 
 

@@ -1,7 +1,5 @@
 # P-03 Obstruction or missing component
 
-Same steps as P1 mock data. No open work order uses this procedure in the current mock.
-
-1. Identify the obstruction or missing component.
-2. Record specialist clearance and the authorized intervention.
-3. Record site lead verification.
+1. Find the nest or the missing part and check for birds or eggs. If there are any, stop and report it.
+2. Remove the nesting material away from the conductors, or fit the missing part from stock.
+3. Check the clearance around the insulator and fittings, then show the result to the camera for the report.

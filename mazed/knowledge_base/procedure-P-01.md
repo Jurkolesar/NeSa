@@ -1,7 +1,5 @@
 # P-01 Insulator
 
-Same steps as the office procedure. On the call, speak the step returned by get_procedure or by analyze_closeup. Do not skip ahead from this file.
-
-1. Verify the affected insulator against the work pack.
-2. Record the authorized crew's replacement.
-3. Record site lead verification.
+1. Find the damaged disc: count from the tower end, compare it with the drone photo, and say which disc it is.
+2. Replace that disc with the reserved insulator unit: seat the ball in the socket, fit a new split pin, and check the string hangs straight.
+3. Check every other disc for cracks or missing caps, then show the finished string to the camera for the report.
