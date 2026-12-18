@@ -31,6 +31,25 @@ office access rules. No change to field or office API authentication.
 For browser navigation to `/office.html`, the HTTP Basic 401 challenge includes
 an HTML help page if sign-in is cancelled. API errors remain JSON.
 
+## Browser calls (office only)
+
+The office rings a person; a Mazed agent joins a LiveKit room; the person
+answers on `/worker.html` (phone, office sign-in). LiveKit secrets stay on the
+server.
+
+- `GET /people` → `{"people":[{"id":"TECH-01","name":"Martin Horváth"},…,{"id":"MANAGER","name":"Operations manager"}]}`
+- `POST /ring` `{"kind":"dispatch|field|manager","person_id":"TECH-01","work_order_id":"WO-001","reason":"…"}`
+  → the call record `{"id":"CALL-…","room":"elo-dispatch-call-…","kind","caller","person_id","person_name","work_order_id","tower_id","reason","status":"ringing","timestamp"}`.
+  Agents: dispatch → `dispatcher`, field → `field`, manager → `manager`. Room and
+  dispatch metadata: `{"kind","person_id","work_order_id","reason","call_id"}`.
+  `dispatch` and `field` need a work order.
+- `GET /ringing?person=TECH-01` → `{"call": record or null}`. A pending weather
+  request from `POST /calls` rings that technician with the field agent and
+  `kind: "weather"`.
+- `POST /answer` `{"call_id":"CALL-…","accept":true}` → `{"status":"answered","url":"wss://…","token":"…","room":"…"}`
+  (30-minute token for that room only). `accept:false` → `{"status":"declined"}`.
+  409 if the call is no longer ringing.
+
 ## Integration update · field and office separation
 
 - Field tools use `Authorization: Bearer <FIELD_API_KEY>` over HTTPS. Configure

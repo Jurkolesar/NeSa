@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elostirion calls</title>
+<meta name="claude:search" content="Phone page for a field technician or manager. It waits for calls from the Elostirion voice agents, rings with sound and vibration, and joins a voice or video call with one tap. Looks like an incoming-call screen on a phone.">
+<style>
+:root{color-scheme:dark;--bg:#0e0b14;--ink:#f4f1fa;--mute:#a79fb8;--acc:#9b6bff;--ok:#2fbf71;--no:#e5484d;--line:#2a2238}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Inter,system-ui,sans-serif;display:flex;flex-direction:column}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px max(16px,4vw);border-bottom:1px solid var(--line)}
+header b{font-size:18px}
+select,button{font:inherit;color:inherit}
+select{background:#1a1424;border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;font-size:16px}
+main{flex:1;display:grid;place-items:center;padding:24px max(16px,4vw);text-align:center}
+.screen{width:min(100%,460px);display:grid;gap:18px;justify-items:center}
+h1{font-size:clamp(28px,7vw,40px);line-height:1.1;margin:0}
+p{margin:0;color:var(--mute)}
+.big{min-height:56px;padding:0 28px;border-radius:999px;border:0;font-weight:600;font-size:18px;cursor:pointer}
+.acc{background:var(--acc);color:#fff}.ok{background:var(--ok);color:#06140c}.no{background:var(--no);color:#fff}.ghost{background:#1a1424;border:1px solid var(--line)}
+.row{display:flex;gap:16px;flex-wrap:wrap;justify-content:center}
+button:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.pulse{width:120px;height:120px;border-radius:50%;background:var(--acc);display:grid;place-items:center;font-size:44px;font-weight:700;color:#fff;box-shadow:0 0 0 0 #9b6bff88;animation:p 1.4s infinite}
+@keyframes p{to{box-shadow:0 0 0 36px #9b6bff00}}
+@media (prefers-reduced-motion:reduce){.pulse{animation:none}}
+video{width:100%;max-height:52vh;border-radius:16px;background:#000;object-fit:cover}
+.tag{font-size:14px;color:var(--mute)}
+.err{color:#ff8a8f}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <b>Elostirion calls</b>
+  <select id="person" aria-label="Who is this phone for?"></select>
+</header>
+<main>
+  <section class="screen" id="idle">
+    <h1>Ready for calls</h1>
+    <p id="idle-note">Tap Start once so this phone can ring and use the microphone and camera.</p>
+    <button class="big acc" id="start">Start</button>
+    <p class="tag" id="poll"></p>
+  </section>
+
+  <section class="screen" id="incoming" hidden>
+    <div class="pulse" aria-hidden="true">☎</div>
+    <h1 id="caller">Incoming call</h1>
+    <p id="about"></p>
+    <div class="row">
+      <button class="big no" id="decline">Decline</button>
+      <button class="big ok" id="accept">Accept</button>
+    </div>
+  </section>
+
+  <section class="screen" id="incall" hidden>
+    <h1 id="incall-title">Connected</h1>
+    <p id="incall-note"></p>
+    <video id="preview" autoplay muted playsinline hidden></video>
+    <div class="row">
+      <button class="big ghost" id="flip" hidden>Switch camera</button>
+      <button class="big ghost" id="mute">Mute</button>
+      <button class="big no" id="hangup">Hang up</button>
+    </div>
+  </section>
+  <p class="err" id="error" role="alert" hidden></p>
+</main>
+<div id="audio" hidden></div>
+<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.26.2/dist/livekit-client.umd.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const show = id => ['idle','incoming','incall'].forEach(s => $(s).hidden = s !== id);
+const fail = msg => { $('error').textContent = msg; $('error').hidden = !msg; };
+const store = { get(k){ try{return localStorage.getItem(k)}catch{return null} }, set(k,v){ try{localStorage.setItem(k,v)}catch{} } };
+let person = new URLSearchParams(location.search).get('person') || store.get('elo-person') || '';
+let started = false, timer = null, current = null, room = null, audio = null, ringer = null, facing = 'environment', muted = false;
+
+async function api(path, body) {
+  const r = await fetch(path, body ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)} : {});
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Request failed (' + r.status + ')');
+  return data;
+}
+
+async function loadPeople() {
+  const {people} = await api('/people');
+  const sel = $('person');
+  sel.innerHTML = '';
+  for (const p of people) { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name + ' · ' + p.id; sel.append(o); }
+  if (!people.some(p => p.id === person)) person = people[0]?.id || '';
+  sel.value = person;
+}
+$('person').addEventListener('change', e => { person = e.target.value; store.set('elo-person', person); });
+
+function ring(on) {
+  if (!on) { if (ringer) { clearInterval(ringer); ringer = null; } navigator.vibrate?.(0); return; }
+  if (ringer) return;
+  const beep = () => {
+    if (!audio) return;
+    for (const [f, t] of [[880,0],[660,0.25]]) {
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.frequency.value = f; g.gain.value = 0.15;
+      o.connect(g).connect(audio.destination);
+      o.start(audio.currentTime + t); o.stop(audio.currentTime + t + 0.2);
+    }
+    navigator.vibrate?.([400, 200, 400]);
+  };
+  beep(); ringer = setInterval(beep, 1500);
+}
+
+async function poll() {
+  if (!started || current) return;
+  try {
+    const {call} = await api('/ringing?person=' + encodeURIComponent(person));
+    $('poll').textContent = 'Listening as ' + person + ' · ' + new Date().toLocaleTimeString();
+    fail('');
+    if (call) incoming(call);
+  } catch (e) { fail(e.message); }
+}
+
+function incoming(call) {
+  current = call;
+  $('caller').textContent = call.caller;
+  const bits = [call.work_order_id, call.tower_id, call.reason].filter(Boolean);
+  $('about').textContent = bits.length ? bits.join(' · ') : 'For ' + call.person_name;
+  show('incoming'); ring(true);
+}
+
+$('start').addEventListener('click', async () => {
+  try {
+    audio = new (window.AudioContext || window.webkitAudioContext)();
+    await audio.resume();
+    const s = await navigator.mediaDevices.getUserMedia({audio:true, video:true});
+    s.getTracks().forEach(t => t.stop());
+  } catch (e) { fail('Allow microphone and camera, then tap Start again. (' + e.message + ')'); return; }
+  started = true; store.set('elo-person', person);
+  $('start').hidden = true; $('idle-note').textContent = 'Keep this page open. It rings when an agent calls.';
+  poll(); timer = setInterval(poll, 2000);
+});
+
+$('decline').addEventListener('click', async () => {
+  ring(false);
+  try { await api('/answer', {call_id: current.id, accept: false}); } catch (e) { fail(e.message); }
+  current = null; show('idle');
+});
+
+$('accept').addEventListener('click', async () => {
+  ring(false);
+  const call = current;
+  try {
+    const {url, token} = await api('/answer', {call_id: call.id, accept: true});
+    const LK = window.LivekitClient;
+    room = new LK.Room({adaptiveStream: true, dynacast: true});
+    room.on(LK.RoomEvent.TrackSubscribed, track => {
+      if (track.kind === 'audio') $('audio').append(track.attach());
+    });
+    room.on(LK.RoomEvent.Disconnected, () => endCall());
+    await room.connect(url, token);
+    await room.startAudio();
+    await room.localParticipant.setMicrophoneEnabled(true);
+    const camera = call.kind === 'field';
+    if (camera) await enableCamera();
+    $('flip').hidden = !camera; $('preview').hidden = !camera;
+    $('incall-title').textContent = call.caller;
+    $('incall-note').textContent = camera ? 'Point the back camera at the part. Keep both hands for the climb.' : 'Speak normally. The agent is listening.';
+    show('incall');
+  } catch (e) { fail('Could not join the call: ' + e.message); endCall(); }
+});
+
+async function enableCamera() {
+  const LK = window.LivekitClient;
+  const pub = room.localParticipant.getTrackPublication(LK.Track.Source.Camera);
+  if (pub?.track) await room.localParticipant.unpublishTrack(pub.track);
+  const track = await LK.createLocalVideoTrack({facingMode: facing, resolution: LK.VideoPresets.h720.resolution});
+  await room.localParticipant.publishTrack(track, {source: LK.Track.Source.Camera});
+  track.attach($('preview'));
+}
+$('flip').addEventListener('click', async () => { facing = facing === 'environment' ? 'user' : 'environment'; try { await enableCamera(); } catch (e) { fail(e.message); } });
+$('mute').addEventListener('click', async () => { muted = !muted; await room?.localParticipant.setMicrophoneEnabled(!muted); $('mute').textContent = muted ? 'Unmute' : 'Mute'; });
+$('hangup').addEventListener('click', () => room ? room.disconnect() : endCall());
+
+function endCall() {
+  ring(false);
+  $('audio').innerHTML = ''; $('preview').srcObject = null;
+  room = null; current = null; show('idle');
+}
+
+loadPeople().catch(e => fail(e.message));
+}
+</script>
+</body>
+</html>
