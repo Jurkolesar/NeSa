@@ -15,6 +15,7 @@ from PIL import Image
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 from backend.access import paid_enabled
+from backend.calls import Call, start_call
 from backend.field import Text, guard
 from backend.pipeline import (
     EXTENSIONS,
@@ -106,6 +107,7 @@ def reserve(store, total, tower_id=None):
 def append_batch(state, rows):
     """Retain prior work, including reviews and camera reports received mid-run."""
     findings = {row["id"]: row for row in state["findings"]}
+    notify_manager = False
     for index, row in enumerate(rows):
         prior = findings.get(row["id"])
         # Retry failed inference only until a human or the model has classified it.
@@ -114,9 +116,12 @@ def append_batch(state, rows):
             rows[index] = prior
         else:
             findings[row["id"]] = row
+            if row["source"] == "grok" and row["defect"] not in ("none", "unknown"):
+                notify_manager = True
     state["findings"] = list(findings.values())
     for oid, order in work_orders(rows, operational=bool(state.get("operational"))).items():
         state["orders"].setdefault(oid, order)
+    return notify_manager
 
 
 def inspect_batch(store, key, folder, demo, live, tmp=None):
@@ -161,7 +166,7 @@ def inspect_batch(store, key, folder, demo, live, tmp=None):
             store.put("photo:" + row["id"], (folder / row["image"]).read_bytes())
         with store.edit() as state:
             guard(state["job"] and state["job"]["id"] == key, "Batch superseded")
-            append_batch(state, rows)
+            notify_manager = append_batch(state, rows)
             state.update(job=None, mode="demo" if store.demo else "inspection")
             if any(r["weather"]["source"] == "unavailable" for r in rows):
                 state.emit(
@@ -175,6 +180,13 @@ def inspect_batch(store, key, folder, demo, live, tmp=None):
                 "message": message,
             }
             state.emit("pipeline", message)
+        # The manager must be able to read the committed orders immediately.
+        if notify_manager:
+            try:
+                start_call(store, Call(kind="manager"), key=f"batch-{key}")
+            except HTTPException:
+                with store.edit() as current:
+                    current.emit("fallback", "Manager call unavailable · review new findings")
         if store.demo and not store.url:
             save(store.folder / "findings.json", state["findings"])
             save(store.folder / "orders.json", list(state["orders"].values()))

@@ -1,5 +1,7 @@
 # P1 status
 
+- Done: /pipeline dispatches one manager call per committed batch with newly detected Grok defects. Replays, demo fixtures and unclassified media don't call. Unavailable LiveKit leaves results intact. 18 integration checks passed.
+
 - Browser QA: approval → TECH-01 ring, manager ring and private invitation verified. Local signalling succeeded but ICE failed with loopback-only media. Added persistent join error and support for opening a worker invitation during a ring.
 
 - Done: GET /weather_forecast/{tower_id} for field and office; office POST /weather_watch checks accepted active jobs while the dashboard is open. One field-agent job with kind weather per new adverse period. 31 checks passed, Open-Meteo returned a valid 15-minute series for T-001. No change to /weather_alert or clearance.

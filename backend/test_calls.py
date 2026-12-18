@@ -199,3 +199,32 @@ class CallsTest(unittest.TestCase):
         self.assertEqual(self.office.get("/dashboard").json()["closeups"], [evidence])
         pdf = self.office.get("/reports/WO-001.pdf").raise_for_status().content
         self.assertGreaterEqual(pdf.count(b"/Subtype /Image"), 2)
+
+    def test_only_new_grok_defects_notify_once_after_batch(self):
+        from backend.test_closeups import image
+        from vision.test_vision import FINDING
+
+        body = {
+            "tower_id": "T-001",
+            "images": [{"name": "a.jpg", "data": image()}, {"name": "b.png", "data": image("PNG")}],
+        }
+        self.office.post("/pipeline", json=body).raise_for_status()
+        self.dispatch.assert_not_awaited()
+        with (
+            patch.dict(os.environ, XAI_API_KEY="test", ELO_ALLOW_PAID="1"),
+            patch("backend.pipeline.inspect_photo", return_value=FINDING),
+        ):
+            for _ in range(2):
+                self.office.post("/pipeline", json={**body, "live": True}).raise_for_status()
+        self.dispatch.assert_awaited_once()
+        self.assertEqual(self.dispatch.await_args.args[0].agent_name, "manager")
+        state = self.store.read()
+        self.assertEqual(len(state["findings"]), 32)
+        events = [e["type"] for e in state["events"]]
+        self.assertEqual(events[events.index("incoming_call") - 1], "pipeline")
+        with patch.dict(os.environ, LIVEKIT_API_KEY=""):
+            self.office.post("/pipeline", json={**body, "tower_id": "T-002"}).raise_for_status()
+        state = self.store.read()
+        self.assertIsNone(state["job"])
+        self.assertEqual(state["events"][-1]["type"], "fallback")
+        self.assertEqual(len(state["findings"]), 34)
