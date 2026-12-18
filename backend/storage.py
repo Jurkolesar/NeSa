@@ -34,10 +34,10 @@ class Workspace(dict):
 
 
 class Store:
-    def __init__(self, folder=DATA, url=None, *, demo=False):
+    def __init__(self, folder=DATA, url=None, *, demo=None):
         self.folder = Path(folder)
         self.url = os.getenv("DATABASE_URL") if url is None else url
-        self.demo = demo
+        self.demo = os.getenv("ELO_WORKSPACE", "demo") != "operational" if demo is None else demo
         self._ready = False
         self._init_lock = threading.Lock()
 
@@ -112,45 +112,25 @@ class Store:
             query("INSERT INTO elo_state VALUES (1, ?)", (json.dumps(state),))
             return
 
-        # Only import local artifacts when creating a local workspace. A hosted
-        # deployment must never seed from whichever instance happens to boot first.
-        def legacy(file):
-            path = self.folder / file
-            return json.loads(path.read_text()) if not self.url and path.is_file() else {}
-
-        batch = legacy("batch.json")
-        old = legacy("session.json")
-        rows = batch.get("findings") or run(demo=True)
-        folder = Path(batch.get("folder", SAMPLES))
+        # CLI exports may contain an unrelated inspection or approval history.
+        # Only seed a new demo from the attributed, versioned InsPLAD set.
+        rows = run(demo=True)
         for row in rows:
-            row.update(old.get("reviews", {}).get(row["id"], {}))
-            path = folder / row["image"]
+            path = SAMPLES / row["image"]
             if path.is_file() and not path.is_symlink():
                 self._put(query, "photo:" + row["id"], path.read_bytes())
-        orders = work_orders(rows)
-        for oid, order in old.get("orders", {}).items():
-            if order["status"] != "pending":
-                orders[oid] = order
         state = Workspace(
             findings=rows,
-            orders=orders,
-            logs=old.get("logs", {}),
+            orders=work_orders(rows),
+            logs={},
             events=[],
             sequence=0,
             receipts={},
-            reviews=old.get("reviews", {}),
+            reviews={},
             progress=None,
             job=None,
-            mode="demo" if rows[0]["source"] == "demo" else "inspection",
+            mode="demo",
         )
-        for entry in old.get("events", []):
-            state["sequence"] += 1
-            state["events"].append({**entry, "id": state["sequence"]})
-            if entry["type"] == "approve":
-                state["logs"].setdefault(entry["work_order_id"], {})["approved_at"] = entry[
-                    "timestamp"
-                ]
-        self._flush_events(query, state, 0)
         query("INSERT INTO elo_state VALUES (1, ?)", (json.dumps(state),))
 
     @staticmethod

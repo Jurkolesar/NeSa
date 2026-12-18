@@ -34,6 +34,7 @@ class LiveWorkspaceTest(unittest.TestCase):
                 VERCEL="",
                 DATABASE_URL="",
                 ELO_ALLOW_PAID="",
+                ELO_WORKSPACE="operational",
                 XAI_API_KEY="",
             )
         )

@@ -64,11 +64,11 @@ function resources() {
       <span class="state ${w.available?'approved':'pending'}">${w.booked_by ? `Booked · ${esc(w.booked_by)}` : w.available?'Available':'Unavailable'}</span></div>`),
     stock: () => inventoryParts.map(part => `<div class="resource-row">
       <span class="row-info"><b>${part}</b><small>${stockLabel(part)}</small></span>
-      <button class="link" data-action="resource" data-id="stock" data-part="${part}">Set stock</button></div>`)
+      ${data.demo?'':`<button class="link" data-action="resource" data-id="stock" data-part="${part}">Set stock</button>`}</div>`)
   };
   return tabs(resourceTabs) + (type==='towers' ? towerMap() : '') + `<section class="panel resources"><div class="section-head">
     <h2>${type==='outages'?'Outage windows':resourceTabs[type]}</h2>
-    <button class="primary compact" data-action="resource" data-id="${type}">${icon('plus',16)}${resourceActions[type]}</button></div>
+    ${data.demo?'':`<button class="primary compact" data-action="resource" data-id="${type}">${icon('plus',16)}${resourceActions[type]}</button>`}</div>
     ${rows[type]().join('') || empty(`No ${resourceTabs[type].toLowerCase()} yet`,{
       towers:'Register a tower to inspect photos at its location.',
       technicians:'Register a technician before dispatching work.',

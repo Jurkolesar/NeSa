@@ -18,6 +18,7 @@ from scripts import fetch_part
 class OlostepTest(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch.dict(os.environ, {"OLOSTEP_API_KEY": "test-only-token"}))
+        os.environ["ELO_WORKSPACE"] = "operational"
         os.environ.pop("DATABASE_URL", None)
         os.environ.pop("ELO_DATA_DIR", None)
         self.enterContext(patch.object(olostep_client, "load_dotenv"))

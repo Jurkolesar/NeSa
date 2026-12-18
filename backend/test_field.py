@@ -55,6 +55,24 @@ class FieldTest(unittest.TestCase):
         self.assertTrue(self.client.get("/grid?section=L02").json()["connected"])
         self.assertEqual(self.client.get("/grid?section=missing").status_code, 404)
 
+    def test_demo_default_and_operational_isolation(self):
+        with patch.dict(os.environ, ELO_WORKSPACE="demo"):
+            os.environ.pop("ELO_WORKSPACE")
+            main.app.state.store = Store(self.directory, url="")
+            view = self.client.get("/dashboard").json()
+            self.assertTrue(view["demo"])
+            self.assertEqual(len(view["findings"]), 30)
+            self.assertEqual(len(view["towers"]), 10)
+            self.assertEqual(len(view["outages"]), 3)
+            self.assertEqual([t["id"] for t in view["technicians"]], ["TECH-01", "TECH-02"])
+            order = self.client.get("/work_order/WO-001").json()
+            self.assertEqual((order["tower_id"], order["procedure_id"]), ("T-001", "P-01"))
+            self.post("approve")
+            os.environ["ELO_WORKSPACE"] = "operational"
+            self.assertEqual(Store(self.directory, url="").read()["orders"], {})
+            os.environ.pop("ELO_WORKSPACE")
+            self.assertEqual(Store(self.directory, url="").read()["orders"]["WO-001"]["status"], "approved")
+
     def test_uploaded_photo_requires_explicit_review_without_inference(self):
         raw = self.client.get("/photo/F-001").content
         upload = {"name": "T-007_sample.jpg", "data": base64.b64encode(raw).decode()}

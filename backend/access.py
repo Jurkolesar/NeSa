@@ -97,7 +97,8 @@ async def authorize(request, call_next):
                 key in headers for key in ("forwarded", "x-forwarded-for", "x-forwarded-host")
             )
         )
-        expected = base64.b64encode(f"office:{office}".encode())
+        user = os.getenv("OFFICE_USER", "").strip() or "office"
+        expected = base64.b64encode(f"{user}:{office}".encode())
         if not local_demo and not (
             office and scheme.lower() == "basic" and compare_digest(credential.encode(), expected)
         ):
@@ -116,6 +117,8 @@ async def authorize(request, call_next):
             request.state.simulated = True
         elif field and not path.startswith("/weather_alert/"):
             return JSONResponse({"detail": "Field credentials required"}, 401)
+    if path.startswith("/resources/") and request.app.state.store.demo:
+        return JSONResponse({"detail": "Demo resources are fixed"}, 409)
     response = await call_next(request)
     response.headers["Cache-Control"] = "private, no-store"
     return response

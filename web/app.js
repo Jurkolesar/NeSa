@@ -282,7 +282,8 @@ function render() {
   $('nav').innerHTML = Object.entries(pages).map(([id,[symbol,name]]) =>
     `<a href="#${id}" aria-label="${name}" ${id === page?'aria-current="page"':''}>${icon(symbol,17)}<span>${name}</span><small>${({orders:'Orders',calls:'Calls'})[id] || name}</small></a>`).join('');
   const lead = `<div class="lead"><div><h1>${title}</h1>
-    <div class="meta">${icon('calendar-days',15)} ${new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}</div></div>
+    <div class="meta">${icon('calendar-days',15)} ${new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}
+      ${data.demo?'<span class="badge review">Demo · InsPLAD</span>':''}</div></div>
     ${home || page === 'inspections' ? `<button class="primary" data-action="upload" ${data.running?'disabled':''}>
     ${data.running?icon('refresh-cw')+' Inspecting…':icon('upload')+' Upload<span> photos</span>'}</button>` : ''}</div>`;
   const p = data.progress;
@@ -327,7 +328,7 @@ function detail(f) {
     ${fieldFinding(f) ? '' : unknown ? photo(f) : inspectionPhoto(f)}<div class="detail-body"><div class="detail-title"><h2>${names[f.defect]}</h2>${badge(f)}</div>
     ${fieldFinding(f) ? `<p class="field-source">${icon('file-text',16)} Field report · ${esc(f.id)} · Severity ${esc(f.severity)} of 5</p>`:''}
     ${f.reason && (f.source!=='error' || unknown) ? `<p>${esc(f.reason)}</p>`:''}
-    ${unknown || fieldFinding(f) ? '' : `<p class="muted">${f.source==='grok' && Number.isFinite(f.confidence) ? `Grok confidence · ${Math.round(f.confidence*100)}%` : 'Manual review'} &nbsp; / &nbsp; Severity ${esc(f.severity)} of 5</p>`}
+    ${unknown || fieldFinding(f) ? '' : `<p class="muted">${f.source==='grok' && Number.isFinite(f.confidence) ? `Grok confidence · ${Math.round(f.confidence*100)}%` : f.source==='demo'?'Demo finding':'Manual review'} &nbsp; / &nbsp; Severity ${esc(f.severity)} of 5</p>`}
     ${hasRisk(f) ? `<h3>${f.needs_review ? 'Review' : 'Fix'} by ${date(f.fix_by)} · Risk ${esc(f.risk_score)}/100</h3><p>${esc(f.risk_reason)}. Heuristic only.</p>` : ''}
     <p>${icon('wind',16)} ${w?.next_hour_gusts == null ? 'Forecast unavailable' :
       [w.temperature==null?'':`${esc(w.temperature)} °C`, w.humidity==null?'':`${esc(w.humidity)}% humidity`,
@@ -382,7 +383,7 @@ function upload(files=[], towerId='') {
       <option value="">Choose a tower for this batch</option>
       ${data.towers.map(t=>`<option value="${esc(t.id)}" ${t.id===towerId?'selected':''}>${esc(t.id)} · ${esc(t.name)}</option>`).join('')}
     </select></label>
-    <button type="button" class="link" data-action="add-tower">${icon('plus',15)} Add tower</button>
+    <button type="button" class="link" data-action="add-tower" ${data.demo?'hidden':''}>${icon('plus',15)} Add tower</button>
     <label class="drop">${icon('cloud-upload',32)}<b>Drop photos here or choose files</b>
       JPEG, PNG or WebP · Up to 50 photos · 3 MiB total
       <input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple required>

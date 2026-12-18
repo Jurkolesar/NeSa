@@ -129,6 +129,7 @@ def dashboard(request: Request):
         return shared
     return {
         **shared,
+        "demo": db.demo,
         "mode": state["mode"],
         "running": bool(state["job"]),
         "progress": state["progress"],
@@ -141,7 +142,8 @@ def dashboard(request: Request):
         "stock": state.get("stock", mock["stock"]) if db.demo else state["stock"],
         "technicians": mock["technicians"] if db.demo else state["technicians"],
         "outages": [
-            {"section": slot["section"], **window(state, slot)} for slot in state.get("outages", [])
+            {"section": slot["section"], **window(state, slot)}
+            for slot in (mock["outages"] if db.demo else state["outages"])
         ],
         "checks": CHECKS,
         "procedures": PROCEDURES,
