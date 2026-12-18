@@ -1,0 +1,80 @@
+"""Two capabilities: a human office session and an allowlisted voice tool key."""
+
+import base64
+import os
+import re
+from secrets import compare_digest
+
+from fastapi.responses import JSONResponse
+
+FIELD_GET = re.compile(
+    r"/(?:(?:work_order|tower|safety_checklist|weather_alert)/[^/]+|procedure/[^/]+/step/\d+)"
+)
+FIELD_POST = {
+    "/log_check",
+    "/log_step",
+    "/log_finding",
+    "/handoff",
+    "/confirm_fix",
+    "/close_work_order",
+    "/call_transcript",
+}
+
+
+def paid_enabled():
+    return bool(os.getenv("XAI_API_KEY", "").strip()) and os.getenv("ELO_ALLOW_PAID") == "1"
+
+
+async def authorize(request, call_next):
+    headers = request.headers
+    path = request.url.path
+    field = (request.method == "GET" and FIELD_GET.fullmatch(path)) or (
+        request.method == "POST" and path in FIELD_POST
+    )
+    if (request.method not in {"GET", "HEAD", "OPTIONS"} or field) and headers.get(
+        "sec-fetch-site"
+    ) not in {None, "same-origin", "none"}:
+        return JSONResponse({"detail": "Cross-site operation refused"}, 403)
+    office = os.getenv("OFFICE_API_KEY", "").strip()
+    token = os.getenv("FIELD_API_KEY", "").strip()
+    if (token and token == office) or (
+        os.getenv("VERCEL") and not (office and token and os.getenv("DATABASE_URL"))
+    ):
+        return JSONResponse({"detail": "Server access or shared storage is not configured"}, 503)
+    auth = headers.get("authorization", "")
+    scheme, _, credential = auth.partition(" ")
+    request.state.simulated = False
+    if scheme.lower() == "bearer":
+        if not token or not compare_digest(credential.encode(), token.encode()):
+            return JSONResponse({"detail": "Invalid field credentials"}, 401)
+        if not field:
+            return JSONResponse({"detail": "Office only"}, 403)
+    else:
+        local_demo = (
+            not office
+            and not token
+            and not auth
+            and not os.getenv("VERCEL")
+            and request.client
+            and request.client.host in {"127.0.0.1", "::1", "testclient"}
+            and request.url.hostname in {"localhost", "127.0.0.1", "::1", "testserver"}
+            and not any(
+                key in headers for key in ("forwarded", "x-forwarded-for", "x-forwarded-host")
+            )
+        )
+        expected = base64.b64encode(f"office:{office}".encode())
+        if not local_demo and not (
+            office and scheme.lower() == "basic" and compare_digest(credential.encode(), expected)
+        ):
+            return JSONResponse(
+                {"detail": "Authentication required"},
+                401,
+                headers={"WWW-Authenticate": 'Basic realm="Elostirion office"'},
+            )
+        if field and headers.get("x-demo-call") == "1":
+            request.state.simulated = True
+        elif field and not path.startswith("/weather_alert/"):
+            return JSONResponse({"detail": "Field credentials required"}, 401)
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "private, no-store"
+    return response

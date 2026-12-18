@@ -39,6 +39,7 @@ Status: `pending`, `approved`, `in_progress`, `handoff`, `fixed`, `false_alarm`,
 `next_step` is null after completion; checks are timestamped as in the report.
 `weather` is the latest weather response plus `timestamp`; `handoff` contains
 `who` and `reason`; `findings` and `parts` are arrays of strings.
+Dashboard orders additionally include `channel` (null, `field` or `simulation`).
 
 `GET /tower/T-001`
 ```json
@@ -180,3 +181,8 @@ New optional office fields:
   Cached results may be reused. Offline uploads go to review, not inference.
 - Optional supplier references may also include `url`, `specifications` (list of
   strings) and `datasheet_url` (nullable); only trusted operator-configured URLs.
+- `GET /grid?section=L01` (office only) removes one link from a simulated
+  ten-node network. Omit `section` for the intact topology. Example fields:
+  `{"sources":["T-003"],"links":[{"id":"L01","ends":["T-001","T-007"]}],"removed":"L01","isolated":["T-001"],"connected":false}`.
+  `links` lists all modeled links including the removed one. This is connectivity
+  only; not a load-flow study or authorization for switching.
