@@ -1,6 +1,7 @@
 # P1 status
 
-- Current task: NeSa production deployment and PostgreSQL startup verification. No field route changes.
+- Current task: Integrate the website demo at / with authenticated operations at /office.html. No field route changes.
+- Done: Vercel production startup verified PostgreSQL. Public presentation contract and access tests imported from the website branch; all operational routes remain authenticated on Vercel.
 - Done: 57 tests passed. PostgreSQL concurrent booking and single stock decrement verified. Fresh process and desktop/mobile dashboard showed WO-001 acceptance, OUT-1 and reservation; reviewing field F-031 created pending WO-031. No real purchase or switching.
 - P2: POST /dispatch is ready. Declines advance the roster; exhaustion triggers office handoff.
 - P2: GET /outage_windows/{work_order_id} and POST /book_outage are ready. OUT-1 is West; check fix_by.
