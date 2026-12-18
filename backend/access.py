@@ -1,4 +1,8 @@
-"""Two capabilities: a human office session and an allowlisted voice tool key."""
+"""Three capabilities: the office session, a technician session, and the voice tool key.
+
+A technician signs in with their roster id and CREW_PASSWORD. That session is not
+the office user: it cannot approve, review, or run the chief.
+"""
 
 import asyncio
 import base64
@@ -40,7 +44,7 @@ SITE_FILES = {
 }
 
 FIELD_GET = re.compile(
-    r"/(?:(?:work_order|tower|safety_checklist|weather_alert|weather_forecast|outage_windows)/[^/]+|procedure/[^/]+/step/\d+|proposals|technicians)"
+    r"/(?:(?:work_order|tower|safety_checklist|weather_alert|weather_forecast|outage_windows|live_watch)/[^/]+|procedure/[^/]+/step/\d+|proposals|technicians)"
 )
 FIELD_POST = {
     "/dispatch",
@@ -58,11 +62,62 @@ FIELD_POST = {
     "/calls",
     "/propose_assignment",
     "/closeup",
+    "/live_frame",
 }
+CREW_GET = re.compile(
+    r"^/(?:office\.html|dashboard|events|call_token|live_watch/[^/]+|photo/[^/]+)$"
+)
+CREW_ASSET = re.compile(r"^/(?:[\w.-]+\.(?:js|css|svg|woff2|mp3|png|txt|webp)|assets/[\w.-]+)$")
 
 
 def paid_enabled():
     return bool(os.getenv("XAI_API_KEY", "").strip()) and os.getenv("ELO_ALLOW_PAID") == "1"
+
+
+def crew_secret():
+    """The mock crew password. It must not be the office key."""
+    crew = os.getenv("CREW_PASSWORD", "").strip()
+    office = os.getenv("OFFICE_API_KEY", "").strip()
+    if not crew or not office or crew == office:
+        return ""
+    return crew
+
+
+def match_crew(request, scheme, credential):
+    secret = crew_secret()
+    if scheme.lower() != "basic" or not secret:
+        return None
+    try:
+        decoded = base64.b64decode(credential, validate=True).decode("utf-8")
+    except (ValueError, UnicodeDecodeError):
+        return None
+    user, sep, password = decoded.partition(":")
+    if not sep or not user or not compare_digest(password, secret):
+        return None
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", user):
+        return None
+    from backend.field import resources
+
+    state = request.app.state.store.read()
+    ids = {item.get("id") for item in resources(state, "technicians")}
+    return user if user in ids else None
+
+
+def worker_allowed(method, path):
+    if (method, path) in {
+        ("GET", "/events"),
+        ("GET", "/call_token"),
+        ("POST", "/closeup"),
+        ("POST", "/live_frame"),
+    }:
+        return True
+    return method == "GET" and path.startswith("/live_watch/") and path.count("/") == 2
+
+
+def crew_allowed(method, path):
+    if method in {"GET", "HEAD"} and (CREW_GET.fullmatch(path) or CREW_ASSET.fullmatch(path)):
+        return True
+    return method == "POST" and path in {"/calls", "/live_frame"}
 
 
 async def authorize(request, call_next):
@@ -90,14 +145,11 @@ async def authorize(request, call_next):
     request.state.field_view = False
     request.state.worker = None
     request.state.field = False
+    request.state.technician = None
     if field and headers.get("x-demo-call") == "1" and not request.app.state.store.demo:
         return JSONResponse({"detail": "Simulation is disabled in this workspace"}, 403)
     if scheme.lower() == "worker":
-        if (request.method, path) not in {
-            ("GET", "/events"),
-            ("GET", "/call_token"),
-            ("POST", "/closeup"),
-        }:
+        if not worker_allowed(request.method, path):
             return JSONResponse({"detail": "Invitation does not grant this action"}, 403)
         state = await asyncio.to_thread(request.app.state.store.read)
         digest = fingerprint(credential)
@@ -130,21 +182,31 @@ async def authorize(request, call_next):
         )
         user = os.getenv("OFFICE_USER", "").strip() or "office"
         expected = base64.b64encode(f"{user}:{office}".encode())
-        if not local_demo and not (
+        office_ok = bool(
             office and scheme.lower() == "basic" and compare_digest(credential.encode(), expected)
-        ):
-            challenge = {
-                "WWW-Authenticate": 'Basic realm="Elostirion office"',
-                "Cache-Control": "private, no-store",
-            }
-            if path == "/office.html" and "text/html" in headers.get("accept", ""):
-                return FileResponse(ROOT / "web/sign-in.html", status_code=401, headers=challenge)
-            return JSONResponse(
-                {"detail": "Authentication required"},
-                401,
-                headers=challenge,
-            )
-        if field and headers.get("x-demo-call") == "1":
+        )
+        if not local_demo and not office_ok:
+            person = await asyncio.to_thread(match_crew, request, scheme, credential)
+            if person:
+                request.state.technician = person
+            else:
+                challenge = {
+                    "WWW-Authenticate": 'Basic realm="Elostirion office"',
+                    "Cache-Control": "private, no-store",
+                }
+                if path == "/office.html" and "text/html" in headers.get("accept", ""):
+                    return FileResponse(
+                        ROOT / "web/sign-in.html", status_code=401, headers=challenge
+                    )
+                return JSONResponse(
+                    {"detail": "Authentication required"},
+                    401,
+                    headers=challenge,
+                )
+        if request.state.technician:
+            if not crew_allowed(request.method, path):
+                return JSONResponse({"detail": "Technician session cannot do that"}, 403)
+        elif field and headers.get("x-demo-call") == "1":
             request.state.simulated = True
         elif (
             field

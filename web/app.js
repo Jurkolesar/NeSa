@@ -10,7 +10,7 @@ const pages = {
   chief: ['headset', 'Chief']
 };
 const names = {broken_insulator:'Broken insulator', corrosion:'Corrosion', birds_nest:'Bird’s nest',
-  missing_part:'Missing part', none:'No defect', unknown:'Unassessed'};
+  missing_part:'Missing part', none:'No defect', unknown:'Unassessed', not_visible:'Not visible', unclear:'Unclear'};
 const statuses = {pending:'Pending approval', approved:'Approved', in_progress:'In progress',
   closed:'Closed', handoff:'Handoff', fixed:'Fix confirmed', false_alarm:'False alarm'};
 let data, ranked, page, filter;
@@ -68,11 +68,12 @@ async function refresh() {
     connection(stream?.readyState === 1 ? 'Live' : 'Polling');
     if (JSON.stringify(state) === JSON.stringify(data)) return;
     data = state;
-    for (const event of state.events) window.phoneEvent(event);
+    window.sessionPerson = state.person_id || 'MANAGER';
+    for (const event of state.events || []) window.phoneEvent(event);
     const score = f => hasRisk(f) ? f.risk_score : 0;
     ranked = data.findings.slice().sort((a,b) => score(b) - score(a));
     render();
-    watchWeather();
+    if (state.role !== 'technician') watchWeather();
   } catch (error) {
     if (id !== requestId) return;
     connection('Offline');
@@ -189,6 +190,7 @@ function orders() {
       return `<div class="order-row">
         <button class="order-main" data-action="${f?'detail':'tower'}" data-id="${esc(f?.id || o.tower_id)}">
         ${f ? photo(f) : towerIcon}<span class="row-info"><b>${names[o.defect]}</b><small>${esc(o.tower_id)} · ${esc(tower(o.tower_id)?.name || 'Tower unavailable')}</small>
+          ${(data.watches || []).filter(w => w.work_order_id === o.id).slice(-1).map(w => `<small>Live look · ${esc(names[w.defect] || w.observation)}</small>`).join('')}
           <small class="reference-id">${esc(o.id)}</small></span></button>
         <span class="deadline">${o.fix_by ? `Fix by ${date(o.fix_by)}`:'No deadline'}</span><span class="state ${esc(o.status)}">${statuses[o.status]}</span>
         <div>${approval(o) || link(`calls/${esc(o.id)}`,o.weather_stop?'Weather stop':'Call details')}</div>
@@ -222,6 +224,7 @@ function forecastText(id) {
   return `${result.alert ? '<b class="error">Weather advisory</b><br>' : ''}${rows.join('<br>')}`;
 }
 function watchWeather() {
+  if (data?.role === 'technician') return;
   for (const o of data?.orders.filter(monitored) || []) {
     const prior = forecasts.get(o.id);
     if (prior && Date.now() - prior.started < 60000) continue;
@@ -327,7 +330,18 @@ function reports() {
 
 function render() {
   if (!data) return;
+  window.sessionPerson = data.person_id || 'MANAGER';
   const ring = $('[data-action="ring"]');
+  if (data.role === 'technician') {
+    ring.hidden = true;
+    document.body.classList.add('crew');
+    document.title = `${data.name} · Elostirion`;
+    $('nav').replaceChildren();
+    main.innerHTML = crewPage();
+    return;
+  }
+  ring.hidden = false;
+  document.body.classList.remove('crew');
   ring.disabled = !data.calls_enabled;
   ring.title = data.calls_enabled ? 'New call' : 'Calling is not configured on this server';
   const [key,selected] = location.hash.slice(1).split('/');
@@ -563,7 +577,7 @@ document.addEventListener('click', async e => {
   const {action,id} = button.dataset;
   try {
     if (action === 'close') dialog.close();
-    if (action === 'ring') await callDialog();
+    if (action === 'ring' && data?.role !== 'technician') await callDialog();
     if (action === 'refresh') await refresh();
     if (action === 'detail') detail(finding(id));
     if (action === 'tower') showTower(id);

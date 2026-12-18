@@ -2,6 +2,7 @@
   'use strict';
   const worker = document.body.classList.contains('worker');
   const person = worker ? new URLSearchParams(location.search).get('person') : 'MANAGER';
+  const identity = () => worker ? person : (window.sessionPerson || 'MANAGER');
   const token = worker && new URLSearchParams(location.hash.slice(1)).get('token');
   if (worker && location.hash) history.replaceState(null, '', location.pathname + location.search);
 
@@ -91,6 +92,10 @@
       const remaining = Date.parse(event.expires_at) - Date.now();
       if (!(remaining>0)) continue;
       const call = active = {event, audio:new Map(), abort:new AbortController()};
+      if (event.auto) {
+        accept(call);
+        break;
+      }
       show(event.caller_name || 'Elostirion',`<div class="phone-label phone-ring">${label('Incoming call','Prichádzajúci hovor')}</div>
         <p id="phone-topic"></p>
         <p>${label('Answering turns on your microphone.','Prijatím zapnete mikrofón a zadnú kameru.')}</p>
@@ -106,11 +111,14 @@
   }
 
   window.phoneEvent = event => {
-    if (event?.type!=='incoming_call' || event.person_id!==person || !event.call_id ||
-        (worker ? !token || event.kind==='manager' : event.kind!=='manager') ||
-        seen.has(event.call_id) || !(Date.parse(event.expires_at)>Date.now())) return;
-    // A technician can open an invitation after the call started.
-    if (!worker && event.timestamp && Date.parse(event.timestamp)<performance.timeOrigin-1000) return;
+    const who = identity();
+    if (event?.type!=='incoming_call' || event.person_id!==who || !event.call_id) return;
+    if (worker && (!token || event.kind==='manager')) return;
+    if (!worker && who==='MANAGER' && event.kind!=='manager') return;
+    if (!worker && who!=='MANAGER' && !['field','dispatch','weather'].includes(event.kind)) return;
+    if (seen.has(event.call_id) || !(Date.parse(event.expires_at)>Date.now())) return;
+    // The office page ignores a manager call that started before this tab.
+    if (!worker && who==='MANAGER' && event.timestamp && Date.parse(event.timestamp)<performance.timeOrigin-1000) return;
     seen.add(event.call_id);
     pending.push(event);
     nextCall();
@@ -126,6 +134,7 @@
   function finish(call,message,failed=false) {
     if (!call || active!==call) return;
     active = null;
+    clearInterval(call.frames);
     clearTimeout(call.timeout);
     call.abort.abort();
     stopRing();
@@ -160,7 +169,7 @@
       const [LK,access] = await Promise.all([livekit(),
         request(`/call_token?call_id=${encodeURIComponent(e.call_id)}`,null,{signal:call.abort.signal})]);
       if (active!==call) return;
-      if (access.room!==e.room || access.person_id!==person) throw Error(label('Incorrect room.','Nesprávna miestnosť hovoru.'));
+      if (access.room!==e.room || access.person_id!==identity()) throw Error(label('Incorrect room.','Nesprávna miestnosť hovoru.'));
       const room = call.room = new LK.Room();
       const playback = (allowed=room.canPlaybackAudio) => {
         if (active!==call) return;
@@ -194,7 +203,7 @@
       call.connected = true;
       set('status',label('In call','Hovor prebieha'));
       playback();
-      if (worker) {
+      if (worker || (e.kind==='field' && identity()!=='MANAGER')) {
         try {
           const camera = await room.localParticipant.setCameraEnabled(true,{facingMode:'environment'});
           if (active!==call) {
@@ -204,14 +213,44 @@
           call.video = camera.track;
           call.video.attach(get('camera'));
           get('camera').hidden = false;
-          if (e.kind==='field') get('actions').insertAdjacentHTML('afterbegin',button('photo','Odoslať detail','phone-accept'));
+          if (e.kind==='field' && worker) get('actions').insertAdjacentHTML('afterbegin',button('photo','Odoslať detail','phone-accept'));
+          if (e.kind==='field') armWatch(call);
         } catch {
-          if (active===call) set('result','Kamera nie je dostupná. Hovor pokračuje iba so zvukom.');
+          if (active===call) set('result',label('Camera is off. The call continues with audio.','Kamera nie je dostupná. Hovor pokračuje iba so zvukom.'));
         }
       }
     } catch (err) {
       finish(call,err.status ? err.message : label('Check your network and microphone permissions.','Hovor sa nepodarilo spojiť. Skontrolujte sieť a povolenie mikrofónu.'),true);
     }
+  }
+
+  function armWatch(call) {
+    const tick = () => sample(call).catch(err => {
+      if (active!==call || err.name==='AbortError') return;
+      if (err.status===403 || err.status===503) clearInterval(call.frames);
+      if (get('result')) set('result', err.message);
+    });
+    call.frames = setInterval(tick, 8000);
+    setTimeout(tick, 1500);
+  }
+
+  async function sample(call) {
+    if (active!==call || call.event.kind!=='field') return;
+    const video = get('camera');
+    if (!video?.videoWidth || video.readyState<2) return;
+    const canvas = document.createElement('canvas');
+    const scale = Math.min(1, 960/Math.max(video.videoWidth, video.videoHeight));
+    canvas.width = Math.round(video.videoWidth*scale);
+    canvas.height = Math.round(video.videoHeight*scale);
+    canvas.getContext('2d').drawImage(video,0,0,canvas.width,canvas.height);
+    const {call_id,work_order_id} = call.event;
+    const result = await request('/live_frame',{call_id,work_order_id,image:canvas.toDataURL('image/jpeg',.8).split(',')[1]},
+      {signal:call.abort.signal});
+    if (active!==call) return;
+    const sentence = result.observation || result.defect || 'Unclear';
+    set('result', worker
+      ? `${sentence} Nie každé políčko. Snímka neschvaľuje prácu.`
+      : `${sentence} Sampled every few seconds, not every frame. This does not approve the climb.`);
   }
 
   async function snapshot(call) {
@@ -275,6 +314,17 @@
       set('expiry',`For ${person_id} only · Expires at ${new Date(access.expires_at).toLocaleTimeString()}`);
     } finally { inviting = false; }
   }
+  async function startLine() {
+    if (starting || active) return notify('End the current call first.');
+    const place = data?.place;
+    if (!place?.work_order_id) return notify('No active job.');
+    starting = true;
+    try {
+      const event = await request('/calls',{kind:'field',person_id:identity(),work_order_id:place.work_order_id},
+        {headers:{'Idempotency-Key':crypto.randomUUID()}});
+      window.phoneEvent({...event,type:'incoming_call',auto:true});
+    } finally { starting = false; }
+  }
   async function start(kind,group) {
     if (starting || active) return notify('End the current call first.');
     const work_order_id = group.dataset.order || null;
@@ -320,6 +370,7 @@
         target.textContent = local.isMicrophoneEnabled ? label('Mute','Stíšiť mikrofón') : label('Unmute','Zapnúť mikrofón');
       }
       if (action==='photo' && call?.event.kind==='field') await snapshot(call);
+      if (!worker && action==='line') await startLine();
       if (!worker && action==='invite') await invite(group.querySelector('select').value);
       if (!worker && ['manager','dispatch','field'].includes(action)) await start(action,group);
       if (!worker && action==='copy') {

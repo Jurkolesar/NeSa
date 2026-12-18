@@ -19,7 +19,9 @@ from backend.calls import enabled
 from backend.calls import router as calls
 from backend.chief import public_thread
 from backend.chief import router as chief
+from backend.closeups import public_watch
 from backend.closeups import router as closeups
+from backend.crew import crew_view
 from backend.dispatcher import references, window
 from backend.dispatcher import router as dispatcher
 from backend.engineering import grid
@@ -93,6 +95,7 @@ async def stream(request: Request, once: bool = False):
         offset = int(last) if last.isascii() and last.isdigit() and len(last) < 18 else 0
         yield ": connected\n\n"
         while True:
+            tech = getattr(request.state, "technician", None)
             if person := request.state.worker:
                 snapshot = await asyncio.to_thread(db.read)
                 grant = snapshot.get("worker_access", {}).get(person)
@@ -106,6 +109,15 @@ async def stream(request: Request, once: bool = False):
                     and e.get("person_id") == person
                     and e.get("expires_at", "") > now()
                 ]
+            elif tech:
+                snapshot = await asyncio.to_thread(db.read)
+                updates = [
+                    e
+                    for e in snapshot["events"]
+                    if e["id"] > offset
+                    and e.get("person_id") == tech
+                    and (e["type"] != "incoming_call" or e.get("expires_at", "") > now())
+                ]
             else:
                 updates = await asyncio.to_thread(db.after, offset)
             for event in updates:
@@ -115,7 +127,7 @@ async def stream(request: Request, once: bool = False):
                 yield ": heartbeat\n\n"
             if once:
                 return
-            if len(updates) < 100 or request.state.worker:
+            if len(updates) < 100 or request.state.worker or tech:
                 await asyncio.sleep(1)
 
     return StreamingResponse(
@@ -135,6 +147,8 @@ def dashboard(request: Request):
                     stage="failed", message="Worker interrupted · previous batch retained"
                 )
                 state.emit("pipeline", "Inspection interrupted")
+    if getattr(request.state, "technician", None):
+        return crew_view(db, state, request.state.technician)
     rows = state["findings"]
     # Internal review priority isn't a measured severity or defect risk.
     for row in rows:
@@ -197,11 +211,26 @@ def dashboard(request: Request):
         ],
         "checks": CHECKS,
         "procedures": PROCEDURES,
+        "role": "manager",
+        "watches": [public_watch(row) for row in (state.get("watches") or {}).values()],
     }
 
 
 @app.get("/photo/{finding_id}")
 def photo(finding_id: str, request: Request):
+    tech = getattr(request.state, "technician", None)
+    if tech:
+        state = request.app.state.store.read()
+        owned = False
+        for order in state["orders"].values():
+            if order.get("technician_id") != tech:
+                continue
+            fid = order.get("finding_id") or order["id"].replace("WO-", "F-", 1)
+            if fid == finding_id:
+                owned = True
+                break
+        if not owned:
+            raise HTTPException(404, "Unknown photo")
     content = request.app.state.store.get("photo:" + finding_id)
     if not content:
         raise HTTPException(404, "Unknown photo")

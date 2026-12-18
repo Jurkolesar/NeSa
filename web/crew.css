@@ -1,0 +1,15 @@
+body.crew nav:empty {display:none}
+.crew-board {display:grid;gap:16px}
+.crew-place {padding-bottom:8px}
+.crew-where {padding:4px 22px 18px}
+.crew-where h2 {margin:0 0 6px;font-size:28px}
+.crew-where p {margin:0 0 6px}
+.crew-look {color:var(--ink)}
+.crew-jobs {list-style:none;margin:0;padding:0}
+.crew-jobs li {display:grid;gap:2px;padding:14px 22px;border-top:1px solid var(--line)}
+.crew-jobs small {font:11px var(--mono);color:var(--muted)}
+.crew-call {margin:4px 22px 18px}
+@media (max-width:740px) {
+  .crew-where h2 {font-size:24px}
+  .crew-call {width:calc(100% - 44px)}
+}

@@ -23,6 +23,7 @@ from vision.grok import complete_json
 
 router = APIRouter()
 MAX_BYTES = 3 * 1024 * 1024
+WATCH_SECONDS = 8
 FORMATS = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp"}
 
 
@@ -34,6 +35,13 @@ class Closeup(OrderRef):
 class AgentCloseup(OrderRef):
     model_config = ConfigDict(str_strip_whitespace=True)
     image_base64: str = Field(min_length=1, max_length=4_000_000, repr=False)
+
+
+class LiveFrame(OrderRef):
+    """One sampled JPEG from a field call. It is not a stored close-up."""
+
+    image: str = Field(min_length=1, repr=False)
+    call_id: Text
 
 
 class VisualEvidence(BaseModel):
@@ -74,6 +82,7 @@ def _decode(encoded):
 
 def _context(request, state, body):
     worker = request.state.worker
+    tech = getattr(request.state, "technician", None)
     grant = getattr(request.state, "worker_grant", None)
     if (
         worker
@@ -81,13 +90,15 @@ def _context(request, state, body):
         and (state.get("worker_access", {}).get(worker) != grant or grant["expires_at"] <= now())
     ):
         raise HTTPException(403, "Worker invitation expired or replaced")
-    if worker or body.call_id:
+    call = None
+    if worker or tech or body.call_id:
         call = state.get("live_calls", {}).get(body.call_id)
         if (
             not call
             or call.get("kind") != "field"
             or call.get("work_order_id") != body.work_order_id
             or (worker and call.get("person_id") != worker)
+            or (tech and call.get("person_id") != tech)
             or call.get("status") != "ringing"
             or not call.get("expires_at")
             or datetime.fromisoformat(call["expires_at"]) + timedelta(minutes=30)
@@ -97,6 +108,10 @@ def _context(request, state, body):
     order = lookup(state["orders"], body.work_order_id, "work order")
     if worker and order.get("technician_id") != worker:
         raise HTTPException(403, "Not assigned to this order")
+    if tech and order.get("technician_id") != tech:
+        raise HTTPException(403, "Not assigned to this order")
+    if call and call.get("person_id") != order.get("technician_id"):
+        raise HTTPException(403, "Call is for another technician")
     log = log_for(state, order["id"])
     guard(
         log["approved_at"]
@@ -270,9 +285,136 @@ def _record(body, request, raw, fmt):
         raise
 
 
+WATCH_FIELDS = (
+    "call_id",
+    "work_order_id",
+    "person_id",
+    "defect",
+    "observation",
+    "confidence",
+    "needs_review",
+    "confirms_defect",
+    "at",
+)
+
+
+def public_watch(row):
+    if not row:
+        return None
+    return {key: row[key] for key in WATCH_FIELDS if key in row}
+
+
+def _drop_watch(db, call_id, owner):
+    with db.edit() as state:
+        pending = state.get("watch_pending") or {}
+        if pending.get(call_id, {}).get("owner") == owner:
+            del pending[call_id]
+
+
+def _defect_key(sentence):
+    for key, text in OBSERVATIONS.items():
+        if text == sentence:
+            return key
+    raise ValueError("Unknown observation")
+
+
+@router.post("/live_frame")
+def live_frame(body: LiveFrame, request: Request):
+    """Classify one camera sample. The latest watch replaces the previous one.
+
+    Identical frames and samples closer than WATCH_SECONDS do not call Grok.
+    Nothing here approves work, stores a close-up, or invents a defect.
+    """
+    tech = getattr(request.state, "technician", None)
+    if request.headers.get("x-demo-call") == "1" or not (
+        tech or request.state.worker or request.state.field
+    ):
+        raise HTTPException(403, "Field credentials required")
+    raw, fmt, _size = _decode(body.image)
+    if fmt != "JPEG":
+        raise HTTPException(422, "JPEG required")
+    digest = sha256(raw).hexdigest()
+    db = request.app.state.store
+    owner = uuid4().hex
+    with db.edit() as state:
+        order, _log = _context(request, state, body)
+        prior = (state.get("watches") or {}).get(body.call_id)
+        if prior and (
+            prior.get("digest") == digest or prior.get("analyzed", 0) > time.time() - WATCH_SECONDS
+        ):
+            return {**public_watch(prior), "fresh": False}
+        pending = state.setdefault("watch_pending", {})
+        guard(pending.get(body.call_id, {}).get("until", 0) < time.time(), "Frame in progress")
+        pending[body.call_id] = {"owner": owner, "until": time.time() + 60}
+        held = order
+    if not access.paid_enabled():
+        _drop_watch(db, body.call_id, owner)
+        raise HTTPException(503, "Paid close-up analysis is not configured")
+    try:
+        evidence = _inspect(held, raw, "jpeg")
+        defect = _defect_key(evidence["observation"])
+        _context(request, db.read(), body)
+    except HTTPException:
+        _drop_watch(db, body.call_id, owner)
+        raise
+    except (ValueError, RuntimeError, OSError):
+        _drop_watch(db, body.call_id, owner)
+        raise HTTPException(502, "Close-up analysis unavailable or invalid") from None
+    with db.edit() as state:
+        current, _log = _context(request, state, body)
+        guard(
+            all(
+                current[key] == held[key]
+                for key in ("tower_id", "defect", "procedure_id", "technician_id", "status")
+            ),
+            "Work order changed during analysis",
+        )
+        pending = state.get("watch_pending") or {}
+        guard(pending.get(body.call_id, {}).get("owner") == owner, "Analysis superseded")
+        pending.pop(body.call_id, None)
+        row = {
+            "call_id": body.call_id,
+            "work_order_id": current["id"],
+            "person_id": current.get("technician_id"),
+            "defect": defect,
+            "observation": evidence["observation"],
+            "confidence": evidence["confidence"],
+            "needs_review": evidence["needs_review"],
+            "confirms_defect": evidence["confirms_defect"],
+            "at": now(),
+            "digest": digest,
+            "analyzed": time.time(),
+        }
+        state.setdefault("watches", {})[body.call_id] = row
+        state.emit("live_watch", evidence["observation"], current["id"])
+        state["events"][-1].update(
+            person_id=current.get("technician_id"), defect=defect, call_id=body.call_id
+        )
+        return {**public_watch(row), "fresh": True}
+
+
+@router.get("/live_watch/{work_order_id}")
+def live_watch(work_order_id: str, request: Request):
+    tech = getattr(request.state, "technician", None)
+    worker = request.state.worker
+    if not (tech or worker or request.state.field):
+        raise HTTPException(403, "Field credentials required")
+    state = request.app.state.store.read()
+    order = lookup(state["orders"], work_order_id, "work order")
+    if (tech or worker) and order.get("technician_id") != (tech or worker):
+        raise HTTPException(403, "Not assigned to this order")
+    rows = [
+        row
+        for row in (state.get("watches") or {}).values()
+        if row.get("work_order_id") == work_order_id
+    ]
+    latest = max(rows, key=lambda row: row.get("at") or "", default=None)
+    return {"work_order_id": work_order_id, "watch": public_watch(latest)}
+
+
 @router.get("/closeups/{closeup_id}")
 def photo(closeup_id: str, request: Request):
-    if request.state.worker or request.state.field:
+    if request.state.worker or request.state.field or getattr(request.state, "technician", None):
         raise HTTPException(403, "Office only")
     db = request.app.state.store
     if not any(

@@ -246,6 +246,9 @@ def offer_dispatch(store, work_order_id, person_id):
 @router.post("/calls")
 def create_call(body: Call | OutboundCall, request: Request):
     db = request.app.state.store
+    tech = getattr(request.state, "technician", None)
+    if tech and (not isinstance(body, Call) or body.kind != "field" or body.person_id != tech):
+        raise HTTPException(403, "A technician can only call from their own line")
     if request.state.field and body.kind == "weather":
         legacy = OutboundCall.model_validate(body.model_dump(exclude_unset=True))
         result = request_weather_calls(request, legacy)
@@ -279,7 +282,7 @@ def create_call(body: Call | OutboundCall, request: Request):
 def call_token(call_id: str, request: Request):
     state = request.app.state.store.read()
     record = lookup(state.get("live_calls", {}), call_id, "call")
-    person = request.state.worker or "MANAGER"
+    person = request.state.worker or getattr(request.state, "technician", None) or "MANAGER"
     if person != record["person_id"]:
         raise HTTPException(403, "Call belongs to another person")
     if record["status"] != "ringing" or record["expires_at"] <= now():

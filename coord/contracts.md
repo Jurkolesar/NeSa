@@ -460,6 +460,54 @@ office `GET /dashboard` as `chief` (last 40). Without paid Grok the route only
 reads the board and writes no order, proposal, reservation or call. A model
 failure writes nothing except that refusal. Field Bearer receives 403.
 
+### Technician session
+
+Mock accounts only. `CREW_PASSWORD` is the shared technician password and must
+not equal `OFFICE_API_KEY`. The rehearsal value shown on the sign-in page is
+`linework`. Basic username is the roster id (`TECH-01`, `TECH-02`). That
+session is not the office user.
+
+- It can `GET /dashboard`, `/events`, `/call_token`, `/photo/{finding_id}` for
+  its own finding, and `/live_watch/{work_order_id}` for its own order.
+- It can `POST /calls` only with `kind:"field"` and its own `person_id`, and
+  `POST /live_frame` for its own active field call.
+- `POST /approve`, `/chief`, `/review`, resource registration and every other
+  office or field write returns 403. A technician cannot approve from a frame.
+- `GET /dashboard` for that session is
+  `{"role":"technician","person_id":"TECH-01","name":"...","orders":[],"towers":[],"place":null,"watch":null,"calls_enabled":false,"paid_enabled":false,"workspace":"operational","demo":false,"events":[]}`.
+  `orders` are only rows whose `technician_id` is that person. `place` is the
+  in-progress order, or else the approved order. `place.tower` copies `id`,
+  `name`, `section`, `lat` and `lon` from the stored tower when those fields
+  exist. A missing tower stays null. No tower, coordinate, finding or order is
+  created for the sake of the screen.
+- Office `GET /dashboard` adds `"role":"manager"` and `"watches"`, the latest
+  sample per field call. The field Bearer view stays `orders`, `findings` and
+  `towers` only.
+
+### Live line samples
+
+`POST /live_frame` with `{"work_order_id":"WO-1","call_id":"...","image":"<base64 JPEG>"}`
+is for the technician session, a worker invitation, or the field Bearer while
+a matching `kind:"field"` call is ringing. Office Basic is refused with 401,
+the same as the other field posts. The same gates as a close-up apply:
+approved active order, assigned technician, no simulation, and in the
+operational workspace a recorded dispatch acceptance.
+
+Grok classifies one still into `broken_insulator`, `corrosion`, `birds_nest`,
+`missing_part`, `not_visible` or `unclear`. The office stores only the latest
+watch for that call, emits `live_watch`, and does not write a close-up, a
+stock count, an approval, or an order change. The same JPEG, or another sample
+sooner than 8 seconds, returns the previous watch with `"fresh":false` and
+does not call Grok. A new sample returns `"fresh":true` plus the public watch:
+`call_id`, `work_order_id`, `person_id`, `defect`, `observation`, `confidence`,
+`needs_review`, `confirms_defect`, `at`.
+
+`GET /live_watch/{work_order_id}` returns `{"work_order_id":"...","watch":null}`
+until a sample exists. The field agent reads it with `read_live_watch` and may
+post samples from the published camera. The phone also samples its own camera
+every few seconds during a field call. Neither path analyzes every frame.
+Without paid Grok a new sample returns 503 and invents no defect.
+
 The sample responses below illustrate shapes only. Demo-only behaviors are
 available for isolated local tests, not in the operational dashboard.
 
