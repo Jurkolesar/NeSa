@@ -200,7 +200,8 @@ def resolve_order(state, work_order_id=None, finding_id=None, tower_id=None):
         hits = [o for o in open_orders if o.get("tower_id", "").upper() == tower]
         if len(hits) == 1:
             return hits[0]
-    if len(open_orders) == 1:
+    # Only when the manager named nothing at all may the single open job be meant.
+    if not (work_order_id or finding_id or tower_id) and len(open_orders) == 1:
         return open_orders[0]
     raise HTTPException(404, "I could not tell which job you mean. Name the tower, for example T-002.")
 
