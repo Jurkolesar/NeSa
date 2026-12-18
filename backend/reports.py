@@ -19,7 +19,8 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import Image as Photo
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Table, TableStyle
 
-from backend.pipeline import mock, towers
+from backend.field import resources
+from backend.workflow import CHECKS, PROCEDURES
 from vision.grok import complete_json
 
 
@@ -71,7 +72,7 @@ def _unresolved(order, log):
         yield "Weather stop active."
     if handoff := log["handoff"]:
         yield f"Handoff requested for {handoff['who']}: {handoff['reason']}"
-    for key in mock["checks"]:
+    for key in CHECKS:
         passed = log["checks"].get(key, {}).get("passed")
         if passed is not True:
             yield f"Safety check {key}: {'failed' if passed is False else 'not recorded'}."
@@ -83,7 +84,7 @@ def _unresolved(order, log):
             yield "Weather alert status unavailable."
         elif weather["alert"]:
             yield "Latest recorded weather reading indicates an alert."
-        required = range(1, len(mock["procedures"][order["procedure_id"]]) + 1)
+        required = range(1, len(PROCEDURES[order["procedure_id"]]) + 1)
         missing = [str(step) for step in required if step not in log["steps_done"]]
         if missing:
             yield "Steps not recorded: " + ", ".join(missing) + "."
@@ -93,22 +94,36 @@ def _unresolved(order, log):
         yield "Work order not closed."
 
 
-def build_report(order: dict, log: dict, transcript: str, *, live: bool = False) -> dict:
+def build_report(
+    order: dict, log: dict, transcript: str, *, live: bool = False, state: dict | None = None
+) -> dict:
     """Snapshot only the contract fields; do not retain speech or previous reports."""
     order = order.copy()
     log = deepcopy({key: value for key, value in log.items() if key != "report"})
+    workspace = state if state is not None else {}
+    operational = bool(workspace.get("operational"))
+    tower = resources(workspace, "towers").get(order["tower_id"])
+    tech_id = order.get("technician_id")
     technician = next(
-        (t["name"] for t in mock["technicians"] if t["id"] == order["technician_id"]),
-        order["technician_id"],
+        (t["name"] for t in resources(workspace, "technicians") if t["id"] == tech_id),
+        None,
     )
+    unresolved = list(_unresolved(order, log))
+    if not technician:
+        unresolved.append(
+            "Technician not registered." if tech_id else "Awaiting dispatch acceptance."
+        )
+    if not tower:
+        unresolved.append("Tower not registered.")
     summary, source = _summary(order, log, transcript, live)
     return {
+        "operational": operational,
         "work_order_id": order["id"],
         "finding_id": order.get("finding_id") or order["id"].replace("WO-", "F-", 1),
         "tower_id": order["tower_id"],
-        "tower_name": towers[order["tower_id"]]["name"],
+        "tower_name": tower["name"] if tower else None,
         "technician": technician,
-        "technician_id": order["technician_id"],
+        "technician_id": tech_id,
         "severity": order["severity"],
         "defect": order["defect"],
         "procedure_id": order["procedure_id"],
@@ -126,7 +141,7 @@ def build_report(order: dict, log: dict, transcript: str, *, live: bool = False)
         "weather": log["weather"],
         "weather_stop": log["weather_stop"],
         "handoff": log["handoff"],
-        "unresolved": list(_unresolved(order, log)),
+        "unresolved": unresolved,
         "result": order["status"],
         "summary": summary,
         "source": source,
@@ -189,6 +204,7 @@ def report_pdf(report: dict, image: bytes | None) -> bytes:
     """Render the stored snapshot, without live lookups or transcript text."""
     out = BytesIO()
     ref = report["work_order_id"]
+    record_type = "Field record" if report.get("operational") else "Simulated record"
     doc = SimpleDocTemplate(
         out,
         pagesize=A4,
@@ -211,7 +227,7 @@ def report_pdf(report: dict, image: bytes | None) -> bytes:
         canvas.setFillColor(HexColor(_INK))
         canvas.setFont(_FONT, 8)
         generated = _utc_stamp(report["generated_at"])
-        canvas.drawString(40, 26, f"Generated {generated}   ·   Simulated record")
+        canvas.drawString(40, 26, f"Generated {generated}   ·   {record_type}")
         canvas.drawRightString(width - 40, 26, f"{ref}   /   {doc.page}")
 
     def section(title, color=_TEAL):
@@ -239,12 +255,15 @@ def report_pdf(report: dict, image: bytes | None) -> bytes:
 
     status = report["result"].replace("_", " ").upper()
     story = [_text(f"Repair report   /   {status}", size=20, bold=True)]
+    assignment = "Unassigned"
+    if report["technician_id"]:
+        assignment = f"{report['technician'] or 'Name unavailable'}   /   {report['technician_id']}"
     details = [
-        _text(f"{report['tower_id']}   ·   {report['tower_name']}", size=13),
+        _text(f"{report['tower_id']}   ·   {report['tower_name'] or 'Name unavailable'}", size=13),
         _text(
             f"Inspection: {report['defect'].replace('_', ' ')}   /   Severity {report['severity']}/5"
         ),
-        _text(f"Assigned: {report['technician']}   /   {report['technician_id']}"),
+        _text(f"Technician: {assignment}"),
         _text(report["sign_off"], color=_TEAL if report["approved_at"] else _RUST),
         _text(f"Approved at: {_utc_stamp(report['approved_at'])}"),
     ]
@@ -262,7 +281,7 @@ def report_pdf(report: dict, image: bytes | None) -> bytes:
         state = {True: "Pass", False: "Fail", None: "Unknown"}[check["passed"]]
         checks.append(
             [
-                _text(f"{key}   {mock['checks'].get(key, '')}"),
+                _text(f"{key}   {CHECKS.get(key, '')}"),
                 _text(state, color=_TEAL if check["passed"] else _RUST),
                 _text(_utc_stamp(check["timestamp"]), size=8),
             ]
@@ -295,7 +314,7 @@ def report_pdf(report: dict, image: bytes | None) -> bytes:
     if not report["findings"]:
         story.append(_text("No findings logged."))
     section(f"06    LOGGED STEPS   /   {report['procedure_id']}")
-    steps = mock["procedures"][report["procedure_id"]]
+    steps = PROCEDURES[report["procedure_id"]]
     stamps = {row["step"]: row["timestamp"] for row in report["step_log"]}
     if report["steps_done"]:
         rows(
@@ -311,7 +330,8 @@ def report_pdf(report: dict, image: bytes | None) -> bytes:
     section("07    RECORD LIMITATIONS")
     story.append(
         _text(
-            "Simulated record of logged events only. The before photo does not verify repair. "
+            f"{record_type} of logged events only. Human supervision is required. "
+            "The before photo does not verify repair. "
             "Weather is historical. Office release does not authorize work, switching or "
             "return to service. A handoff request does not confirm contact.",
             size=8,

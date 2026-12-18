@@ -1,4 +1,4 @@
-"""Recorded evidence, not the language model, controls simulated work transitions."""
+"""Human dispatch decisions and recorded evidence control work transitions."""
 
 import hashlib
 from datetime import UTC, datetime, timedelta
@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints
 
 from backend.pipeline import mock, towers
 from backend.storage import now
+from backend.workflow import CHECKS, PROCEDURES
 from vision.rank import fetch_weather
 
 router = APIRouter()
@@ -76,8 +77,15 @@ def log_for(state, oid):
     return log
 
 
+def resources(state, key):
+    """An empty live registry is authoritative, even for IDs shared with the demo."""
+    if state.get("operational"):
+        return state[key]
+    return towers if key == "towers" else mock[key]
+
+
 def total(order):
-    return len(mock["procedures"][order["procedure_id"]])
+    return len(PROCEDURES[order["procedure_id"]])
 
 
 def describe(state, order):
@@ -102,6 +110,10 @@ def describe(state, order):
 
 
 def check_mode(request, state):
+    if state.get("operational") and (
+        request.state.simulated or request.headers.get("x-demo-call") == "1"
+    ):
+        raise HTTPException(403, "Simulated calls are disabled in the operational workspace")
     if request.state.simulated and state["mode"] != "demo":
         raise HTTPException(403, "Simulation is only available for the demo batch")
 
@@ -142,16 +154,16 @@ def work_order(id: str, request: Request):
 
 @router.get("/tower/{id}")
 def tower(id: str, request: Request):
-    row = lookup(towers, id, "tower")
     with request.app.state.store.edit() as state:
         check_mode(request, state)
+        row = lookup(resources(state, "towers"), id, "tower")
         state.emit("tower", f"Tower history · {id}")
     return row
 
 
 @router.get("/procedure/{id}/step/{n}")
 def procedure(id: str, n: int, request: Request):
-    steps = lookup(mock["procedures"], id, "procedure")
+    steps = lookup(PROCEDURES, id, "procedure")
     if not 1 <= n <= len(steps):
         raise HTTPException(404, "Unknown step")
     with request.app.state.store.edit() as state:
@@ -171,7 +183,7 @@ def checklist(work_order_id: str, request: Request):
             "work_order_id": work_order_id,
             "checks": [
                 {"id": key, "text": text, "passed": recorded.get(key, {}).get("passed")}
-                for key, text in mock["checks"].items()
+                for key, text in CHECKS.items()
             ],
         }
 
@@ -186,7 +198,12 @@ def fresh(log):
 
 @router.get("/weather_alert/{tower_id}")
 def weather_alert(tower_id: str, request: Request, debug: bool = False):
-    tower = lookup(towers, tower_id, "tower")
+    # Resolve the registered coordinates before network I/O, outside the write lock.
+    snapshot = request.app.state.store.read()
+    check_mode(request, snapshot)
+    if debug and snapshot.get("operational"):
+        raise HTTPException(403, "Debug weather is disabled in the operational workspace")
+    tower = lookup(resources(snapshot, "towers"), tower_id, "tower")
     if debug:
         gusts, source = None, "debug"
     elif request.state.simulated:
@@ -214,6 +231,11 @@ def weather_alert(tower_id: str, request: Request, debug: bool = False):
     }
     with request.app.state.store.edit() as state:
         check_mode(request, state)
+        guard(
+            state.get("operational") == snapshot.get("operational")
+            and resources(state, "towers").get(tower_id) == tower,
+            "Tower changed; refresh weather",
+        )
         state.emit("weather_alert", f"{tower_id} · {reason}")
         for oid, order in state["orders"].items():
             if order["tower_id"] != tower_id or order["status"] not in {
@@ -238,12 +260,19 @@ def weather_alert(tower_id: str, request: Request, debug: bool = False):
 
 
 def checked(log):
-    return all(log["checks"].get(key, {}).get("passed") is True for key in mock["checks"])
+    return all(log["checks"].get(key, {}).get("passed") is True for key in CHECKS)
 
 
 def apply_action(state, order, log, body, tool):
     oid = order["id"]
     status = order["status"]
+    operational = state.get("operational")
+    dispatch = log.get("dispatch") or {}
+    accepted = (
+        dispatch.get("dispatch") == "accepted"
+        and order.get("technician_id") is not None
+        and dispatch.get("technician_id") == order["technician_id"]
+    )
 
     def change(new, message):
         order["status"] = new
@@ -253,7 +282,10 @@ def apply_action(state, order, log, body, tool):
     if tool == "approve":
         guard(not state["job"], "Inspection in progress")
         guard(status == "pending", "Not pending approval")
+        lookup(resources(state, "towers"), order["tower_id"], "tower")
         log["approved_at"] = now()
+        if operational:
+            return change("approved", "Office approval recorded · human supervision required")
         return change("approved", "Approved by office · simulated release only")
     if tool == "handoff":
         guard(
@@ -283,12 +315,21 @@ def apply_action(state, order, log, body, tool):
         log["weather_stop"] = False
         log.pop("handoff", None)
         log["checks"].pop("C3", None)
+        if operational and not accepted:
+            return change(
+                "approved", f"Office cleared weather hold · awaiting dispatch: {body.reason}"
+            )
         return change("in_progress", f"Office cleared weather hold · recheck C3: {body.reason}")
 
     guard(log.get("approved_at"), "Approval required")
-    guard(
-        (log.get("dispatch") or {}).get("dispatch") != "declined", "Awaiting technician acceptance"
-    )
+    if operational:
+        guard(accepted, "Awaiting technician acceptance")
+        guard(
+            any(t["id"] == order["technician_id"] for t in state["technicians"]),
+            "Assigned technician is not registered",
+        )
+    else:
+        guard(dispatch.get("dispatch") != "declined", "Awaiting technician acceptance")
     if tool == "close_work_order":
         guard(
             status in {"fixed", "false_alarm"} and not log.get("weather_stop"), "Not ready to close"
@@ -307,7 +348,7 @@ def apply_action(state, order, log, body, tool):
         "Work is not released",
     )
     if tool == "log_check":
-        lookup(mock["checks"], body.check_id, "check")
+        lookup(CHECKS, body.check_id, "check")
         previous = log["checks"].get(body.check_id)
         if previous and previous["passed"] == body.passed:
             return {"work_order_id": oid, **previous}
@@ -363,6 +404,8 @@ def apply_action(state, order, log, body, tool):
         "Record every step before confirming",
     )
     log["parts"] = body.parts
+    if operational:
+        return change("fixed", "Technician reported repair · not a return-to-service authorization")
     return change("fixed", "Simulated repair confirmed")
 
 
@@ -371,7 +414,9 @@ def write(request, body):
     with request.app.state.store.edit() as state:
         order = lookup(state["orders"], body.work_order_id, "work order")
         log = log_for(state, order["id"])
-        if tool not in {"approve", "clear_stop"}:
+        if tool in {"approve", "clear_stop"}:
+            check_mode(request, state)
+        else:
             bind_call(request, state, log)
         key, digest, previous = receipt(request, state, body)
         if previous:
