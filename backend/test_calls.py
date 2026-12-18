@@ -140,6 +140,11 @@ class CallsTest(unittest.TestCase):
         self.assertEqual(saved["call_id"], created["call_id"])
         self.assertEqual(saved["status"], "approved")
         self.dispatch.assert_awaited_once()
+        fallback = {**self.ref, "technician_id": "TECH-01", "accepted": True}
+        self.assertEqual(self.field.post("/dispatch", json=fallback).status_code, 409)
+        declined = self.field.post("/dispatch", json={**body, "accepted": False}).raise_for_status()
+        self.assertEqual(declined.json()["next_technician_id"], "TECH-01")
+        self.field.post("/dispatch", json=fallback).raise_for_status()
 
     @patch("backend.forecast.fetch_forecast")
     def test_watch_calls_once_per_adverse_period(self, fetch):

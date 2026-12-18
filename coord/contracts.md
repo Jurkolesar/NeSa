@@ -57,7 +57,9 @@ replace the original orders. Demo resources are fixed, not editable.
   Office only `POST /approve_assignment` with `{"proposal_id":"..."}` atomically
   approves and assigns, returns the proposal with `status:"approved"`. Dashboard
   then posts one `/calls` per approved proposal, kind dispatch. Acceptance still
-  goes through `/dispatch`. No implicit approval by the agent.
+  goes through `/dispatch`. When a proposal was approved, only the selected
+  technician can respond first. A decline still allows the existing fallback.
+  No implicit approval by the agent.
 - Field Bearer or matching worker `POST /closeup` takes
   `{"work_order_id":"WO-001","image":"<base64 JPEG/PNG/WebP>","call_id":"..."}`.
   `call_id` optional only for field Bearer. A worker must have a matching field

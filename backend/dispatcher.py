@@ -109,6 +109,8 @@ def decide(state, order, log, body):
         order["status"] == "approved" and (log.get("dispatch") or {}).get("dispatch") != "accepted",
         "Dispatch already settled",
     )
+    if log.get("assignment_proposal") and not log.get("dispatch"):
+        guard(tech == order["technician_id"], "Wrong assignment")
     next_id = None
     if body.accepted:
         order["technician_id"] = tech
