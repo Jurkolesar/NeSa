@@ -18,6 +18,10 @@
   font: 16px/1.5 Inter, Arial, sans-serif;
   scroll-behavior: smooth;
 }
+:root[data-theme="light"] {
+  --ink: var(--surface);
+  --paper: var(--text);
+}
 * { box-sizing: border-box }
 [hidden] { display: none !important }
 body, h1, h2, h3, p, dd { margin: 0 }
@@ -71,7 +75,8 @@ header .brand { position: absolute; left: 50%; transform: translate(-50%,8px); o
 header.solid .brand { transform: translate(-50%,0); opacity: 1; visibility: visible }
 nav { gap: clamp(16px, 2vw, 38px) }
 nav a, #listen { color: #ebe9f2; gap: 8px; white-space: nowrap; position: relative; letter-spacing: -.015em }
-#listen { margin-left: auto; margin-right: 26px; display: flex; align-items: center }
+#listen { margin-left: auto; margin-right: 20px; display: flex; align-items: center }
+header .theme-toggle { margin-right: 12px }
 #listen svg { color: var(--accent) }
 #listen:hover { color: var(--accent) }
 nav a::after { content: ''; position: absolute; inset: auto 0 -6px; height: 1px; background: var(--accent); transform: scaleX(0); transition: transform .25s }
@@ -344,11 +349,49 @@ footer { padding-top: 48px; border-top: 1px solid var(--line); gap: 32px; color:
 footer .brand { margin-right: auto; color: var(--paper) }
 .signature { width: 100%; height: auto; font: 610 224px Inter, sans-serif; letter-spacing: -.073em; stroke-width: 1.25; stroke-dasharray: .2 3; stroke: var(--accent); mask-image: linear-gradient(#000 38%,transparent); margin: 4vw 0 -1vw; filter: drop-shadow(0 0 4px #c59aff99) }
 .signin { max-width:540px; margin:auto; padding:20vh 22px 60px }
+.signin-bar { display:flex; align-items:center; justify-content:space-between }
 .signin h1 { font-size:clamp(42px,7vw,66px); margin-top:56px; letter-spacing:-.055em }
 .signin .actions { justify-content:start; flex-wrap:wrap }
 .signin strong { color:var(--paper) }
+
+/* Daylight walkthrough */
+[data-theme="light"] ::selection { background: #e2d6ff; color: var(--text) }
+[data-theme="light"] .announcement { background: #eee9fb }
+[data-theme="light"] .announcement:hover { background: #e6ddf9 }
+[data-theme="light"] header:not(.solid)::before {
+  background: linear-gradient(90deg, #f9f8fede 22%, transparent 44% 56%, #f9f8fede 78%);
+}
+[data-theme="light"] header.solid { background: #f9f8feeb }
+[data-theme="light"] :is(nav a, #listen, .horizon, .presets button, .schedule-bar button, #rate) { color: #514961 }
+[data-theme="light"] .telemetry { font-size: 11px; font-weight: 600; color: #382954; text-shadow: 0 0 5px white, 0 0 12px white }
+[data-theme="light"] :is(.office, #trace, .schedule, .steps button[aria-expanded=false] span) { background: var(--tint); color: var(--text) }
+[data-theme="light"] :is(.office, #trace, .presets button, .schedule-bar button, #rate):hover { background: var(--hover); color: var(--highlight) }
+[data-theme="light"] :is(.presets,.schedule-bar) button[aria-pressed=true],
+[data-theme="light"] .steps button:has(~button[aria-expanded=true]) span { background: var(--accent); color: white }
+[data-theme="light"] :is(nav a, footer a, #listen, .steps button, .transcript button):hover,
+[data-theme="light"] :is(.steps button[aria-expanded=true], .transcript button.current) { color: var(--highlight) }
+[data-theme="light"] #menu span { background: currentColor }
+[data-theme="light"] #field { opacity: .77 }
+[data-theme="light"] #particles { filter: brightness(.55) saturate(2) }
+[data-theme="light"] #field::after { opacity: .18 }
+[data-theme="light"] :is(.horizon button, .horizon a, #forecast, .viewer-bar button) {
+  color: var(--text);
+  border: 1px solid var(--line);
+  background: #ffffffde;
+}
+[data-theme="light"] .horizon button { padding-inline: 10px; border-radius: 6px }
+[data-theme="light"] :is(.horizon button, .horizon a, .viewer-bar button, #forecast):hover,
+[data-theme="light"] #forecast[aria-pressed=true] { border-color: var(--accent); color: var(--accent); background: white }
+[data-theme="light"] #weather[aria-pressed=false] i { background: #837994 }
+[data-theme="light"] :is(.console, #viewer) { background: var(--panel) }
+[data-theme="light"] :is(.label, .zoom-icon, .jobs span) { color: white }
+[data-theme="light"] .box { border-color: #dfcaff }
+[data-theme="light"] .steps p, [data-theme="light"] .steps button[aria-expanded=false]::after { border-color: #d0c7e2 }
+[data-theme="light"] #grid .copy { color: #473b5e }
 @media (max-width: 1080px) {
   header { height: 64px; margin-bottom: -64px; background: linear-gradient(var(--ink), #060508ab 70%, transparent) }
+  [data-theme="light"] header:not(.solid) { background: linear-gradient(var(--ink), #f9f8febd 70%, transparent) }
+  [data-theme="light"] header:has([aria-expanded=true]) { background: var(--ink) }
   header .brand, header.solid .brand { position: static; opacity: 1; visibility: visible; transform: none }
   nav { display: none; position: absolute; left: 0; top: 100%; width: 100%; background: var(--ink); padding: 10px var(--gutter) 25px; border-bottom: 1px solid var(--line) }
   header:has([aria-expanded=true]) { background: var(--ink) }
@@ -385,7 +428,7 @@ footer .brand { margin-right: auto; color: var(--paper) }
   .hero { min-height: 580px }
   .announcement { font-size: 11px }
   #listen { display: none }
-  .office { margin-left: auto }
+  header .theme-toggle { margin-left: auto; margin-right: 9px }
   #grid { padding-top: 10svh }
   #grid .copy { max-width: 17em; font-size: 16px }
   .actions { margin-top: 24px; gap: 9px }
@@ -401,6 +444,8 @@ footer .brand { margin-right: auto; color: var(--paper) }
   footer { gap: 20px; font-size: 12px }
 }
 @media (max-width: 480px) {
+  .office .verb { display:none }
+  #menu { margin-left: 9px }
   .description { font-size: 16px }
   .player { gap: 10px }
   .presets button { padding-inline: 10px }

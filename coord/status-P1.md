@@ -1,5 +1,7 @@
 # P1 status
 
+- Current task (P1): Complete. Persistent light theme for website, dashboard, sign-in and worker. Files: web/, backend/access.py, scripts/check_homepage.py, coord/. New public static assets /theme.js and /theme.css documented in contracts.md. No blockers or requests.
+- Done: 85 backend tests and four browser sizes passed. Independent verification covered switching, persistence, empty and populated screens, dialogs and mobile navigation. Improved field borders and hero text contrast.
 - Current task (P1 dashboard): Complete. Match the violet website and use operational records by default on Vercel. Local rehearsal defaults and explicit ELO_WORKSPACE settings preserved per contracts.md. Files: backend/{storage,field,test_workspace,test_live}.py, backend/README.md, web/ dashboard and call UI, scripts/check_homepage.py, coord/.
 - Done: 106 backend/vision tests and four browser sizes passed. Independent browser verification covered initially empty resources, registration → upload → manual review → persisted approval, mobile layout and unavailable-call controls. No paid inference or real calls. No new blockers or requests.
 - Done: the quick call panel no longer floats over mobile proposals, and the merged public walkthrough and office both loaded without HTTP or console errors. Setup and rehearsal steps in backend/README.md. Earlier QA and deployment entries below are historical.

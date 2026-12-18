@@ -4,13 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#060508">
+  <script src="/theme.js"></script>
   <title>Office sign-in · Elostirion</title>
   <link rel="icon" href="/assets/grid.svg">
   <link rel="stylesheet" href="/home.css">
+  <link rel="stylesheet" href="/theme.css">
 </head>
 <body>
   <main class="signin">
-    <a class="brand" href="/"><img src="/assets/grid.svg" alt="">Elostirion</a>
+    <div class="signin-bar">
+      <a class="brand" href="/"><img src="/assets/grid.svg" alt="">Elostirion</a>
+      <button class="theme-toggle" type="button" hidden></button>
+    </div>
     <h1>Office sign-in</h1>
     <p class="copy">In the browser prompt, enter <strong>office</strong> as the username and your office password. Field credentials won’t open the dashboard.</p>
     <div class="actions">

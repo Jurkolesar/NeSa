@@ -8,6 +8,7 @@
   font:14px/1.5 Inter,Arial,sans-serif; background:var(--bg); color:var(--ink);
   -webkit-font-smoothing:antialiased;
 }
+:root[data-theme="light"] {--bg:var(--surface);--ink:var(--text)}
 * {box-sizing:border-box}
 [hidden] {display:none !important}
 body,h1,h2,h3,p {margin:0}
@@ -38,7 +39,7 @@ nav a:hover {color:white}
 nav a[aria-current] {color:var(--accent)}
 nav a::after {content:"";position:absolute;bottom:-1px;left:0;right:0;height:1px;background:var(--accent);transform:scaleX(0);transition:transform .2s}
 nav a:is([aria-current],:hover)::after {transform:scaleX(1)}
-.account {gap:22px}
+.account {gap:14px}
 .account .icon {color:var(--accent)}
 #connection {gap:10px;font-size:13px;color:var(--muted)}
 #connection::before {content:"";width:7px;height:7px;background:#faa833;box-shadow:0 0 0 4px #faa83318;border-radius:50%}
@@ -206,6 +207,28 @@ label {display:block;margin-top:12px;color:#d9d3e2;font-size:13px}
 .toast {position:fixed;bottom:25px;left:50%;transform:translateX(-50%);max-width:90%;width:max-content;background:var(--ink);color:var(--bg);box-shadow:0 4px 25px #0006;padding:12px 20px;border-radius:12px;z-index:5}
 .running svg {animation:spin 1s linear infinite}
 @keyframes spin {to {transform:rotate(360deg)}}
+
+/* Light office surfaces and semantic status colors. */
+[data-theme="light"] nav a {color:var(--muted)}
+[data-theme="light"] nav a:is(:hover,[aria-current]) {color:var(--accent)}
+[data-theme="light"] header {background:var(--panel)}
+[data-theme="light"] :is(.panel,.stats) {box-shadow:0 3px 12px #27174e04}
+[data-theme="light"] :is(.stat:hover,.match,.tile,.progress,.field-mark) {background:var(--tint)}
+[data-theme="light"] :is(.icon-btn:hover,.tabs a:hover,.tabs a.active) {color:var(--accent);background:var(--hover)}
+[data-theme="light"] .intake {background:linear-gradient(105deg,#f0ebff,#faf8ff 50%);border-color:var(--line)}
+[data-theme="light"] :is(.intake p,.detail-body,label) {color:#504762}
+[data-theme="light"] .Critical,[data-theme="light"] .state.handoff {--tone:#ac1c3b}
+[data-theme="light"] .High {--tone:#a13909}
+[data-theme="light"] :is(.Medium,.badge.review,.pending) {--tone:#885400}
+[data-theme="light"] :is(.Normal,.state.closed,.state.fixed) {--tone:#086647}
+[data-theme="light"] :is(.notice,.annotation small) {color:#805000;background:#fff3d6}
+[data-theme="light"] :is(.error,.dispatch .exhausted,.assignments [role="alert"]) {color:#a11531;background:#ffedf1}
+[data-theme="light"] dialog {border-color:var(--line)}
+[data-theme="light"] :is(.drop,select,input:not([type=checkbox])) {border-color:#897ca2}
+[data-theme="light"] input::file-selector-button {background:var(--hover)}
+[data-theme="light"] :is(.drop:hover,.drop.over,.photo-card:hover) {border-color:var(--accent)}
+[data-theme="light"] .basemap::before {filter:grayscale(.65)}
+[data-theme="light"] .pin:hover,[data-theme="light"] .pin:focus-visible {background:var(--highlight)}
 @media (max-width:1150px) {
   .wrap {width:94%}
   .bar,nav,.account {gap:14px}
@@ -214,7 +237,7 @@ label {display:block;margin-top:12px;color:#d9d3e2;font-size:13px}
   .stat>.icon {display:none}
   .intake-copy {width:52%}
 }
-@media (max-width:960px) {
+@media (max-width:1000px) {
   .bar {flex-wrap:wrap;gap:0;height:auto;padding-top:15px}
   nav {order:3;justify-content:space-between;width:100%;height:55px;overflow:auto}
   .stat {gap:10px}
@@ -288,7 +311,9 @@ label {display:block;margin-top:12px;color:#d9d3e2;font-size:13px}
   .tile,.lead .primary svg {display:none}
   nav a {font-size:10px}
   .lead .primary {padding:0 10px}
-  .account {gap:10px}
+  .account {gap:7px}
+  .account .secondary svg {display:none}
+  .brand {font-size:18px;gap:4px}
   .account .secondary {padding:0 9px}
   h1 {font-size:22px}
 }

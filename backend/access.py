@@ -19,6 +19,8 @@ SITE_FILES = {
     "/index.html",
     "/home.css",
     "/home.js",
+    "/theme.css",
+    "/theme.js",
     "/landscape.js",
     "/worker.html",
     "/phone.js",

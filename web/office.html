@@ -4,12 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#060508">
+  <script src="/theme.js"></script>
   <title>Elostirion · Operations overview</title>
   <link rel="icon" href="/assets/grid.svg">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/office.css">
   <link rel="stylesheet" href="/phone.css">
   <link rel="stylesheet" href="/assignments.css">
+  <link rel="stylesheet" href="/theme.css">
   <script src="/landscape.js" defer></script>
   <script src="/overview.js" defer></script>
   <script src="/resources.js" defer></script>
@@ -25,6 +27,7 @@
       <nav aria-label="Workspace"></nav>
       <div class="account">
         <span id="connection" class="connecting" role="status">Connecting</span>
+        <button class="theme-toggle" type="button" hidden></button>
         <button class="secondary compact" data-action="ring" disabled>
           <svg class="icon" aria-hidden="true" width="15" height="15"><use href="/assets/icons.svg#phone-call"/></svg>Call
         </button>

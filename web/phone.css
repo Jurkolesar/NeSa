@@ -8,6 +8,7 @@
   font:16px/1.5 PhoneInter,Arial,sans-serif;color:#faf8ff;color-scheme:dark
 }
 .worker header {display:flex;align-items:center;gap:9px;font-size:21px;font-weight:660;letter-spacing:-.04em}
+.worker .theme-toggle {margin-left:auto}
 .worker main {text-align:center;align-self:center;margin:auto;padding:48px 0;max-width:100%}
 .worker footer,.worker p,.phone-panel p {color:#aaa6b2;text-align:center;margin:10px auto;max-width:35ch}
 .worker footer {font-size:13px}
@@ -48,6 +49,15 @@
 #phone-camera {width:100%;max-height:41dvh;object-fit:contain;border-radius:14px;background:#060508}
 #phone-result:not(:empty) {margin-top:20px;color:#faf8ff}
 #phone-result:empty {display:none}
+[data-theme="light"] .worker {background:radial-gradient(ellipse at center,#eee7ff,var(--surface) 72%);color:var(--text);color-scheme:light}
+[data-theme="light"] :is(.worker footer,.worker p,.phone-panel p) {color:var(--muted)}
+[data-theme="light"] .phone-panel {color:var(--text);background:var(--panel);border-color:var(--line)}
+[data-theme="light"] .phone-label {color:var(--accent)}
+[data-theme="light"] .phone-button {background:var(--subtle);border-color:var(--line);color:var(--text)}
+[data-theme="light"] .phone-button:is(:hover,:focus-visible) {border-color:var(--accent);outline-color:var(--accent)}
+[data-theme="light"] :is(.phone-accept,.phone-emblem),[data-theme="light"] .phone-ring::before {background:var(--accent);color:white}
+[data-theme="light"] .phone-end {color:#a11531;background:#ffedf1}
+[data-theme="light"] #phone-result:not(:empty) {color:var(--text)}
 @media (max-width:650px) {
   .phone-tools {padding:15px}
   .phone-tools select {flex-basis:100%;max-width:none;font-size:16px}
