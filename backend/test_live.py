@@ -26,24 +26,51 @@ def image(color):
 class LiveWorkspaceTest(unittest.TestCase):
     def setUp(self):
         self.folder = Path(self.enterContext(TemporaryDirectory()))
-        self.enterContext(patch.dict(
-            os.environ, OFFICE_API_KEY="desk", FIELD_API_KEY="crew",
-            VERCEL="", DATABASE_URL="", ELO_ALLOW_PAID="", XAI_API_KEY="",
-        ))
+        self.enterContext(
+            patch.dict(
+                os.environ,
+                OFFICE_API_KEY="desk",
+                FIELD_API_KEY="crew",
+                VERCEL="",
+                DATABASE_URL="",
+                ELO_ALLOW_PAID="",
+                XAI_API_KEY="",
+            )
+        )
         self.enterContext(patch.object(app.state, "store", Store(self.folder, url="")))
-        self.enterContext(patch("vision.rank._forecast", return_value={
-            "source": "open-meteo", "wind": 10, "gusts": 17, "next_hour_gusts": 18,
-            "humidity": 45, "temperature": 16, "ice_risk": False,
-        }))
+        self.enterContext(
+            patch(
+                "vision.rank._forecast",
+                return_value={
+                    "source": "open-meteo",
+                    "wind": 10,
+                    "gusts": 17,
+                    "next_hour_gusts": 18,
+                    "humidity": 45,
+                    "temperature": 16,
+                    "ice_risk": False,
+                },
+            )
+        )
         self.enterContext(patch("socket.create_connection", side_effect=AssertionError("network")))
         auth = base64.b64encode(b"office:desk").decode()
         self.office = self.enterContext(TestClient(app, headers={"Authorization": f"Basic {auth}"}))
         self.field = self.enterContext(TestClient(app, headers={"Authorization": "Bearer crew"}))
-        self.tower = dict(id="Ridge_A", name="North Ridge", lat=48.2, lon=17.1,
-                          section="Ridge", age=None)
-        self.tech = dict(id="Crew_7", name="Alex Ridge")
-        self.window = dict(id="Slot_A", section="Ridge", hours=2,
-                           start=(datetime.now(UTC) + timedelta(hours=1)).isoformat())
+        self.tower = {
+            "id": "Ridge_A",
+            "name": "North Ridge",
+            "lat": 48.2,
+            "lon": 17.1,
+            "section": "Ridge",
+            "age": None,
+        }
+        self.tech = {"id": "Crew_7", "name": "Alex Ridge"}
+        self.window = {
+            "id": "Slot_A",
+            "section": "Ridge",
+            "hours": 2,
+            "start": (datetime.now(UTC) + timedelta(hours=1)).isoformat(),
+        }
 
     def post(self, client, path, body, status=200):
         response = client.post(path, json=body)
@@ -62,18 +89,28 @@ class LiveWorkspaceTest(unittest.TestCase):
         for key in ("orders", "findings", "towers", "technicians", "outages", "events", "reports"):
             self.assertEqual(state[key], [], key)
         self.assertEqual(state["stock"], {})
-        self.assertEqual(self.field.get("/dashboard").json(), {"orders": [], "findings": [], "towers": []})
+        self.assertEqual(
+            self.field.get("/dashboard").json(), {"orders": [], "findings": [], "towers": []}
+        )
         self.assertEqual(self.field.get("/tower/T-001").status_code, 404)
         self.assertEqual(self.field.get("/work_order/WO-001").status_code, 404)
         self.assertEqual(self.office.get("/photo/F-001").status_code, 404)
-        for body in ({}, {"sample": True}, {"images": [image("red")]},
-                     {"tower_id": "T-001", "images": [image("red")]}):
-            self.assertIn(self.office.post("/pipeline", json=body).status_code, (400, 404, 409, 422))
+        for body in (
+            {},
+            {"sample": True},
+            {"images": [image("red")]},
+            {"tower_id": "T-001", "images": [image("red")]},
+        ):
+            self.assertIn(
+                self.office.post("/pipeline", json=body).status_code, (400, 404, 409, 422)
+            )
         self.assertFalse(self.dashboard()["findings"])
 
     def test_resources_are_office_only_and_persistent(self):
         resources = {
-            "towers": self.tower, "technicians": self.tech, "outages": self.window,
+            "towers": self.tower,
+            "technicians": self.tech,
+            "outages": self.window,
             "stock": {"part": "coating", "quantity": 3},
         }
         for kind, payload in resources.items():
@@ -90,7 +127,7 @@ class LiveWorkspaceTest(unittest.TestCase):
         self.assertEqual(state["stock"], {"coating": 1})
         self.assertEqual(state["towers"], [{**self.tower, "history": []}])
         self.assertEqual(state["technicians"], [self.tech])
-        window, = state["outages"]
+        (window,) = state["outages"]
         self.assertEqual(window["id"], self.window["id"])
         self.assertTrue(window["available"])
         self.assertIsNone(window["booked_by"])
@@ -103,17 +140,23 @@ class LiveWorkspaceTest(unittest.TestCase):
         self.post(self.office, "/pipeline", {**upload, "live": True}, 403)
         self.post(self.office, "/pipeline", upload, 202)
         state = self.dashboard()
-        row, = state["findings"]
+        (row,) = state["findings"]
         self.assertEqual(row["tower_id"], tower["id"])
         self.assertEqual(row["defect"], "unknown")
         self.assertTrue(row["needs_review"])
         for key in ("severity", "risk_score", "fix_by"):
             self.assertIsNone(row[key])
         self.assertEqual(state["orders"], [])
-        self.post(self.office, "/review", {
-            "finding_id": row["id"], "defect": "broken_insulator", "severity": 4,
-        })
-        order, = self.dashboard()["orders"]
+        self.post(
+            self.office,
+            "/review",
+            {
+                "finding_id": row["id"],
+                "defect": "broken_insulator",
+                "severity": 4,
+            },
+        )
+        (order,) = self.dashboard()["orders"]
         self.assertEqual(order["status"], "pending")
         self.assertIsNone(order["technician_id"])
         ref = {"work_order_id": order["id"]}
@@ -123,13 +166,19 @@ class LiveWorkspaceTest(unittest.TestCase):
         self.post(self.office, "/approve", ref)
         checks = self.field.get(f"/safety_checklist/{order['id']}").json()["checks"]
         self.assertTrue(checks)
-        self.post(self.field, "/log_check", {**ref, "check_id": checks[0]["id"], "passed": True}, 409)
-        self.assertIn(self.field.post("/dispatch", json={**dispatch, "technician_id": "TECH-01"}).status_code,
-                      (404, 409, 422))
+        self.post(
+            self.field, "/log_check", {**ref, "check_id": checks[0]["id"], "passed": True}, 409
+        )
+        self.assertIn(
+            self.field.post("/dispatch", json={**dispatch, "technician_id": "TECH-01"}).status_code,
+            (404, 409, 422),
+        )
         self.assertEqual(self.post(self.field, "/dispatch", dispatch)["dispatch"], "accepted")
         for check in checks:
             self.post(self.field, "/log_check", {**ref, "check_id": check["id"], "passed": True})
-        self.post(self.field, "/log_finding", {**ref, "finding": "Disc split", "false_alarm": False})
+        self.post(
+            self.field, "/log_finding", {**ref, "finding": "Disc split", "false_alarm": False}
+        )
         steps = list(range(1, order["total_steps"] + 1))
         self.assertTrue(steps)
         for step in steps:
@@ -155,8 +204,12 @@ class LiveWorkspaceTest(unittest.TestCase):
         app.state.store = Store(self.folder, url="")
         final = self.dashboard()
         self.assertEqual(len(final["findings"]), 2)
-        self.assertEqual([(o["id"], o["status"]) for o in final["orders"]], [(order["id"], "closed")])
+        self.assertEqual(
+            [(o["id"], o["status"]) for o in final["orders"]], [(order["id"], "closed")]
+        )
         self.assertEqual(final["reports"], [report])
-        self.assertEqual(self.office.get(f"/photo/{row['id']}").content,
-                         base64.b64decode(upload["images"][0]["data"]))
+        self.assertEqual(
+            self.office.get(f"/photo/{row['id']}").content,
+            base64.b64decode(upload["images"][0]["data"]),
+        )
         self.assertTrue(self.office.get(f"/reports/{order['id']}.pdf").content.startswith(b"%PDF"))

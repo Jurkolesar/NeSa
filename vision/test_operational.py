@@ -27,19 +27,31 @@ def upload(color):
 class OperationalTests(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch.dict(os.environ, XAI_API_KEY="test", ELO_ALLOW_PAID="1"))
-        self.post = self.enterContext(patch("vision.grok.httpx.post", return_value=completion(PREDICTION)))
-        self.weather = self.enterContext(patch.object(
-            pipeline, "fetch_weather", return_value={"source": "unavailable"}
-        ))
-        self.tower = dict(id="West_44", lat=50.1, lon=17.2, age=None, history=[])
+        self.post = self.enterContext(
+            patch("vision.grok.httpx.post", return_value=completion(PREDICTION))
+        )
+        self.weather = self.enterContext(
+            patch.object(pipeline, "fetch_weather", return_value={"source": "unavailable"})
+        )
+        self.tower = {"id": "West_44", "lat": 50.1, "lon": 17.2, "age": None, "history": []}
         self.state = storage.Workspace(
-            operational=True, towers={"West_44": self.tower}, job=None,
-            orders={}, findings=[], sequence=0, events=[], reviews={},
+            operational=True,
+            towers={"West_44": self.tower},
+            job=None,
+            orders={},
+            findings=[],
+            sequence=0,
+            events=[],
+            reviews={},
         )
         self.assets = {}
         self.store = unittest.mock.Mock(
-            demo=False, url="memory", read=lambda: self.state, edit=lambda: nullcontext(self.state),
-            get=self.assets.get, put=self.assets.setdefault,
+            demo=False,
+            url="memory",
+            read=lambda: self.state,
+            edit=lambda: nullcontext(self.state),
+            get=self.assets.get,
+            put=self.assets.setdefault,
         )
         app = FastAPI()
         app.state.store = self.store
@@ -55,7 +67,7 @@ class OperationalTests(unittest.TestCase):
         self.submit(422, tower_id="West_44")
         self.submit(422, sample=True, tower_id="West_44")
         self.submit(404, tower_id="T-001", images=[upload("red")])
-        oversized = dict(name="photo.png", data="AAAA" * (jobs.MAX_BATCH_BYTES // 3 + 1))
+        oversized = {"name": "photo.png", "data": "AAAA" * (jobs.MAX_BATCH_BYTES // 3 + 1)}
         self.submit(413, tower_id="West_44", images=[oversized])
         self.assertFalse(self.state["findings"])
         self.weather.assert_not_called()

@@ -40,7 +40,13 @@ def publish(folder, tower_id, live):
     from fastapi import HTTPException
 
     from backend.access import paid_enabled
-    from backend.jobs import MAX_BATCH_BYTES, Upload, inspect_batch, reserve, store_uploads
+    from backend.jobs import (
+        MAX_BATCH_BYTES,
+        Upload,
+        inspect_batch,
+        reserve,
+        store_uploads,
+    )
     from backend.storage import store
 
     if live and not paid_enabled():
@@ -71,29 +77,42 @@ def main():
     parser = argparse.ArgumentParser(description="Inspect data/images and rank pending work.")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--demo", action="store_true", help="Offline fixtures, no paid calls")
-    modes.add_argument(
-        "--sample", action="store_true", help="Evaluate the bundled InsPLAD subset"
+    modes.add_argument("--sample", action="store_true", help="Evaluate the bundled InsPLAD subset")
+    parser.add_argument(
+        "--live",
+        action="store_true",
+        help="Allow paid xAI inspections on cache misses (requires XAI_API_KEY)",
     )
-    parser.add_argument("--live", action="store_true",
-                        help="Allow paid xAI inspections on cache misses (requires XAI_API_KEY)")
-    modes.add_argument("--publish", action="store_true",
-                       help="Append data/images photos to the operational workspace")
-    parser.add_argument("--tower-id", help="Registered tower for all photos (required with --publish)")
+    modes.add_argument(
+        "--publish",
+        action="store_true",
+        help="Append data/images photos to the operational workspace",
+    )
+    parser.add_argument(
+        "--tower-id", help="Registered tower for all photos (required with --publish)"
+    )
     args = parser.parse_args()
     if args.publish != bool(args.tower_id):
         parser.error("Use --publish and --tower-id ID together")
     if args.demo and args.live:
         parser.error("--demo is offline; use --sample --live for paid evaluation")
-    demo = args.demo or (not args.publish and not args.sample and
-                         (not FOLDER.exists() or not photos(FOLDER)))
+    demo = args.demo or (
+        not args.publish and not args.sample and (not FOLDER.exists() or not photos(FOLDER))
+    )
     folder = SAMPLES if demo or args.sample else FOLDER
     if demo:
         print("Demo: sample predictions and weather, excluded from evaluation.", file=sys.stderr)
     if args.publish:
         rows, orders = publish(folder, args.tower_id, args.live)
     else:
-        rows = run(folder, demo=demo, live=args.live, progress=progress,
-                   cache_get=cache_get, cache_put=cache_put)
+        rows = run(
+            folder,
+            demo=demo,
+            live=args.live,
+            progress=progress,
+            cache_get=cache_get,
+            cache_put=cache_put,
+        )
         orders = work_orders(rows)
     scores = accuracy(rows)
     output = DATA / "live" if args.publish else DATA
@@ -116,7 +135,10 @@ def main():
     )
     if any(r["source"] == "error" for r in rows):
         if not args.live:
-            print("Cache misses require manual review. --live enables paid inspection.", file=sys.stderr)
+            print(
+                "Cache misses require manual review. --live enables paid inspection.",
+                file=sys.stderr,
+            )
             return 0
         print(
             "Inspection failed for some photos. Check XAI_API_KEY and XAI_MODEL; review manually.",
