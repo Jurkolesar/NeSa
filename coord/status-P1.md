@@ -1,6 +1,7 @@
 # P1 status
 
-- Current task: Dispatcher backend ready to wire. Dashboard and merge verification underway.
+- Current task: Dispatcher ready for P2 integration on main. Configure hosting before the live call.
+- Done: 57 tests passed. PostgreSQL concurrent booking and single stock decrement verified. Fresh process and desktop/mobile dashboard showed WO-001 acceptance, OUT-1 and reservation; reviewing field F-031 created pending WO-031. No real purchase or switching.
 - P2: POST /dispatch is ready. Declines advance the roster; exhaustion triggers office handoff.
 - P2: GET /outage_windows/{work_order_id} and POST /book_outage are ready. OUT-1 is West; check fix_by.
 - P2: POST /reserve_part and POST /purchase_request are ready. WO-005 accepts an extra fastener request. No purchase is sent.
