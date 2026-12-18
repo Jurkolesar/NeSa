@@ -80,6 +80,27 @@ class LiveWorkspaceTest(unittest.TestCase):
     def dashboard(self):
         return self.office.get("/dashboard").raise_for_status().json()
 
+    def test_live_and_legacy_records_never_share_assets_events_or_approvals(self):
+        legacy = Store(self.folder, url="", demo=True)
+        with legacy.edit() as state:
+            state["orders"]["WO-001"]["status"] = "approved"
+            state.emit("approve", "Approved during rehearsal", "WO-001")
+        original = legacy.get("photo:F-001")
+        self.assertTrue(original)
+        self.assertFalse(self.dashboard()["orders"])
+        self.assertIsNone(app.state.store.get("photo:F-001"))
+        self.assertFalse(app.state.store.after(0))
+        self.post(self.office, "/resources/towers", self.tower)
+        self.assertEqual(self.office.get("/grid").status_code, 404)
+        self.assertEqual(self.field.get("/weather_alert/Ridge_A?debug=true").status_code, 403)
+        self.assertEqual(
+            self.office.get("/tower/Ridge_A", headers={"X-Demo-Call": "1"}).status_code, 403
+        )
+        self.assertEqual(legacy.get("photo:F-001"), original)
+        self.assertEqual(legacy.read()["orders"]["WO-001"]["status"], "approved")
+        self.assertEqual([e["type"] for e in legacy.after(0)], ["approve"])
+        self.assertEqual([e["type"] for e in app.state.store.after(0)], ["resource"])
+
     def test_empty_even_with_legacy_records(self):
         (self.folder / "batch.json").write_text('{"findings":[{"id":"legacy"}]}')
         (self.folder / "session.json").write_text('{"orders":{"WO-001":{"status":"closed"}}}')
@@ -144,6 +165,7 @@ class LiveWorkspaceTest(unittest.TestCase):
         self.assertEqual(row["tower_id"], tower["id"])
         self.assertEqual(row["defect"], "unknown")
         self.assertTrue(row["needs_review"])
+        self.assertFalse(any("risk " in e["message"].lower() for e in state["events"]))
         for key in ("severity", "risk_score", "fix_by"):
             self.assertIsNone(row[key])
         self.assertEqual(state["orders"], [])
@@ -164,6 +186,7 @@ class LiveWorkspaceTest(unittest.TestCase):
         self.post(self.field, "/dispatch", dispatch, 409)
         self.post(self.field, "/approve", ref, 403)
         self.post(self.office, "/approve", ref)
+        self.post(self.field, "/reserve_part", ref, 409)
         checks = self.field.get(f"/safety_checklist/{order['id']}").json()["checks"]
         self.assertTrue(checks)
         self.post(

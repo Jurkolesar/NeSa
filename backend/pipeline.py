@@ -172,7 +172,8 @@ def run(folder=FOLDER, *, demo=False, progress=lambda *args: None,
                            prediction=row["defect"])
             row["image"] = path.name
             findings.append(row)
-            progress("inspecting", index, total, f"{tower} · {row['defect']} ({row['source']})")
+            outcome = "Needs review" if row["needs_review"] else row["defect"].replace("_", " ")
+            progress("inspecting", index, total, f"{tower} · {outcome}")
 
     progress("ranking", 0, total, "Checking forecasts")
     with ThreadPoolExecutor(max_workers=5) as pool:
@@ -185,10 +186,25 @@ def run(folder=FOLDER, *, demo=False, progress=lambda *args: None,
             if "weather" not in row:
                 row["weather"] = forecasts[tower].result()
                 row.update(rank(row, assets[tower], row["weather"]))
-            progress("ranking", index, total, f"{tower} · risk {row['risk_score']}")
+            risk = (
+                "Awaiting classification"
+                if row["defect"] == "unknown"
+                else f"Risk {row['risk_score']}/100"
+            )
+            progress("ranking", index, total, f"{tower} · {risk}")
     progress("planning", 0, total, "Preparing pending work")
-    orders = work_orders(findings, operational=operational)
-    progress("planning", total, total, f"{len(orders)} pending orders")
+    new_rows = [
+        row for row in findings
+        if not existing or row["id"] not in existing or existing[row["id"]]["needs_review"]
+    ]
+    count = len(work_orders(new_rows, operational=operational))
+    if count:
+        message = f"{count} new work order{'s' if count != 1 else ''} awaiting approval"
+    elif any(row["needs_review"] for row in findings):
+        message = "Manual review required before planning"
+    else:
+        message = "No new orders required"
+    progress("planning", total, total, message)
     return findings
 
 

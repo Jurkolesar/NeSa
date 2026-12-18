@@ -179,7 +179,7 @@ def inspect_batch(store, key, folder, demo, live, tmp=None):
                 state.emit(
                     "fallback", "Forecast unavailable for some towers · verify weather manually"
                 )
-            message = f"Inspection complete · {len(rows)} photos"
+            message = f"Processed {len(rows)} photo{'s' if len(rows) != 1 else ''}"
             state["progress"] = {
                 "stage": "awaiting_approval",
                 "completed": len(rows),
