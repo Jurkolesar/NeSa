@@ -31,7 +31,7 @@ Join a room from the phone: open agents-playground.livekit.io, connect to your L
 3. Answer yes to C1, C2 and C3.
 4. The agent reads the drone finding (broken insulator, severity 5) and asks for the camera. Point it at an insulator photo on a laptop screen or a printout.
 5. It says what it sees, compares it with the drone finding, and logs `Camera: ...` after you confirm.
-6. Do the three steps. It checks wind before steps 1 and 3.
+6. Do the three steps. A watchdog in the field agent calls the weather route every minute during the repair. If gusts go over 50 km/h it interrupts by itself, tells them to secure and descend, and hands the job to the duty engineer.
 7. At the end, show the "repaired" part. It closes the order and files the transcript. The dashboard shows each step live.
 
 ## Office demo

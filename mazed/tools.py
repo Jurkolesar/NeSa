@@ -9,6 +9,8 @@ import os
 import httpx
 from livekit.agents import ToolError, function_tool
 
+from watchdog import watch
+
 BASE = os.environ.get("GRIDMIND_API", "https://nesa-dusky.vercel.app").rstrip("/")
 client = httpx.AsyncClient(
     base_url=BASE, timeout=20, headers={"Content-Type": "application/json"}
@@ -37,13 +39,17 @@ async def call(method, path, body=None):
 @function_tool
 async def get_work_order(id: str):
     """Look up a work order, for example WO-001."""
-    return await call("GET", f"/work_order/{id}")
+    order = await call("GET", f"/work_order/{id}")
+    watch.note_order(order)
+    return order
 
 
 @function_tool
 async def get_tower(id: str):
     """Look up a tower and its repair history, for example T-001."""
-    return await call("GET", f"/tower/{id}")
+    tower = await call("GET", f"/tower/{id}")
+    watch.note_tower(tower)
+    return tower
 
 
 @function_tool
@@ -113,37 +119,48 @@ async def log_check(work_order_id: str, check_id: str, passed: bool):
 @function_tool
 async def log_finding(work_order_id: str, finding: str, false_alarm: bool):
     """Log what was confirmed at the tower. Start the finding with 'Camera:' when you saw it on video."""
-    return await call(
+    saved = await call(
         "POST",
         "/log_finding",
         {"work_order_id": work_order_id, "finding": finding, "false_alarm": false_alarm},
     )
+    if false_alarm:
+        watch.end()
+    else:
+        watch.begin(work_order_id)
+    return saved
 
 
 @function_tool
 async def handoff(work_order_id: str, who: str, reason: str):
     """Stop the job and refer it to a person. Records the request; it does not phone anyone."""
-    return await call(
+    saved = await call(
         "POST",
         "/handoff",
         {"work_order_id": work_order_id, "who": who, "reason": reason},
     )
+    watch.end()
+    return saved
 
 
 @function_tool
 async def confirm_fix(work_order_id: str, parts: list[str], steps_done: list[int]):
     """Confirm the repair: parts used and every procedure step finished, for example [1, 2, 3]."""
-    return await call(
+    saved = await call(
         "POST",
         "/confirm_fix",
         {"work_order_id": work_order_id, "parts": parts, "steps_done": steps_done},
     )
+    watch.end()
+    return saved
 
 
 @function_tool
 async def close_work_order(work_order_id: str):
     """Close the work order. Only after status fixed or false_alarm."""
-    return await call("POST", "/close_work_order", {"work_order_id": work_order_id})
+    saved = await call("POST", "/close_work_order", {"work_order_id": work_order_id})
+    watch.end()
+    return saved
 
 
 @function_tool
