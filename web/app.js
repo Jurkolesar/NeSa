@@ -424,6 +424,7 @@ function detail(f) {
     <ul>${Object.values(data.checks).map(text=>`<li>${esc(text)}</li>`).join('')}</ul>
     <ol>${(data.procedures[o.procedure_id] || []).map(step=>`<li>${esc(step)}</li>`).join('')}</ol></details>
     <p class="muted">Office approval does not authorize field work or switching.</p>
+    ${o.status === 'pending' && data.calls_enabled && data.role !== 'technician' ? `<button class="primary" data-action="call-manager" data-id="${esc(o.id)}">${icon('phone-call',17)} Call me about this</button>` : ''}
     ${approval(o) || link(`calls/${esc(o.id)}`,'Field calls')}` : ''}</div></div>`);
   if (needsReview(f)) {
     const select = $('#review select');
@@ -580,6 +581,12 @@ document.addEventListener('click', async e => {
     if (action === 'ring' && data?.role !== 'technician') await callDialog();
     if (action === 'refresh') await refresh();
     if (action === 'detail') detail(finding(id));
+    if (action === 'call-manager') {
+      // Same manager call as after a new inspection, focused on this one finding.
+      await api('calls', {kind: 'manager', work_order_id: id});
+      dialog.close();
+      notify(`Calling you about ${id}. Answer on this dashboard.`);
+    }
     if (action === 'tower') showTower(id);
     if (action === 'upload') upload([],id);
     if (action === 'add-tower') {

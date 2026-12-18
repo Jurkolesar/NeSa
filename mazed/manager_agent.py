@@ -82,8 +82,15 @@ async def entrypoint(ctx: JobContext):
     await percept.start(ctx.room)
     runtime.attach_transcript(percept, ctx.room)
     try:
-        overview = await get_risk_overview(5)
+        overview = await get_risk_overview(10)
         people = await list_technicians()
+        focus = (meta or {}).get("work_order_id")
+        if focus:
+            # Called from one finding on the dashboard: brief only that one.
+            rows = [r for r in overview.get("top_risks") or [] if r.get("work_order_id") == focus]
+            overview = {**overview, "top_risks": rows}
+        else:
+            overview = {**overview, "top_risks": (overview.get("top_risks") or [])[:5]}
         opening = _summary(overview, people)
     except ToolError as exc:
         opening = f"Say the office system did not answer ({exc}), and do not guess."
