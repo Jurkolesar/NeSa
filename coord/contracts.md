@@ -1,10 +1,80 @@
 # Elostirion · P1 HTTP contract for Mazed
 
-Single operational workspace, JSON in/out, timestamps ISO 8601 UTC. Run
+Single workspace per process, JSON in/out, timestamps ISO 8601 UTC. Run
 `uvicorn backend.main:app --port 8765` from the repo root. Examples below
-illustrate response shapes. Use actual IDs from `/dashboard`, never assume
-`WO-001` or `T-001` exists. Office must approve before dispatch, and a registered
+illustrate response shapes. Use actual IDs from `/dashboard` in operational mode.
+Office must approve before dispatch, and a registered
 technician must accept before recording work. No record authorizes field work or switching.
+
+## Demo workspace guarantee (agreed for the hackathon)
+
+The Mazed agents, the demo script and the video depend on the demo workspace. Any
+change to storage, modes or seeding must keep it working:
+
+- The demo workspace stays the default for local runs and for the video: towers
+  T-001 to T-010, technicians TECH-01 Martin Horváth and TECH-02 Eva Nováková,
+  outage windows OUT-1 to OUT-3, the current stock, the 30 sample findings and
+  their work orders, including WO-001 on T-001 with procedure P-01.
+- An empty operational workspace is opt-in only, through an explicit setting,
+  never the default. Switching modes never deletes the demo workspace.
+- Field routes, their JSON shapes, the field Bearer key, and the field view of
+  `GET /dashboard` (`findings`, `orders`, `towers`) stay as documented below.
+- Order IDs keep following finding IDs (F-001 → WO-001).
+
+`ELO_WORKSPACE=operational` selects the isolated operational store; otherwise
+the application runs the demo. New uploads append to the demo and do not
+replace the original orders. Demo resources are fixed, not editable.
+
+## LiveKit calls and office decisions
+
+- Office or field Bearer `POST /calls` accepts
+  `{"kind":"manager","person_id":"MANAGER","work_order_id":null}` (person defaults
+  to MANAGER), `{"kind":"dispatch","work_order_id":"WO-001","person_id":"TECH-01"}`
+  or `{"kind":"field","work_order_id":"WO-001","person_id":"TECH-01"}`.
+  `kind:"weather"` uses the field agent for an assigned technician. Dispatch
+  requires office approval. `agent_name` is server-selected: manager, dispatcher,
+  field, field respectively. Room and agent job metadata are exactly
+  `{"call_id":"...","kind":"dispatch","work_order_id":"WO-001","person_id":"TECH-01"}`.
+  Success returns those four fields plus `room`, `agent_name`, `caller_name`,
+  `expires_at` (UTC). `incoming_call` SSE has those fields at top level in
+  addition to normal event fields. `Idempotency-Key` supported. No provider
+  configuration → 503, provider failure → 502, neither rings a client.
+- Office `POST /worker_access` with `{"person_id":"TECH-01"}` returns
+  `{"token":"...","expires_at":"..."}` for that technician only, for 30 minutes.
+  Open `/worker.html?person=TECH-01#token=...` on HTTPS; fragment cleared on
+  arrival. Worker uses `Authorization: Worker <token>` for `GET /events`
+  (only matching, unexpired incoming_call events), `GET /call_token?call_id=...`
+  and `POST /closeup` for that technician only. Office Basic can join MANAGER only.
+  Token response: `{"url":"wss://...","token":"...","room":"...","person_id":"..."}`.
+  URL is the separately configured public signalling endpoint `LIVEKIT_PUBLIC_URL`,
+  never the administrative connection string. JWT is short-lived and room-scoped.
+  `GET /events?once=true` returns a finite SSE page for polling. No secret in query strings.
+- Field Bearer `POST /propose_assignment` takes
+  `{"work_order_id":"WO-001","technician_id":"TECH-01","reason":"Nearby"}`.
+  Reason optional. Returns `{"proposal_id":"...","work_order_id":"WO-001","technician_id":"TECH-01","reason":"Nearby","status":"pending"}`.
+  Office `/dashboard` adds `proposals` (array), `demo` (boolean), `calls_enabled` (boolean).
+  Office only `POST /approve_assignment` with `{"proposal_id":"..."}` atomically
+  approves and assigns, returns the proposal with `status:"approved"`. Dashboard
+  then posts one `/calls` per approved proposal, kind dispatch. Acceptance still
+  goes through `/dispatch`. No implicit approval by the agent.
+- Field Bearer or matching worker `POST /closeup` takes
+  `{"work_order_id":"WO-001","image":"<base64 JPEG/PNG/WebP>","call_id":"..."}`.
+  `call_id` optional only for field Bearer. A worker must have a matching field
+  call. Requires approved, active work. Response
+  `{"work_order_id":"WO-001","closeup_id":"...","timestamp":"...","confirms_defect":true,"observation":"...","recommended_step":1,"confidence":0.91,"needs_review":false}`.
+  `confirms_defect` and `recommended_step` may be null. Report includes
+  `closeups` with these entries; office `GET /closeups/{closeup_id}` serves the
+  stored photo. No automatic step completion, clearance or switching instruction.
+- Field Bearer or office `GET /weather_forecast/T-001` returns
+  `{"tower_id":"T-001","source":"open-meteo","alert":false,"forecast":[{"time":"...Z","wind_gusts_10m":27.0,"precipitation":0.0}]}`.
+  Next two 15-minute marks within 30 minutes, km/h and mm; >50 km/h or
+  precipitation >0 triggers an advisory. Missing data: source `unavailable`,
+  alert null, empty forecast. No replacement for `/weather_alert` safety checks.
+  Office monitor checks active work; a new advisory can trigger a weather call.
+- Completed inspections with new defects trigger one manager call per batch.
+  Office `POST /pipeline` also accepts `{"tower_id":"T-001","video":{"name":"flight.mp4","data":"<base64>"},"live":false}`
+  instead of images. Up to 30 frames, one per second from the start; `frame_time`
+  in seconds on each finding. Same paid opt-in, 3 MiB request media limit.
 
 ## Project website
 

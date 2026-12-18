@@ -1,6 +1,7 @@
 # P1 status
 
-- Current task: Office cutover complete. Approved release `9328349` is live at https://nesa-phi.vercel.app/office.html. P2: same API base, new operational tables. Register real resources before dispatch.
+- Current task: LiveKit calls, worker page, assignment proposals, close-ups, weather and video. New route contracts published first. Default demo restoration for the hackathon; operational mode isolated via ELO_WORKSPACE=operational. No change to deployed release 9328349 yet.
+- What you need from the other person: Could you confirm availability of LiveKit agents named manager, dispatcher and field and the proposed metadata and closeup fields? This checkout has no configured LiveKit credentials.
 - Done: No successful production field requests in the hour before cutover. Verified Vercel alias, PostgreSQL startup, 16 public responses and 7 protected routes. No authenticated production mutations, paid analysis or live calls during verification.
 - Done: 65 tests, desktop/mobile checks and PostgreSQL persistence. Office starts empty. Resources → Towers, Technicians, Windows and Stock register operational data; sample runs and simulated calls cannot write to this workspace. Prior tables preserved separately.
 - P2: use actual registered IDs, never assume WO-001 or TECH-01 exists. Field dashboard still returns orders/findings/towers. Dispatch acceptance required before logging work. A 409 on unknown stock means ask office to enter a count. Coordinate active calls before cutover. Earlier notes below refer to historical rehearsal data.
