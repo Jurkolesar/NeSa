@@ -1,5 +1,6 @@
 # P1 status
 
+- Current task (P1): Complete. Blend the homepage hero into the grid without a hard edge. Files: web/home.css, coord/status-P1.md. Done: four browser sizes passed; independently verified the transition and controls in both themes, including zoom and reduced motion. No blockers or requests.
 - Current task (P1): Complete. Persistent light theme for website, dashboard, sign-in and worker. Files: web/, backend/access.py, scripts/check_homepage.py, coord/. New public static assets /theme.js and /theme.css documented in contracts.md. No blockers or requests.
 - Done: 85 backend tests and four browser sizes passed. Independent verification covered switching, persistence, empty and populated screens, dialogs and mobile navigation. Improved field borders and hero text contrast.
 - Current task (P1 dashboard): Complete. Match the violet website and use operational records by default on Vercel. Local rehearsal defaults and explicit ELO_WORKSPACE settings preserved per contracts.md. Files: backend/{storage,field,test_workspace,test_live}.py, backend/README.md, web/ dashboard and call UI, scripts/check_homepage.py, coord/.
