@@ -1,5 +1,7 @@
 # P1 status
 
+- Done: /pipeline and office upload accept a single MP4, MOV or WebM up to 3 MiB. 1 fps with frame_time 0–29 s, standard inference cache and paid opt-in. 27 checks passed, including real MP4/WebM decoding, repeated clips and frame limits. Bundled FFmpeg fallback also passed all three video tests.
+
 - Done: /pipeline dispatches one manager call per committed batch with newly detected Grok defects. Replays, demo fixtures and unclassified media don't call. Unavailable LiveKit leaves results intact. 18 integration checks passed.
 
 - Browser QA: approval → TECH-01 ring, manager ring and private invitation verified. Local signalling succeeded but ICE failed with loopback-only media. Added persistent join error and support for opening a worker invitation during a ring.

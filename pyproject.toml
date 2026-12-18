@@ -14,6 +14,7 @@ dependencies = [
   "Pillow==13.0.0",
   "reportlab==5.1.3",
   "livekit-api==2.0.1",
+  "imageio-ffmpeg==0.8.2",
 ]
 
 [tool.vercel]

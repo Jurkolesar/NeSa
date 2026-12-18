@@ -27,6 +27,7 @@ from backend.pipeline import (
     towers,
     work_orders,
 )
+from backend.video import extract_frames
 
 MAX_BATCH_BYTES = 3 * 1024 * 1024
 
@@ -40,6 +41,7 @@ class Inspection(BaseModel):
     model_config = ConfigDict(extra="forbid")
     tower_id: Text | None = None
     images: list[Upload] = Field(default_factory=list, max_length=50)
+    video: Upload | None = None
     sample: StrictBool = False
     live: StrictBool = False
 
@@ -124,7 +126,7 @@ def append_batch(state, rows):
     return notify_manager
 
 
-def inspect_batch(store, key, folder, demo, live, tmp=None):
+def inspect_batch(store, key, folder, demo, live, tmp=None, clip_digest=None):
     def progress(stage, completed, total, message):
         with store.edit() as state:
             guard(state["job"] and state["job"]["id"] == key, "Batch superseded")
@@ -161,6 +163,7 @@ def inspect_batch(store, key, folder, demo, live, tmp=None):
             registered_tower=tower,
             existing=existing,
             fixture_weather=store.demo,
+            clip_digest=clip_digest,
         )
         for row in rows:
             store.put("photo:" + row["id"], (folder / row["image"]).read_bytes())
@@ -172,7 +175,8 @@ def inspect_batch(store, key, folder, demo, live, tmp=None):
                 state.emit(
                     "fallback", "Forecast unavailable for some towers · verify weather manually"
                 )
-            message = f"Processed {len(rows)} photo{'s' if len(rows) != 1 else ''}"
+            unit = "frame" if clip_digest else "photo"
+            message = f"Processed {len(rows)} {unit}{'s' if len(rows) != 1 else ''}"
             state["progress"] = {
                 "stage": "awaiting_approval",
                 "completed": len(rows),
@@ -204,20 +208,24 @@ def inspect_batch(store, key, folder, demo, live, tmp=None):
 
 def pipeline(request: Request, body: Inspection, tasks: BackgroundTasks):
     store = request.app.state.store
-    if not store.demo and (body.sample or not body.images or not body.tower_id):
-        raise HTTPException(422, "Select a registered tower and upload inspection photos")
+    upload = bool(body.images or body.video)
+    if not store.demo and not upload:
+        raise HTTPException(422, "Select a registered tower and upload inspection media")
     if body.live and not paid_enabled():
         raise HTTPException(403, "Paid inference is disabled")
-    if bool(body.images) != bool(body.tower_id):
-        raise HTTPException(422, "Select a tower for uploaded photos")
-    if body.images and body.sample:
-        raise HTTPException(422, "Choose one photo source")
-    tmp = None
+    if upload != bool(body.tower_id):
+        raise HTTPException(422, "Select a tower for uploaded media")
+    if (upload and body.sample) or (body.images and body.video):
+        raise HTTPException(422, "Choose images or one video")
+    tmp = clip_digest = None
     try:
-        if body.images:
+        if upload:
             tmp = tempfile.TemporaryDirectory(prefix="elostirion-")
             folder = Path(tmp.name)
-            store_uploads(body.images, folder, operational=True)
+            if body.video:
+                clip_digest = extract_frames(body.video, folder, MAX_BATCH_BYTES)
+            else:
+                store_uploads(body.images, folder, operational=True)
         else:
             folder = SAMPLES if body.sample or not FOLDER.exists() or not photos(FOLDER) else FOLDER
         demo = folder == SAMPLES and not body.sample
@@ -227,7 +235,7 @@ def pipeline(request: Request, body: Inspection, tasks: BackgroundTasks):
         if not 1 <= total <= 50:
             raise HTTPException(422, "Select 1–50 images")
         key = reserve(store, total, body.tower_id)
-        tasks.add_task(inspect_batch, store, key, folder, demo, body.live, tmp)
+        tasks.add_task(inspect_batch, store, key, folder, demo, body.live, tmp, clip_digest)
     except (HTTPException, OSError):
         if tmp:
             tmp.cleanup()

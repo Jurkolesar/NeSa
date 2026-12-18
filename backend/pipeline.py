@@ -95,7 +95,7 @@ def demo_weather(tower):
 
 def run(folder=FOLDER, *, demo=False, progress=lambda *args: None,
         live=False, cache_get=None, cache_put=None, registered_tower=None, existing=None,
-        fixture_weather=False):
+        fixture_weather=False, clip_digest=None):
     folder = Path(folder)
     operational = registered_tower is not None
     if operational:
@@ -140,7 +140,10 @@ def run(folder=FOLDER, *, demo=False, progress=lambda *args: None,
                 data = path.read_bytes()
                 if operational:
                     # Identity must not depend on upload order, name or model version.
-                    suffix = sha256(tower.encode() + b"\0" + data).hexdigest()[:24]
+                    # Repeated frames are separate observations, but still share
+                    # the ordinary image-content inference cache below.
+                    identity = b"clip\0" + clip_digest + path.stem.encode() if clip_digest else data
+                    suffix = sha256(tower.encode() + b"\0" + identity).hexdigest()[:24]
                     prior = existing.get(f"F-{suffix}") if existing else None
                     if prior and not (prior["source"] == "error" and prior["needs_review"]):
                         results[suffix] = prior
@@ -172,6 +175,8 @@ def run(folder=FOLDER, *, demo=False, progress=lambda *args: None,
                            label=label if label in (*PARTS, "none") else None,
                            prediction=row["defect"])
             row["image"] = path.name
+            if clip_digest:
+                row["frame_time"] = int(path.stem)
             findings.append(row)
             outcome = "Needs review" if row["needs_review"] else row["defect"].replace("_", " ")
             progress("inspecting", index, total, f"{tower} · {outcome}")

@@ -106,7 +106,7 @@ function risks() {
 function gallery(rows=data.findings.filter(hasPhoto)) {
   return `<div class="gallery">${rows.map(f => `
     <button class="photo-card panel" data-action="detail" data-id="${esc(f.id)}">
-      <div class="picture">${photo(f)}<span class="photo-id">${towerIcon}${esc(f.tower_id)}</span></div>
+      <div class="picture">${photo(f)}<span class="photo-id">${towerIcon}${esc(f.tower_id)}${Number.isFinite(f.frame_time)?` · ${f.frame_time} s`:''}</span></div>
       <div class="caption"><b>${names[f.defect]}</b>
         ${needsReview(f) ? reviewBadge : badge(f)}</div>
     </button>`).join('') || empty('No matching findings',data.findings.length ? 'Try another filter.' : 'Upload photos or record a finding in the field.')}</div>`;
@@ -329,7 +329,7 @@ function render() {
     <div class="meta">${icon('calendar-days',15)} ${new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}
       ${data.demo?'<span class="badge review">Demo · InsPLAD</span>':''}</div></div>
     ${home || page === 'inspections' ? `<button class="primary" data-action="upload" ${data.running?'disabled':''}>
-    ${data.running?icon('refresh-cw')+' Inspecting…':icon('upload')+' Upload<span> photos</span>'}</button>` : ''}</div>`;
+    ${data.running?icon('refresh-cw')+' Inspecting…':icon('upload')+' Upload<span> photos or video</span>'}</button>` : ''}</div>`;
   const p = data.progress;
   const progress = data.running || ['failed','error'].includes(p?.stage) || (page==='inspections' && p) ? `<div class="progress" role="status">
     <b>${esc((p?.stage || 'Starting').replaceAll('_',' ').replace(/^./,c=>c.toUpperCase()))}</b> · ${p?.stage==='ranking' ? 'Checking forecasts' : esc(p?.message || 'Inspecting photos…')}
@@ -371,6 +371,7 @@ function detail(f) {
   const note = data.part_notes?.[o?.part];
   modal(`${f.tower_id} · ${t?.name || 'Tower unavailable'}`,`<div class="detail">
     ${fieldFinding(f) ? '' : unknown ? photo(f) : inspectionPhoto(f)}<div class="detail-body"><div class="detail-title"><h2>${names[f.defect]}</h2>${badge(f)}</div>
+    ${Number.isFinite(f.frame_time)?`<p>Drone video · Frame at ${f.frame_time} s</p>`:''}
     ${fieldFinding(f) ? `<p class="field-source">${icon('file-text',16)} Field report · ${esc(f.id)} · Severity ${esc(f.severity)} of 5</p>`:''}
     ${f.reason && (f.source!=='error' || unknown) ? `<p>${esc(f.reason)}</p>`:''}
     ${unknown || fieldFinding(f) ? '' : `<p class="muted">${f.source==='grok' && Number.isFinite(f.confidence) ? `Grok confidence · ${Math.round(f.confidence*100)}%` : f.source==='demo'?'Demo finding':'Manual review'} &nbsp; / &nbsp; Severity ${esc(f.severity)} of 5</p>`}
@@ -413,25 +414,26 @@ function showTower(id) {
   if (!t) return notify('Tower unavailable');
   modal(`${t.id} · ${t.name}`,`<div class="detail-body"><p>Section ${esc(t.section)} · ${ageLabel(t.age)} · ${esc(t.lat)}, ${esc(t.lon)}</p>
     <a class="link" href="https://www.openstreetmap.org/?mlat=${encodeURIComponent(t.lat)}&amp;mlon=${encodeURIComponent(t.lon)}#map=16/${encodeURIComponent(t.lat)}/${encodeURIComponent(t.lon)}" target="_blank" rel="noopener noreferrer">View location on OpenStreetMap ${icon('arrow-right',15)}</a>
-    <button class="primary" data-action="upload" data-id="${esc(t.id)}" ${data.running?'disabled':''}>Upload photos</button>
+    <button class="primary" data-action="upload" data-id="${esc(t.id)}" ${data.running?'disabled':''}>Upload photos or video</button>
     <h3>Repair history</h3>${t.history?.map(h=>`<p>${date(h.date)} · ${esc(h.repair)}</p>`).join('') || 'None recorded'}
     <h3>Inspection findings</h3>${gallery(ranked.filter(f => f.tower_id === id))}</div>`);
 }
 
 const batchLimit = 3 * 1024 * 1024;
 const batchBytes = files => files.reduce((size,file)=>size+file.size,0);
+const isVideo = file => file.type.startsWith('video/') || /\.(mp4|mov|webm)$/i.test(file.name);
 
 function upload(files=[], towerId='') {
   if (data.running) return notify('An inspection is already running.');
-  modal('Upload photos',`<form id="upload" class="detail-body">
+  modal('Upload photos or video',`<form id="upload" class="detail-body">
     <label>Tower<select name="tower_id" required>
       <option value="">Choose a tower for this batch</option>
       ${data.towers.map(t=>`<option value="${esc(t.id)}" ${t.id===towerId?'selected':''}>${esc(t.id)} · ${esc(t.name)}</option>`).join('')}
     </select></label>
     <button type="button" class="link" data-action="add-tower" ${data.demo?'hidden':''}>${icon('plus',15)} Add tower</button>
-    <label class="drop">${icon('cloud-upload',32)}<b>Drop photos here or choose files</b>
-      JPEG, PNG or WebP · Up to 50 photos · 3 MiB total
-      <input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple required>
+    <label class="drop">${icon('cloud-upload',32)}<b>Drop media here or choose files</b>
+      Up to 50 photos (JPEG, PNG, WebP) or one video (MP4, MOV, WebM) · 3 MiB total
+      <input name="photos" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm,.mov" multiple required>
       <span id="size" class="muted"></span></label>
     <div id="resize" hidden><label class="consent"><input type="checkbox" name="resize">
       Resize large photos to fit this batch</label><p class="muted">JPEG compression may hide small defects. For full detail, upload smaller batches.</p></div>
@@ -446,10 +448,15 @@ function upload(files=[], towerId='') {
   const update = () => {
     const bytes = batchBytes([...photos.files]);
     $('#size').textContent = photos.files.length ? `${photos.files.length} selected · ${(bytes/1024/1024).toFixed(2)} MiB` : '';
-    $('#resize').hidden = bytes <= batchLimit;
-    form.querySelector('.primary').disabled = !photos.files.length || !tower_id.value || (bytes>batchLimit && !resize.checked);
-    $('#cost').textContent = live.checked ? 'Photos may be sent to xAI and incur charges. Cached results may be reused.' :
-      `${data.paid_enabled?'Paid inspection is off.':'Paid inspection is disabled on this server.'} Uncached photos require manual review.`;
+    const video = [...photos.files].some(isVideo);
+    const issue = !video ? '' : photos.files.length!==1 ? 'Select one video without photos.' :
+      bytes>batchLimit ? 'Choose a shorter clip, up to 3 MiB.' : '';
+    $('#resize').hidden = video || bytes <= batchLimit;
+    form.querySelector('[role=status]').textContent = issue;
+    form.querySelector('.primary').disabled = !!issue || !photos.files.length || !tower_id.value || (bytes>batchLimit && !resize.checked);
+    $('#cost').textContent = (video?'One frame per second, up to 30 frames. ':'') +
+      (live.checked ? 'Each uncached image may incur an xAI charge. New defects trigger a manager call.' :
+      `${data.paid_enabled?'Paid inspection is off.':'Paid inspection is disabled on this server.'} Uncached images require manual review.`);
   };
   const setFiles = selected => {
     const transfer = new DataTransfer();
@@ -496,28 +503,33 @@ async function startBatch(form) {
   const files = [...photos.files];
   if (!tower(tower_id.value)) throw Error('Choose a registered tower.');
   if (!files.length || files.length>50) throw Error('Choose between 1 and 50 photos.');
-  if (files.some(f=>!['image/jpeg','image/png','image/webp'].includes(f.type))) throw Error('Choose JPEG, PNG or WebP photos.');
+  const video = files.some(isVideo);
+  if (video && (files.length!==1 || batchBytes(files)>batchLimit)) throw Error('Select one video up to 3 MiB.');
+  if (!video && files.some(f=>!['image/jpeg','image/png','image/webp'].includes(f.type))) throw Error('Choose JPEG, PNG or WebP photos.');
   const oversized = batchBytes(files)>batchLimit;
   if (oversized && !resize.checked) throw Error('Batch limit: 3 MiB. Select fewer photos or allow resizing.');
-  const batch = {tower_id:tower_id.value,live:Boolean(data.paid_enabled && live.checked),images:[]};
+  const batch = {tower_id:tower_id.value,live:Boolean(data.paid_enabled && live.checked)};
+  if (!video) batch.images = [];
   const message = form.querySelector('[role=status]');
   const add = form.querySelector('[data-action="add-tower"]');
   add.disabled = tower_id.disabled = photos.disabled = live.disabled = resize.disabled = true;
   try {
     for (const [index,original] of files.entries()) {
       if (!dialog.open || !form.isConnected) return;
-      message.textContent = `Preparing photos · ${index+1}/${files.length}`;
+      message.textContent = video ? 'Preparing video…' : `Preparing photos · ${index+1}/${files.length}`;
       const file = oversized ? await resizePhoto(original,Math.floor(batchLimit/files.length)) : original;
       const encoded = await new Promise((resolve,reject)=>{
         const reader = new FileReader();
         reader.onload = () => resolve(reader.result.split(',')[1]);
-        reader.onerror = () => reject(Error('Cannot read photo'));
+        reader.onerror = () => reject(Error('Cannot read media'));
         reader.readAsDataURL(file);
       });
-      batch.images.push({name:file.name,data:encoded});
+      const upload = {name:file.name,data:encoded};
+      if (video) batch.video = upload;
+      else batch.images.push(upload);
     }
     if (!dialog.open || !form.isConnected) return;
-    message.textContent = `Uploading ${files.length} photos…`;
+    message.textContent = video ? 'Extracting video frames…' : `Uploading ${files.length} photos…`;
     await api('pipeline',batch);
   } finally {
     add.disabled = tower_id.disabled = photos.disabled = resize.disabled = false;
