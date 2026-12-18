@@ -71,7 +71,7 @@ async function refresh() {
     window.sessionPerson = state.person_id || 'MANAGER';
     for (const event of state.events || []) window.phoneEvent(event);
     const score = f => hasRisk(f) ? f.risk_score : 0;
-    ranked = data.findings.slice().sort((a,b) => score(b) - score(a));
+    ranked = (data.findings || []).slice().sort((a,b) => score(b) - score(a));
     render();
     if (state.role !== 'technician') watchWeather();
   } catch (error) {
