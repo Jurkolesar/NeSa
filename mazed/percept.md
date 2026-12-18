@@ -17,29 +17,29 @@ Tools live in `tools.py`. All three use the field key (`FIELD_API_KEY`, sent as 
 
 ## Run
 
-Run one agent at a time, from the repo root. Both join every new room.
+Start the three named workers from the repo root. Each process registers one `agent_name`: `field`, `dispatcher`, or `manager`.
 
 ```
-.venv/bin/python mazed/field_agent.py dev
-.venv/bin/python mazed/office_agent.py dev
+.venv/bin/python mazed/run_all.py
 ```
 
-Join a room from the phone: open agents-playground.livekit.io, connect to your LiveKit Cloud project, allow microphone and camera, and switch to the back camera.
+Dispatch a worker into a room with metadata JSON `{"work_order_id":"...","person_id":"..."}`. A weather call adds `"kind":"weather"` and `"reason"`. The agents read those ids. They do not ask for them.
+
+Join from the phone at agents-playground.livekit.io. Allow the microphone and camera, and use the back camera.
 
 ## Field demo
 
-1. Approve WO-001 on the office dashboard first. On Vercel an idle restart resets it to pending, so approve right before the call.
-2. Say: "Tower T-001, work order WO-001."
-3. Answer yes to C1, C2 and C3.
-4. The agent reads the drone finding (broken insulator, severity 5) and asks for the camera. Point it at an insulator photo on a laptop screen or a printout.
-5. It says what it sees, compares it with the drone finding, and logs `Camera: ...` after you confirm.
-6. Do the three steps. A watchdog in the field agent calls the weather route every minute during the repair. If gusts go over 50 km/h it interrupts by itself, tells them to secure and descend, and hands the job to the duty engineer.
-7. At the end, show the "repaired" part. It closes the order and files the transcript. The dashboard shows each step live.
+1. Approve the work order on the dashboard, then dispatch the field worker with that order and the technician in the room metadata.
+2. On connect the agent says the current wind and the gusts and rain for the next 30 minutes.
+3. Answer yes to the three safety checks.
+4. It calls analyze_closeup on the current camera frame, says the localization and each what_to_do step, and compares that with the drone finding. If safe_to_proceed is false, it hands the job to the duty engineer.
+5. During the call the watchdog reads /weather_forecast. A wind or rain warning 15 to 30 minutes ahead interrupts and tells them to climb down. Outside a call it records a weather call for work that is in progress.
+6. At the end it files the room transcript plus the close-up result. It never approves work.
 
 ## Dispatch demo
 
-Approve a work order on the dashboard. Run `dispatch_agent.py`. Say "This is Martin, TECH-01." Decline once ("I'm on another job"): it moves the job to Eva, TECH-02. Call again as Eva and accept. It books the outage window and reserves the part. WO-001 (West) has window OUT-1 before its fix-by date.
+Dispatch the dispatcher with the person and the order in metadata. It opens with the tower, section, GPS, defect, severity, part, earliest outage window, and deadline, then asks if they accept.
 
-## Office demo
+## Manager demo
 
-Ask: "What's the riskiest tower today?", "Tell me about Rača", "What's the wind at T-001?", "Approve WO-001" (it must refuse).
+The manager greets, summarizes new findings by risk, and asks who should take each one. It calls propose_assignment, reads the proposals back, and tells the operator to confirm them with the dashboard button. It does not approve.
