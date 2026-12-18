@@ -123,10 +123,26 @@ function gallery(rows) {
 
 function evaluation() {
   const a = data.accuracy;
-  const available = data.findings.filter(f => f.label !== null).length;
+  const pct = n => Number.isFinite(n) ? `${Number((n*100).toFixed(1))}%` : '—';
+  const classes = a.classes || [];
+  const label = key => esc(names[key] || key);
+  const metrics = [['Coverage',a.coverage],['Accuracy',a.accuracy],['Precision',a.precision],['Recall',a.recall],['F1',a.f1]];
   return `<section class="panel evaluation">${icon('chart-no-axes-column',22)}<div><h3>Detection accuracy</h3>
-    ${a.labeled ? `Matched ${a.correct} of ${a.labeled} labels (${Math.round(a.correct*100/a.labeled)}%) · Caught ${a.caught} of ${a.defects} defects · ${a.false_alarms} false alarms`
-    : `0 of ${available} labeled photos evaluated · ${data.mode === 'demo' ? 'Demo predictions are excluded.' : 'Only Grok predictions with ground-truth labels count.'}`}</div></section>`;
+    ${a.labeled} of ${a.eligible ?? 0} labeled photos evaluated · ${a.failed ?? 0} failed ·
+    ${data.mode === 'demo' ? 'Demo predictions are excluded.' : 'Only original Grok predictions with ground-truth labels count.'}
+    ${a.labeled ? `<div class="metrics">${metrics.map(([key,value])=>`<span>${key} <b>${pct(value)}</b></span>`).join('')}</div>
+    Matched ${a.correct} labels · Caught ${a.caught} of ${a.defects} defects · ${a.false_alarms} false alarms · ${a.false_negatives} missed
+    <details><summary>Class scores and confusion matrix</summary>
+    <div class="scores" tabindex="0"><table><caption>Per-class scores · — means undefined</caption>
+    <thead><tr><th>Class</th><th>Precision</th><th>Recall</th><th>F1</th><th>Support</th></tr></thead><tbody>
+    ${classes.map(key=>{
+      const row = a.per_class[key];
+      return `<tr><th scope="row">${label(key)}</th><td>${pct(row.precision)}</td><td>${pct(row.recall)}</td><td>${pct(row.f1)}</td><td>${row.support}</td></tr>`;
+    }).join('')}</tbody></table>
+    <table><caption>Confusion matrix · Actual rows, predicted columns</caption>
+    <thead><tr><th>Actual</th>${classes.map(key=>`<th>${label(key)}</th>`).join('')}</tr></thead>
+    <tbody>${classes.map((key,i)=>`<tr><th scope="row">${label(key)}</th>${a.matrix[i].map((n,j)=>`<td class="${i===j?'match':''}">${n}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+    </details>`:''}</div></section>`;
 }
 
 function tabs(items) {
@@ -139,7 +155,7 @@ function inspections() {
   if (filter === 'risk') rows = ranked.filter(f => f.risk_score);
   if (filter === 'defects') rows = rows.filter(f => !['unknown','none'].includes(f.defect));
   if (filter === 'review') rows = rows.filter(f => f.needs_review);
-  return tabs({all:'All photos', defects:'Defects', review:'Needs review', risk:'Risk ranking'}) + gallery(rows) + evaluation();
+  return tabs({all:'All photos', defects:'Defects', review:'Needs review', risk:'Risk ranking'}) + evaluation() + gallery(rows);
 }
 
 function approval(o) {
@@ -173,7 +189,7 @@ function weather(w) {
 function callPanel(o) {
   const tech = data.technicians.find(t => t.id === o.technician_id);
   const report = data.reports.find(r => r.work_order_id === o.id);
-  const canSimulate = data.mode === 'demo' && data.simulation_enabled !== false && !o.weather_stop &&
+  const canSimulate = data.mode === 'demo' && o.channel !== 'field' && !o.weather_stop &&
     (['approved','in_progress','fixed','false_alarm'].includes(o.status) || (o.status === 'closed' && !report));
   const checks = Object.entries(data.checks).map(([id,text]) => {
     const check = o.safety_checks.findLast(c => c.check_id === id);
@@ -183,11 +199,11 @@ function callPanel(o) {
   return `<article class="panel call-panel"><div class="section-head">
     <h2>${icon('phone-call')} ${o.id} · ${names[o.defect]}</h2><span class="state ${o.status}">${statuses[o.status]}</span></div>
     <div class="evidence report-body">
-    <div><h3>${esc(tech?.name || o.technician_id)}</h3>${o.tower_id} · ${esc(tower(o.tower_id).name)}
+    <div><h3>${esc(tech?.name || o.technician_id)}${o.channel ? ` · ${o.channel==='field'?'Mazed':'Simulation'}`:''}</h3>${o.tower_id} · ${esc(tower(o.tower_id).name)}
       <p class="muted">Office approval · ${stamp(o.approved_at)}</p>
       <h3>Weather check</h3>${weather(o.weather)}
       ${o.handoff ? `<p class="error">Handoff to ${esc(o.handoff.who)} · ${esc(o.handoff.reason)}</p>`:''}
-      ${o.weather_stop ? `<p class="error">Weather stop in effect</p><button class="secondary compact" data-action="weather" data-id="${o.id}">Refresh forecast & review stop</button>`:''}
+      ${o.weather_stop ? `<p class="error">Weather stop in effect</p><button class="secondary compact" data-action="weather" data-id="${o.id}">Refresh forecast &amp; review stop</button>`:''}
     </div>
     <div><h3>Safety checks</h3>${checks.join('')}</div>
     <div><h3>Procedure · ${o.steps_done.length} of ${o.total_steps} logged</h3>
@@ -226,7 +242,7 @@ function reports() {
   return `${filter==='all'?'':link('reports','All reports')}<div class="reports">${rows.map(r =>
     `<article class="panel"><div class="section-head"><h2>${r.work_order_id} · Repair report</h2><span class="state ${r.result}">${statuses[r.result]}</span></div>
     <div class="report-body">
-    <b>${esc(r.technician?.name || r.technician)} · ${esc(r.tower_id)} · ${esc(r.tower_name)}</b>
+    <b>${esc(r.technician)} · ${esc(r.tower_id)} · ${esc(r.tower_name)}</b>
     <p>${esc(r.finding_id)} · ${names[r.defect]} · Severity ${esc(r.severity)}/5</p>
     <p class="muted">${stamp(r.generated_at)} · ${r.source==='grok'?'Grok summary':'Local summary'} · Verify against the tool log</p>
     <p>${esc(r.summary)}</p>
@@ -234,10 +250,12 @@ function reports() {
     <h3>Office approval</h3>${stamp(r.approved_at)}
     <p>${esc(r.sign_off)}</p>
     <h3>Weather evidence</h3>${weather(r.weather)}
+    ${r.weather_stop ? '<p class="error">Weather stop recorded</p>' : ''}
+    ${r.handoff ? `<p>Handoff to ${esc(r.handoff.who)} · ${esc(r.handoff.reason)}</p>` : ''}
     </div><div>
-    <h3>Safety checks</h3>${r.safety_checks.map(c => `<p>${esc(data.checks[c.check_id])} · ${c.passed?'Passed':'Failed'}<br><time class="muted" datetime="${esc(c.timestamp)}">${date(c.timestamp)} · ${new Date(c.timestamp).toLocaleTimeString('en-GB',{timeZone:'UTC'})} UTC</time></p>`).join('') || 'No checks logged'}
+    <h3>Safety checks</h3>${r.safety_checks.map(c => `<p>${esc(data.checks[c.check_id])} · ${c.passed?'Passed':'Failed'}<br><time class="muted" datetime="${esc(c.timestamp)}">${stamp(c.timestamp)}</time></p>`).join('') || 'No checks logged'}
     </div><div><h3>Steps completed</h3>${r.step_log?.map(s=>`<p>Step ${esc(s.step)} · <small>${stamp(s.timestamp)}</small></p>`).join('') || recorded(r.steps_done)}
-    <h3>Findings</h3>${recorded(r.findings)}
+    <h3>Findings</h3>${r.finding_log?.map(f=>`<p>${esc(f.finding)} · <small>${stamp(f.timestamp)}</small></p>`).join('') || recorded(r.findings)}
     <h3>Parts used</h3>${recorded(r.parts)}</div></div>
     <h3>Unresolved</h3>${recorded(r.unresolved || [])}
     <div class="actions"><button class="secondary compact" data-action="print">Print report</button>
@@ -260,7 +278,10 @@ function render() {
     ${data.mode === 'demo' ? '<span class="demo">Demo data</span>' : ''}</div></div>
     ${home || page === 'inspections' ? `<button class="primary" data-action="upload" ${data.running?'disabled':''}>
     ${data.running?icon('refresh-cw')+' Inspecting…':icon('upload')+' Upload<span> photos</span>'}</button>` : ''}</div>`;
-  const progress = data.running ? `<div class="progress">${esc(data.events.at(-1)?.message || 'Inspecting photos…')}</div>` : '';
+  const p = data.progress;
+  const progress = data.running || ['failed','error'].includes(p?.stage) || (page==='inspections' && p) ? `<div class="progress" role="status">
+    <b>${esc((p?.stage || 'Starting').replaceAll('_',' '))}</b> · ${esc(p?.message || 'Inspecting photos…')}
+    ${data.running && p?.total ? ` · ${p.completed}/${p.total}<progress aria-label="Photos processed" max="${p.total}" value="${p.completed}"></progress>`:''}</div>` : '';
   const warning = `<aside class="notice">${icon('triangle-alert',16)} Simulation only. Not authorization for field work or electrical switching.</aside>`;
   main.innerHTML = lead + progress + (home ? `${stats()}
     <div class="overview">${mapPanel()}${risks()}</div>
@@ -295,14 +316,33 @@ function modal(title, content, wide=false) {
   if (!dialog.open) dialog.showModal();
 }
 
+function inspectionPhoto(f) {
+  const box = f.bounding_box;
+  if (f.source !== 'grok' || !Array.isArray(box) || box.length !== 4 ||
+      !box.every(n => Number.isFinite(n) && n >= 0 && n <= 1)) return photo(f);
+  const [left,top,right,bottom] = box;
+  if (left >= right || top >= bottom) return photo(f);
+  return `<div class="annotation"><div>${photo(f)}<span style="inset:${top*100}% ${(1-right)*100}% ${(1-bottom)*100}% ${left*100}%"></span></div>
+    <small>Grok estimate · ${esc(names[f.prediction] || f.prediction)}</small></div>`;
+}
+
+function reference(url,label) {
+  try {
+    const target = new URL(url);
+    if (target.protocol === 'https:' && !target.username && !target.password)
+      return `<a class="link" href="${esc(target.href)}" rel="noopener noreferrer" target="_blank">${label} ${icon('arrow-right',14)}</a>`;
+  } catch { /* Ignore malformed supplier links. */ }
+  return '';
+}
+
 function detail(f) {
   const t = tower(f.tower_id), o = orderFor(f), w = f.weather;
   const tech = o && data.technicians.find(a => a.id === o.technician_id);
   const note = data.part_notes?.[o?.part];
   modal(`${f.tower_id} · ${t.name}`,`<div class="detail">
-    ${photo(f)}<div class="detail-body"><div class="detail-title"><h2>${names[f.defect]}</h2>${badge(f)}</div>
+    ${inspectionPhoto(f)}<div class="detail-body"><div class="detail-title"><h2>${names[f.defect]}</h2>${badge(f)}</div>
     <p>${esc(f.reason)}</p>
-    <p class="muted">${f.source === 'demo' ? 'Sample' : f.source === 'grok' ? 'Grok' : 'Unavailable'} confidence · ${Math.round(f.confidence*100)}% &nbsp; / &nbsp; Severity ${f.severity} of 5</p>
+    <p class="muted">${['demo','grok'].includes(f.source) ? `${f.source === 'demo' ? 'Sample' : 'Grok'} confidence · ${Math.round(f.confidence*100)}%` : 'No model result'} &nbsp; / &nbsp; Severity ${f.severity} of 5</p>
     ${f.risk_score ? `<h3>${f.needs_review ? 'Review' : 'Fix'} by ${date(f.fix_by)} · Risk ${f.risk_score}/100</h3><p>${esc(f.risk_reason)}. Heuristic only.</p>` : ''}
     <p>${icon('wind',16)} ${w.gusts == null ? 'Forecast unavailable' : `${w.temperature} °C · ${w.humidity}% humidity · ${w.next_hour_gusts} km/h gusts (${w.source})`}</p>
     ${f.needs_review ? `<form id="review" data-id="${f.id}"><h3>Human review required</h3>
@@ -313,7 +353,10 @@ function detail(f) {
     ${o ? `<h3>${o.id} · ${statuses[o.status]}</h3>
     <p>${tech.name} · ${o.part ? `${o.part} (${data.stock[o.part]} in stock)` : 'Specialist review'}</p>
     ${note ? `<details><summary>Supplier reference · ${esc(note.supplier)}</summary>
-      <p>${esc(note.excerpt)}</p><p class="muted">Olostep · ${date(note.fetched_at)} · Unverified catalog text</p></details>` : ''}
+      <p>${esc(note.excerpt)}</p>
+      ${(note.specifications || []).map(spec=>`<p>• ${esc(spec)}</p>`).join('')}
+      <p class="muted">Olostep · ${date(note.fetched_at)} · Unverified catalog text, not stock or repair guidance</p>
+      ${reference(note.url,'Source')}${reference(note.datasheet_url,'Datasheet')}</details>` : ''}
     <details><summary>Procedure and safety checks</summary>
     <ul>${Object.values(data.checks).map(text=>`<li>${esc(text)}</li>`).join('')}</ul>
     <ol>${data.procedures[o.procedure_id].map(step=>`<li>${esc(step)}</li>`).join('')}</ol></details>
@@ -330,29 +373,75 @@ function showTower(id) {
 
 function upload() {
   modal('New inspection',`<form id="upload" class="detail-body">
-    <label class="drop">${icon('cloud-upload',32)}<b>Select inspection photos</b>
-      JPEG, PNG or WebP · up to 50 photos / 50 MB
-      <input type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
-    <p>${data.grok ? 'Selected photos will be sent to Grok for inspection.' :
-      'Grok is not configured. Uploaded photos will need manual review.'}
-      Running a new batch replaces the current photo grid and pending orders.</p>
-    <div class="actions"><button type="button" data-action="folder" class="secondary">${icon('folder-open')} Scan server folder</button>
-    <button class="primary" disabled>Start inspection</button></div>
-    <p class="muted">If the server folder is empty, scanning it loads the InsPLAD demo.</p></form>`);
-  $('#upload input').onchange = e => $('#upload .primary').disabled = !e.target.files.length;
+    <label>Photo source<select name="source">
+      <option value="files">Upload photos</option><option value="sample">InsPLAD · Labeled sample subset</option>
+      <option value="folder">Scan server folder</option></select></label>
+    <label class="drop">${icon('cloud-upload',32)}<b>Drop photos here or choose files</b>
+      JPEG, PNG or WebP · 50 photos · 10 MB each · 50 MB total
+      <input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
+    <label class="consent"><input type="checkbox" name="live" autocomplete="off" ${data.paid_enabled?'':'disabled'}>
+      Allow paid Grok inspection for this batch</label>
+    <p class="muted" id="cost"></p>
+    <p>A new batch replaces the current photo grid and pending orders. Active field work blocks a batch change.</p>
+    <div class="actions"><button class="primary" disabled>Start inspection</button></div>
+    <p role="status"></p></form>`);
+  const form = $('#upload'), drop = form.querySelector('.drop');
+  const {source,photos,live} = form.elements;
+  const update = () => {
+    drop.hidden = source.value !== 'files';
+    form.querySelector('button').disabled = !drop.hidden && !photos.files.length;
+    $('#cost').textContent = live.checked ? 'Photos may be sent to xAI and incur charges. Cached results may be reused.' :
+      `${data.paid_enabled?'Offline mode.':'Paid inspection is disabled on this server.'} ${
+        source.value === 'folder'?'Uncached photos need manual review. An empty folder loads the demo.':'Cached results may be reused. Uncached photos need manual review.'}`;
+  };
+  form.onchange = e => {
+    if (e.target !== live) live.checked = false;
+    update();
+  };
+  drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+  drop.ondragleave = () => drop.classList.remove('over');
+  drop.ondrop = e => {
+    e.preventDefault();
+    drop.classList.remove('over');
+    if (photos.disabled) return;
+    photos.files = e.dataTransfer.files;
+    live.checked = false;
+    update();
+  };
+  update();
 }
 
-async function startBatch(files) {
+async function startBatch(form) {
+  const {source,photos,live} = form.elements;
+  const files = source.value === 'files' ? [...photos.files] : [];
+  if (source.value === 'files' && !files.length) throw Error('Choose photos first.');
+  if (files.some(f=>!['image/jpeg','image/png','image/webp'].includes(f.type))) throw Error('Choose JPEG, PNG or WebP photos.');
   if (files.length > 50 || files.some(f => f.size > 10*1024*1024) || files.reduce((n,f) => n+f.size,0) > 50*1024*1024) {
     throw Error('Limit: 50 photos, 10 MB each, 50 MB total.');
   }
-  const images = await Promise.all(files.map(file => new Promise((resolve,reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve({name:file.name,data:reader.result.split(',')[1]});
-    reader.onerror = () => reject(Error('Cannot read photo'));
-    reader.readAsDataURL(file);
-  })));
-  await api('pipeline',{images});
+  const batch = {live:Boolean(data.paid_enabled && live.checked)};
+  if (source.value === 'sample') batch.sample = true;
+  const message = form.querySelector('[role=status]');
+  source.disabled = photos.disabled = live.disabled = true;
+  try {
+    let count = 0;
+    if (files.length) batch.images = await Promise.all(files.map(file => new Promise((resolve,reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        message.textContent = `Preparing photos · ${++count}/${files.length}`;
+        resolve({name:file.name,data:reader.result.split(',')[1]});
+      };
+      reader.onerror = () => reject(Error('Cannot read photo'));
+      reader.readAsDataURL(file);
+    })));
+    if (!dialog.open || !form.isConnected) return;
+    message.textContent = files.length ? `Uploading ${files.length} photos…` : 'Starting inspection…';
+    await api('pipeline',batch);
+  } finally {
+    source.disabled = photos.disabled = false;
+    live.disabled = !data.paid_enabled;
+    message.textContent = '';
+  }
   dialog.close();
   location.hash = 'inspections';
   await refresh();
@@ -384,12 +473,14 @@ async function simulate(id) {
       }
       if (!o.findings.length) await send('log_finding',{finding:`Simulated call: ${names[o.defect]} confirmed`,false_alarm:false});
       const resumeAt = o.next_step;
+      const checkWeather = async () => {
+        const w = await get(`weather_alert/${o.tower_id}`);
+        if (w.alert !== false) throw Error('Simulation stopped. Weather not cleared.');
+      };
+      if (resumeAt == null) await checkWeather();
       while (o.next_step != null) {
         const step = o.next_step;
-        if (step === resumeAt || step === o.total_steps) {
-          const w = await get(`weather_alert/${o.tower_id}`);
-          if (w.alert !== false) throw Error('Simulation stopped. Weather not cleared.');
-        }
+        if (step === resumeAt || step === o.total_steps) await checkWeather();
         await get(`procedure/${o.procedure_id}/step/${step}`);
         await send('log_step',{step});
         o = await get(`work_order/${id}`);
@@ -413,7 +504,6 @@ document.addEventListener('click', async e => {
     if (action === 'detail') detail(finding(id));
     if (action === 'tower') showTower(id);
     if (action === 'upload') upload();
-    if (action === 'folder') await startBatch([]);
     if (action === 'expand') {
       modal('Tower network',mapPanel(),true);
       centerMap(dialog);
@@ -472,7 +562,7 @@ dialog.addEventListener('submit', async event => {
   const form = event.target;
   event.submitter.disabled = true;
   try {
-    if (form.id === 'upload') return await startBatch([...form.querySelector('input').files]);
+    if (form.id === 'upload') return await startBatch(form);
     const {defect,severity,reason} = Object.fromEntries(new FormData(form));
     if (form.id === 'clear-stop') {
       await api('clear_stop',{work_order_id:form.dataset.id,reason:reason.trim()});
