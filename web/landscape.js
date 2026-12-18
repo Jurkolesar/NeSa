@@ -4,6 +4,7 @@
   const paper = document.querySelector('#landscape').getContext('2d');
   const lights = document.querySelector('#signals').getContext('2d');
   const motion = document.querySelector('#motion');
+  const probes = document.querySelectorAll('.probe');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const {sin, cos, PI} = Math;
   let width, height, mobile, seed, drone, wires, beacons;
@@ -35,18 +36,78 @@
 
   function sky() {
     paper.globalAlpha = 1;
-    paper.fillStyle = '#0b0b0c';
+    const dusk = paper.createLinearGradient(0,0,0,height);
+    dusk.addColorStop(0,'#070b10');
+    dusk.addColorStop(.42,'#0a1019');
+    dusk.addColorStop(.65,'#1e2c3b');
+    dusk.addColorStop(.775,'#785049');
+    dusk.addColorStop(1,'#080c12');
+    paper.fillStyle = dusk;
     paper.fillRect(0, 0, width, height);
-    paper.fillStyle = '#eeeeef';
+    paper.fillStyle = '#d3e5ff';
     for (let i = 0; i < width * height / 3100; i++) {
       const x = random() * width, y = random() * height;
       if (Math.abs(x / width - .5) < .23 && y < height * .57) continue;
-      paper.globalAlpha = .08 + random() ** 3 * .48;
+      paper.globalAlpha = .1 + random() ** 3 * .56;
       const r = .6 + random() * .9;
       paper.fillRect(x, y, r, r);
       if (random() < .04) {
         paper.fillRect(x - 2, y, 5, .8);
         paper.fillRect(x, y - 2, .8, 5);
+      }
+    }
+  }
+
+  function horizon() {
+    paper.globalAlpha = 1;
+    const y = height * .748;
+    const r = Math.min(height*.081, width*.115);
+    paper.save();
+    paper.translate(width/2,y);
+    paper.scale(2.6,1);
+    glow(paper,0,0,r*4.3,'#fc632b75');
+    glow(paper,0,0,r*2.1,'#ff9827bb');
+    paper.restore();
+    glow(paper,width/2,y,r*1.65,'#ffa55c');
+    paper.save();
+    paper.beginPath();
+    paper.arc(width/2,y,r,0,2*PI);
+    paper.clip();
+    const sun = paper.createLinearGradient(0,y-r,0,y);
+    sun.addColorStop(0,'#fff1b8');
+    sun.addColorStop(1,'#ff762c');
+    paper.fillStyle = sun;
+    paper.fillRect(width/2-r,y-r,2*r,r*.42);
+    for (let i=0; i<20; i++) {
+      paper.fillRect(width/2-r,y-r*.58+5*i,2*r,4.6-i*.18);
+    }
+    paper.restore();
+
+    // Folded silhouettes and scattered lights along the valley floor.
+    for (let layer=0; layer<5; layer++) {
+      const outline = new Path2D();
+      outline.moveTo(0,height);
+      for (let x=0;x<=width;x++) {
+        const u = x / width;
+        const v = u + layer * .37;
+        const slope = Math.pow(Math.abs(u-.5)*2,1.3);
+        const crest = y + height * (.019*layer - .022 - slope * (.13-layer*.016)
+          + (.4+slope) * (.025*sin(v*14)+.02*cos(v*27)+.009*sin(v*67)
+          + .004*cos(v*123)+.002*sin(v*302))) + random()*2;
+        outline.lineTo(x,crest);
+      }
+      outline.lineTo(width,height);
+      outline.closePath();
+      paper.fillStyle = ['#392f3b68','#302c39aa','#1a2535d4','#15202eea','#0b121c'][layer];
+      paper.fill(outline);
+      if (layer === 2) {
+        paper.fillStyle = '#ffd9a7';
+        for (let i=0;i<440;i++) {
+          const x = random()*width;
+          paper.globalAlpha = random()*.85;
+          paper.fillRect(x,y+random()*height*.056+sin(x*.022)*4,random()*2,1);
+        }
+        paper.globalAlpha = 1;
       }
     }
   }
@@ -58,15 +119,15 @@
     const crest = new Float32Array(Math.ceil(width) + 1).fill(height);
     const mist = paper.createLinearGradient(0, height * .53, 0, height);
     mist.addColorStop(0, 'transparent');
-    mist.addColorStop(.53, '#bec8d416');
+    mist.addColorStop(.53, '#bec8d409');
     mist.addColorStop(1, 'transparent');
     paper.globalAlpha = 1;
     paper.fillStyle = mist;
     paper.fillRect(0, 0, width, height);
-    paper.fillStyle = '#e9ebed';
+    paper.fillStyle = '#c2d9eb';
     for (let x = 0; x < width; x += 3) {
       const u = x / width;
-      const ridge = height * .715 + depth * (.07 * cos(19*u) + .028 * sin(45*u)
+      const ridge = height * .765 + depth * (.07 * cos(19*u) + .028 * sin(45*u)
         + .015 * sin(97*u) + .009 * cos(162*u) - .29 * Math.abs(u - .5));
       for (let y = ridge; y < height; y += 3) {
         paper.globalAlpha = (.05 + .35 * random()) * Math.max(0, 1 - (y - ridge) / (.2 * height));
@@ -83,7 +144,7 @@
         const wave = .21 * cos(9 * u + 6 * t) + .18 * sin(14 * u - 7 * t)
           + .08 * cos(22 * u + 10 * t) + .04 * sin(38 * u + 8 * t)
           + .026 * sin(53 * u - 9 * t) + .012 * sin(89 * u + 6 * t);
-        const y = height * (.754 + .29 * t + .12 * t * t) +
+        const y = height * (.80 + .29 * t + .12 * t * t) +
           depth * (wave * (.52 + t * .48) - .21 * Math.abs(u - .5));
         const px = Math.round(x);
         if (y > crest[px]) continue;
@@ -201,6 +262,7 @@
     beacons = [];
     wires = [];
     sky();
+    horizon();
     terrain();
     const steel = paper.createLinearGradient(0, height * .63, 0, height * .88);
     steel.addColorStop(0, '#ebebed');
@@ -209,14 +271,19 @@
     paper.strokeStyle = steel;
     const factor = Math.min(1, width / height * .72);
     if (mobile) {
-      span(-1, .15, .885, .285, 1);
-      span(1, .87, .84, .19, 1);
-      drone = [.71 * width, .576 * height, .57];
+      span(-1, .16, .91, .265, 1);
+      span(1, .845, .89, .20, 1);
+      drone = [.58 * width, .594 * height, .57];
     } else {
       span(-1, .149, .875, .586 * factor, 3);
       span(1, .858, .825, .394 * factor, 3);
-      drone = [.797 * width, (.825 - .54 * factor) * height, Math.min(1.28, width / 1350)];
+      drone = [.765 * width, (.79 - .51 * factor) * height, Math.min(1.28, width / 1250)];
     }
+    probes.forEach((probe,i) => {
+      const [x,y] = beacons[i * (mobile ? 2 : 4)];
+      probe.style.setProperty('--x', `${x}px`);
+      probe.style.setProperty('--y', `${y}px`);
+    });
     animate();
   }
 

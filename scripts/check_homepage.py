@@ -4,9 +4,7 @@ from playwright.sync_api import expect, sync_playwright
 
 
 def check(browser, width, height):
-    page = browser.new_page(
-        viewport={"width": width, "height": height}, reduced_motion="reduce"
-    )
+    page = browser.new_page(viewport={"width": width, "height": height}, reduced_motion="reduce")
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.on("response", lambda r: errors.append(r.url) if r.status >= 400 else None)

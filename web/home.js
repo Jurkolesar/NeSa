@@ -17,6 +17,15 @@
   }
   window.addEventListener('scroll', updateHeader, {passive: true});
   updateHeader();
+  const activeSection = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      const link = $(`nav a[href="#${entry.target.id}"]`);
+      if (!link) continue;
+      if (entry.isIntersecting) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    }
+  }, {threshold:.45});
+  document.querySelectorAll('main section').forEach(section => activeSection.observe(section));
 
   // Keep old dashboard bookmarks working without taking over the homepage anchors.
   if (/^#(overview|inspections|orders|reports|calls)(\/|$)/.test(location.hash)) {
@@ -56,6 +65,8 @@
     $('#score').value = `${risk} / 100`;
     $('.meter div').style.width = risk + '%';
     $('#speed').textContent = `${speed} km/h`;
+    $('#wind-alert').textContent = speed > 50 ? 'Weather hold · Gusts exceed 50 km/h.' :
+      'Below the gust alert threshold. Site clearance still required.';
     const priority = review ? 'Review within 1 day' : `Repair target: ${risk >= 75 ? '1 day' : '3 days'}`;
     $('#breakdown').textContent = `${priority}. ${review ? 'Review minimum' : `Severity ${severity}/5`}: ${base} points. Tower age (${age} years): +5. Previous repair: +2. Wind: +${wind}.`;
   }
@@ -102,6 +113,13 @@
     }
   }
   steps.forEach(button => button.onclick = () => showStep(button));
+  document.querySelectorAll('.probe').forEach(probe => {
+    probe.onclick = () => {
+      inspect(samples[Number(probe.dataset.sample)]);
+      showStep(steps[0], false);
+      $('.photo').classList.add('scanning');
+    };
+  });
   $('.actions .primary').onclick = () => {
     showStep(steps[0], false);
     $('.photo').classList.add('scanning');
@@ -114,6 +132,21 @@
   const wave = $('#wave');
   const transcript = document.querySelectorAll('.transcript p');
   const timestamps = [0, 6.27, 9.63, 15.18];
+  transcript.forEach((line,i) => {
+    line.tabIndex = 0;
+    line.setAttribute('role','button');
+    line.setAttribute('aria-label',`Play from ${Math.floor(timestamps[i])} seconds: ${line.textContent}`);
+    line.onclick = () => {
+      audio.currentTime = timestamps[i];
+      play();
+    };
+    line.onkeydown = event => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        line.click();
+      }
+    };
+  });
   function syncPlayer() {
     if (!Number.isFinite(audio.duration)) return;
     const seconds = Math.round(audio.currentTime || audio.duration);
@@ -143,6 +176,10 @@
   audio.onloadedmetadata = audio.ontimeupdate = syncPlayer;
   wave.oninput = () => {
     if (Number.isFinite(audio.duration)) audio.currentTime = wave.valueAsNumber * audio.duration / 100;
+    else {
+      audio.currentTime = wave.valueAsNumber * 18 / 100;
+      play();
+    }
   };
   syncPlayer();
 
@@ -157,7 +194,7 @@
     $('#download').hidden = !approved;
     if (approved) {
       const lines = Array.from(document.querySelectorAll('#plan dt'), dt => `${dt.textContent}: ${dt.nextElementSibling.textContent}`);
-      const pack = ['GridMind · Simulated work pack · West line', ...lines, $('#plan p').textContent];
+      const pack = ['Elostirion · Simulated work pack · West line', ...lines, $('#plan p').textContent];
       $('#download').href = 'data:text/plain;charset=utf-8,' + encodeURIComponent(pack.join('\n'));
     } else {
       $('#download').removeAttribute('href');

@@ -5,11 +5,11 @@
   font-display: swap;
 }
 :root {
-  --ink: #0b0b0c;
-  --paper: #f4f4f3;
-  --muted: #adadaf;
-  --accent: #ff652f;
-  --line: #303032;
+  --ink: #080c12;
+  --paper: #faf9f6;
+  --muted: #adb7c3;
+  --accent: #ff783e;
+  --line: #ffffff21;
   --gutter: clamp(22px, 4.8vw, 100px);
   color-scheme: dark;
   background: var(--ink);
@@ -39,11 +39,13 @@ header {
   height: 82px;
   background: linear-gradient(var(--ink) 0%, transparent);
 }
-header.solid { background: var(--ink); border-bottom: 1px solid #ffffff0d }
-.brand { gap: 8px; font-size: 22px; font-weight: 630; letter-spacing: -.055em }
-.brand img { width: 33px }
+header.solid { background: #080c12ee; backdrop-filter: blur(20px); border-bottom: 1px solid var(--line) }
+.brand { gap: 11px; font-size: 23px; font-weight: 620; letter-spacing: -.055em }
+.brand img { width: 30px }
 nav { position: absolute; left: 50%; transform: translateX(-50%); gap: clamp(24px, 3vw, 52px) }
-nav a { color: #cdcdcf; gap: 5px; white-space: nowrap }
+nav a { color: #d1d6dc; gap: 5px; white-space: nowrap; position:relative; font-weight:480; letter-spacing:-.015em }
+nav a::after { content:''; position:absolute; bottom:-6px; left:0; right:0; height:1px; background:var(--accent); transform:scaleX(0); transition:transform .25s }
+nav a:is(:hover,[aria-current])::after { transform:scaleX(1) }
 nav svg { width: 14px }
 nav a:hover, footer a:hover, .horizon > :is(a,button):hover { color: white }
 #menu { display: none }
@@ -62,19 +64,19 @@ nav a:hover, footer a:hover, .horizon > :is(a,button):hover { color: white }
 }
 .actions .btn:hover { transform: translateY(-2px) }
 .actions .btn:active { transform: translateY(0) }
-.office { color: var(--ink); background: var(--paper); height: 37px; font-size: 14px; padding: 0 16px }
-.office:hover { background: #ddd }
-.primary { background: var(--accent); color: #130e0c }
-.primary:hover { background: #ff8154 }
-.secondary { background: #242426; box-shadow: inset 0 0 0 1px #ffffff0a }
-.secondary:hover { background: #333335 }
+.office { color: var(--ink); background: var(--paper); height: 40px; font-size: 14px; padding: 0 18px }
+.office:hover { background: #ffdbbd }
+.primary { background: var(--accent); color: #160d08; font-weight:610; box-shadow:inset 0 1px 0 #ffffff47,0 4px 24px #ff5c1717 }
+.primary:hover { background: #ff905b }
+.secondary { background: #ffffff0b; box-shadow: inset 0 0 0 1px #ffffff38; backdrop-filter:blur(10px) }
+.secondary:hover { background: #ffffff18 }
 .hero { height: 100svh; min-height: 680px; position: relative; isolation: isolate; overflow: hidden }
 #scene, canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
 #scene { z-index: -1 }
 .intro {
   position: absolute;
   width: 100%;
-  top: 39%;
+  top: 37%;
   transform: translateY(-50%);
   text-align: center;
   pointer-events: none;
@@ -86,12 +88,22 @@ nav a:hover, footer a:hover, .horizon > :is(a,button):hover { color: white }
   text-transform: uppercase;
 }
 .eyebrow { color: var(--accent); gap: 10px }
-.intro .eyebrow { color: #c4c4c6; letter-spacing: .105em }
-.slash { color: #636364 }
-.dot { width: 7px; height: 7px; background: var(--accent); box-shadow: 0 0 11px #ff622c88; border-radius: 50% }
-h1 { font-size: clamp(88px, min(9vw, 14.4svh), 162px); font-weight: 560; line-height: 1.06; letter-spacing: -.074em; padding-right: .07em; margin: 15px 0 18px }
-.tagline, .description { font-size: clamp(18px, 1.4vw, 22px); line-height: 1.47; letter-spacing: -.028em; text-wrap: balance }
-.description { color: var(--muted); max-width: min(90%, 24em) }
+.intro .eyebrow { color: #ff9868; letter-spacing: .17em; gap:14px }
+.intro .eyebrow::before,.intro .eyebrow::after { content:''; width:30px; height:1px; background:currentColor; opacity:.65 }
+h1 { font-size: clamp(84px, min(10.4vw, 15.5svh), 176px); font-weight: 530; line-height: 1.04; letter-spacing: -.078em; padding-right: .07em; margin: 16px 0 20px }
+.description { font-size: clamp(17px, 1.4vw, 22px); line-height: 1.5; letter-spacing: -.026em; text-wrap: balance; color:#c4ccd6 }
+.actions .btn { min-width:146px }
+.probe {
+  position:absolute; left:var(--x); top:var(--y); transform:translate(-50%, -100%);
+  padding:8px 8px 27px; display:flex; align-items:center; flex-direction:column;
+  font:11px/1.4 'Liberation Mono',monospace; letter-spacing:.06em;
+}
+.probe::after { content:''; position:absolute; bottom:4px; height:23px; border-left:1px dashed #ff9868a6 }
+.probe span,.probe small { display:flex; align-items:center; gap:8px; border:1px solid #ffad824d; border-radius:6px; background:#10151d; padding:5px 9px; color:#ffb790; white-space:nowrap; font-size:12px }
+.probe small { visibility:hidden; position:absolute; top:calc(100% + 12px); width:max-content; font:500 13px Inter,sans-serif; color:white; letter-spacing:-.015em; padding:7px; padding-right:12px; opacity:0; transform:translateY(6px); transition:opacity .2s, transform .2s }
+.probe img { width:45px; height:36px; object-fit:cover; border-radius:3px }
+.probe:is(:hover,:focus-visible) small { visibility:visible; opacity:1; transform:none }
+.probe:is(:hover,:focus-visible) span { background:var(--accent); color:var(--ink) }
 .actions { gap: 12px; justify-content: center; margin-top: 30px }
 .horizon {
   position: absolute;
@@ -99,8 +111,8 @@ h1 { font-size: clamp(88px, min(9vw, 14.4svh), 162px); font-weight: 560; line-he
   width: 100%;
   padding: 0 var(--gutter) 30px;
   justify-content: space-between;
-  color: #bcbcbf;
-  font-size: 11px;
+  color: #c3cdd8;
+  font-size: 12px;
   letter-spacing: .06em;
 }
 .horizon > * { gap: 9px; height: 36px; text-transform: inherit; letter-spacing: inherit }
@@ -111,7 +123,9 @@ h1 { font-size: clamp(88px, min(9vw, 14.4svh), 162px); font-weight: 560; line-he
 
 /* Walkthrough */
 .block { width: min(1100px, 100% - 2 * var(--gutter)); margin: auto; border-top: 1px solid var(--line); padding: clamp(72px, 8vw, 120px) 0; scroll-margin-top: 60px }
+#workflow { padding-block:clamp(48px,5vw,80px) }
 h2 { font-size: clamp(42px, 4.6vw, 70px); font-weight: 500; line-height: 1.06; letter-spacing: -.066em; margin-top: 20px; text-wrap: balance }
+h2 span,#wind-alert { color: var(--accent) }
 h3 { font-weight: 510; font-size: clamp(23px, 2.1vw, 32px); letter-spacing: -.045em; line-height: 1.2 }
 .columns { display: grid; grid-template-columns: 1fr 1.18fr; align-items: start; gap: 8%; margin-top: 50px }
 .steps button { width: 100%; text-align: left; gap: 20px; border-top: 1px solid var(--line); padding: 24px 0; font-size: clamp(21px, 2vw, 28px); letter-spacing: -.04em; color: var(--muted) }
@@ -122,7 +136,7 @@ h3 { font-weight: 510; font-size: clamp(23px, 2.1vw, 32px); letter-spacing: -.04
 .steps p { padding: 0 0 32px 36px; margin-top: -8px }
 .steps p, .copy, .note, .console p, details p, #booking p { line-height: 1.6; color: var(--muted); letter-spacing: -.012em }
 .next { display: inline-flex; align-items: center; gap: 10px; margin-top: 32px; font-size: 15px }
-.console { background: #151516; border: 1px solid var(--line); border-radius: 22px; overflow: hidden }
+.console { background: #111821; border: 1px solid var(--line); border-radius: 20px; overflow: hidden }
 #demo { scroll-margin-top: clamp(98px, 100svh - 630px, 270px) }
 .readout { padding: clamp(22px, 2.4vw, 36px) }
 .readout p, #booking p { margin-top: 10px; font-size: 15px }
@@ -166,7 +180,8 @@ dt { color: var(--muted) }
 .waveform:focus-within { outline: 1px solid var(--accent); outline-offset: 4px }
 #toggle { padding: 0; width: 48px; flex: none }
 #duration { font-size: 13px; letter-spacing: normal }
-.transcript p { margin-top: 24px; transition: color .2s }
+.transcript p { margin-top: 24px; transition: color .2s; cursor:pointer }
+.transcript p:hover { color:white }
 .transcript p.current { color: white; border-left: 2px solid var(--accent); padding-left: 10px; margin-left: -12px }
 .transcript b { display: block; font-weight: 500; margin-bottom: 4px; color: var(--paper) }
 .transcript p:nth-child(odd) b { color: var(--accent) }
@@ -179,6 +194,10 @@ details[open] summary::after { content: '−'; color: var(--accent) }
 details p { padding-bottom: 32px; max-width: 700px }
 footer { padding-block: 40px; border-top: 1px solid var(--line); gap: 32px; color: var(--muted); flex-wrap: wrap }
 footer .brand { margin-right: auto; color: var(--paper) }
+.signin { max-width:540px; margin:auto; padding:20vh 22px 60px }
+.signin h1 { font-size:clamp(42px,7vw,66px); margin-top:56px; letter-spacing:-.055em }
+.signin .actions { justify-content:start; flex-wrap:wrap }
+.signin strong { color:var(--paper) }
 @media (max-width: 900px) {
   header { height: 70px }
   nav { display: none; left: 0; top: 100%; width: 100%; background: var(--ink); padding: 10px var(--gutter) 25px; transform: none; border-bottom: 1px solid var(--line) }
@@ -192,8 +211,7 @@ footer .brand { margin-right: auto; color: var(--paper) }
   .office { margin-left: auto }
   .columns { gap: 5%; grid-template-columns: 1fr 1.25fr }
   .intro { top: 35% }
-  .description { max-width: min(55%, 24em) }
-  .tagline, .description { font-size: 17px }
+  .description { max-width: min(62%, 26em); font-size: 17px }
   footer span { order: 3; width: 100% }
 }
 @media (max-width: 740px) {
@@ -208,16 +226,19 @@ footer .brand { margin-right: auto; color: var(--paper) }
   #voice .copy { display: none }
   #voice .note { margin-top: 0 }
   #workflow .console, #booking { scroll-margin-top: 86px }
-  h1 { font-size: clamp(58px, 17vw, 86px) }
+  h1 { font-size: clamp(58px, 18vw, 86px) }
   .intro { top: 33% }
   .description { max-width: min(89%, 23em) }
   .hero { min-height: 670px }
   .actions { margin-top: 24px; gap: 9px }
-  .actions .btn { padding: 0 18px; height: 44px; font-size: 14px }
+  .actions .btn { padding: 0 18px; height: 44px; font-size: 14px; min-width:0 }
+  .probe { padding-bottom:20px }
+  .probe span { font-size:11px; padding:5px 7px }
+  .probe::after { height:16px }
+  .probe small { display:none }
   .intro .eyebrow { font-size: 10px }
-  .horizon { padding-bottom: 16px; font-size: 9px }
-  .horizon button span { display: none }
-  .horizon button { width: 38px; justify-content: center }
+  .horizon { padding-bottom: 16px; font-size: 11px }
+  .horizon button { max-width:110px; text-align:left; line-height:1.35 }
   .horizon > span svg { display: none }
   .office { font-size: 12px; height: 34px; padding: 0 12px }
   .brand { font-size: 19px; gap: 5px }
@@ -225,13 +246,15 @@ footer .brand { margin-right: auto; color: var(--paper) }
   footer { gap: 20px; font-size: 12px }
 }
 @media (max-width: 480px) {
-  .tagline, .description { font-size: 16px }
+  .description { font-size: 16px }
   .horizon > span { max-width: 90px; text-align: right }
 }
 @media (max-width: 370px) {
   :root { --gutter: 15px }
+  .office .verb { display:none }
+  .horizon { font-size:10px }
   .actions .btn { padding: 0 14px }
-  .tagline, .description { font-size: 15px }
+  .description { font-size: 15px }
 }
 @media (prefers-reduced-motion: reduce) {
   :root { scroll-behavior: auto }
