@@ -74,6 +74,21 @@ def technician(state, person):
     return lookup({t["id"]: t for t in resources(state, "technicians")}, person, "technician")
 
 
+def weather_window(order, log):
+    if order["status"] in {"approved", "in_progress"}:
+        return True
+    report = log.get("report") or {}
+    if order["status"] not in {"fixed", "closed"} or report.get("result") not in {
+        "fixed",
+        "closed",
+    }:
+        return False
+    if not report.get("generated_at"):
+        return False
+    age = datetime.now(UTC) - datetime.fromisoformat(report["generated_at"])
+    return timedelta(0) <= age < timedelta(minutes=30)
+
+
 def validate_target(state, body):
     oid = body.work_order_id
     if body.kind == "manager":
@@ -98,7 +113,10 @@ def validate_target(state, body):
         guard(order["technician_id"] == body.person_id, "Wrong technician")
         guard(
             order["status"] in {"approved", "in_progress"}
-            or (body.kind == "weather" and order["status"] == "handoff"),
+            or (
+                body.kind == "weather"
+                and (order["status"] == "handoff" or weather_window(order, log))
+            ),
             "Order not active",
         )
         if state.get("operational"):

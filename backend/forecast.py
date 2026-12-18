@@ -7,7 +7,7 @@ from time import time
 import httpx
 from fastapi import APIRouter, HTTPException, Request
 
-from backend.calls import Call, start_call
+from backend.calls import Call, start_call, weather_window
 from backend.field import OrderRef, guard, lookup, resources
 
 router = APIRouter()
@@ -85,7 +85,7 @@ def active_target(state, oid):
     order = lookup(state["orders"], oid, "work order")
     log = state["logs"].get(oid, {})
     guard(
-        order["status"] in ("approved", "in_progress")
+        weather_window(order, log)
         and log.get("approved_at")
         and (log.get("dispatch") or {}).get("dispatch") == "accepted",
         "No active technician",

@@ -228,3 +228,39 @@ class CallsTest(unittest.TestCase):
         self.assertIsNone(state["job"])
         self.assertEqual(state["events"][-1]["type"], "fallback")
         self.assertEqual(len(state["findings"]), 34)
+
+    def test_weather_call_after_completed_field_report_does_not_reopen_work(self):
+        def tool(path, **fields):
+            return (
+                self.field.post("/" + path, json={**self.ref, **fields}).raise_for_status().json()
+            )
+
+        proposal = tool("propose_assignment", technician_id="TECH-01")
+        self.office.post(
+            "/approve_assignment", json={"proposal_id": proposal["proposal_id"]}
+        ).raise_for_status()
+        tool("calls", kind="dispatch", person_id="TECH-01")
+        tool("dispatch", accepted=True, technician_id="TECH-01")
+        tool("calls", kind="field", person_id="TECH-01")
+        for check in ("C1", "C2", "C3"):
+            tool("log_check", check_id=check, passed=True)
+        tool("log_finding", finding="Cracked disc", false_alarm=False)
+        with patch(
+            "backend.field.fetch_weather", return_value={"next_hour_gusts": 15, "source": "test"}
+        ):
+            for step in (1, 2, 3):
+                self.field.get("/weather_alert/T-001").raise_for_status()
+                tool("log_step", step=step)
+        tool("confirm_fix", parts=["insulator"], steps_done=[1, 2, 3])
+        tool("close_work_order")
+        report = tool("call_transcript", transcript="Completed")
+        self.assertEqual(report["result"], "closed")
+        with patch("backend.forecast.fetch_forecast", return_value={"alert": True}):
+            self.office.post("/weather_watch", json=self.ref).raise_for_status()
+        state = self.store.read()
+        self.assertEqual(state["events"][-1]["kind"], "weather")
+        self.assertEqual(state["orders"]["WO-001"]["status"], "closed")
+        self.assertEqual(state["logs"]["WO-001"]["report"], report)
+        with self.store.edit() as state:
+            state["logs"]["WO-001"]["report"]["generated_at"] = "2000-01-01T00:00:00Z"
+        self.assertEqual(self.office.post("/weather_watch", json=self.ref).status_code, 409)

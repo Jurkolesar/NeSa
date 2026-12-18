@@ -202,7 +202,13 @@ function weather(w) {
 }
 
 const forecasts = new Map();
-const monitored = o => ['approved','in_progress'].includes(o.status) && o.dispatch?.dispatch==='accepted';
+function monitored(o) {
+  if (o.dispatch?.dispatch!=='accepted') return false;
+  if (['approved','in_progress'].includes(o.status)) return true;
+  const report = data.reports.find(r=>r.work_order_id===o.id);
+  return ['fixed','closed'].includes(o.status) && ['fixed','closed'].includes(report?.result)
+    && Date.now()-Date.parse(report.generated_at)<1800000;
+}
 function forecastText(id) {
   const result = forecasts.get(id)?.result;
   if (!result) return 'Checking forecast…';

@@ -71,10 +71,12 @@ replace the original orders. Demo resources are fixed, not editable.
   Next two 15-minute marks within 30 minutes, km/h and mm; >50 km/h or
   precipitation >0 triggers an advisory. Missing data: source `unavailable`,
   alert null, empty forecast. No replacement for `/weather_alert` safety checks.
-  While open, the office checks accepted, active work every minute via office-only
+  While open, the office checks accepted, active work every minute and continues
+  for 30 minutes after a fixed/closed report (crew departure) via office-only
   `POST /weather_watch` with `{"work_order_id":"WO-001"}`. Returns the same
   shape as `/weather_forecast`. A new advisory triggers one weather call for
   that technician; missing forecasts never reset an advisory or clear a stop.
+  Post-report weather calls cannot reopen a job or attach new repair evidence.
 - Completed inspections with new defects trigger one manager call per batch.
   Office `POST /pipeline` also accepts `{"tower_id":"T-001","video":{"name":"flight.mp4","data":"<base64>"},"live":false}`
   instead of images. Up to 30 frames, one per second from the start; `frame_time`
