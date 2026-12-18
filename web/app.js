@@ -83,9 +83,40 @@ function stats() {
       <div><span>${label}</span><strong>${count}</strong></div>${icon('chevron-right',16)}</a>`).join('')}</section>`;
 }
 
-function mapPanel() {
+function impact() {
+  const defects = ranked.filter(f => !['unknown','none'].includes(f.defect));
+  const triaged = ranked.filter(f => ['demo','grok'].includes(f.source) && f.confidence >= .6);
+  const work = ranked.map(orderFor).filter(o => o && !['closed','false_alarm'].includes(o.status));
+  const sections = new Set(work.map(o => tower(o.tower_id).section));
+  const combined = work.length - sections.size;
+  const total = work.reduce((sum,o)=>sum + 180 + (o.part ? 75 : 0),0);
+  return `<details class="panel impact"><summary>Operational impact · ${data.mode==='demo'?'demo scenario':'current batch'} estimates</summary>
+    <p>${defects.filter(f=>risk(f)==='Critical').length} critical defects · ${ranked.filter(f=>f.needs_review).length} photos awaiting manual review</p>
+    <p><b>${triaged.length*2} min</b> potential inspection time saved at 2 minutes per first-pass result ≥60% confidence. Excludes manual review and failed inspections.</p>
+    <p><b>€${total.toLocaleString('en-GB')}</b> estimated repairs · ${work.length} open orders at 2 people × 2 hours × €45, plus €75 for each order with a listed part.</p>
+    <p><b>${combined} potential outage consolidations · ${combined} crew-hours saved</b> if all open jobs in each of ${sections.size} line sections can share a visit, avoiding 30 minutes per person for a two-person crew. Scheduling and electrical feasibility are not checked.</p></details>`;
+}
+
+async function scenario(section='L01') {
+  modal('N−1 connectivity simulation','<p class="detail-body" role="status">Checking supply paths…</p>',true);
+  const result = await api(`grid?section=${encodeURIComponent(section)}`);
+  if (!dialog.open) return;
+  const options = result.links.map(l=>`<option value="${l.id}" ${l.id===section?'selected':''}>${l.id} · ${l.ends.join(' – ')}</option>`).join('');
+  const verdict = result.connected ? 'Pass · Every station retains a path to supply.' :
+    `Rejected · No supply path to ${result.isolated.map(id=>`${id} ${tower(id).name}`).join(', ')}.`;
+  modal('N−1 connectivity simulation',`<div class="scenario">
+    <label>Remove line <select id="outage">${options}</select></label>
+    <strong role="status">${verdict}</strong>
+    <small>Supply: ${result.sources.join(', ')} · Red line removed. Towers represent simulated substations. Connectivity only, not load-flow certification or switching permission.</small>
+    </div>${mapPanel(result)}`,true);
+  centerMap(dialog);
+}
+
+function mapPanel(test) {
   const xy = t => [(t.lon - 16.925) / .34 * 100, (48.243 - t.lat) / .164 * 100];
-  const lines = [[1,7,4,5,10,9,3,6,2,8,7],[8,3]].map(route =>
+  const lines = test ? test.links.map(l =>
+    `<polyline class="${l.id===test.removed?'removed':''}" points="${l.ends.map(id=>xy(tower(id)).join(',')).join(' ')}"/>`).join('') :
+    [[1,7,4,5,10,9,3,6,2,8,7],[8,3]].map(route =>
     `<polyline points="${route.map(id => xy(data.towers[id-1]).join(',')).join(' ')}"/>`).join('');
   const labels = [['Bratislava',49,56],['Devín',15,43],['Dúbravka',30,21],['Rača',62,11],['Svätý Jur',85,7],
     ['Petržalka',44,78],['Vrakuňa',91,63],['Ružinov',68,48],['Danube',26,64],['Vajnory',81,17]];
@@ -93,11 +124,11 @@ function mapPanel() {
     const row = ranked.find(f => f.tower_id === t.id && orderFor(f)?.status !== 'closed')
       || ranked.find(f => f.tower_id === t.id);
     const [x,y] = xy(t);
-    return `<button class="pin ${risk(row)}" style="left:${x}%;top:${y}%" data-action="tower" data-id="${t.id}"
+    return `<button class="pin ${risk(row)} ${test?.isolated.includes(t.id)?'isolated':''}" style="left:${x}%;top:${y}%" data-action="tower" data-id="${t.id}"
       aria-label="${t.id} ${t.name}, ${risk(row)}" title="${t.id} · ${t.name} · ${risk(row)}">${towerIcon}</button>`;
   }).join('');
   return `<section class="panel network"><div class="section-head"><h2>Tower network</h2>
-    <span class="muted">${data.towers.length} towers</span>${iconBtn('expand','maximize-2','Expand map')}</div>
+    <button class="link" data-action="scenario">N−1 test</button>${iconBtn('expand','maximize-2','Expand map')}</div>
     <div class="map"><div class="viewport" tabindex="0" aria-label="Tower map, drag or scroll to pan when zoomed"><div class="terrain" style="--zoom:${zoom}">
       <svg class="lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>
       ${labels.map(([name,x,y],i) => `<span class="place p${i}" style="left:${x}%;top:${y}%">${name}</span>`).join('')}
@@ -115,7 +146,7 @@ function risks() {
   return `<section class="panel ranking"><div class="section-head"><h2>Risk ranking</h2>${link('inspections/risk')}</div>
     <div class="risk-list">${top.map(f => `<button class="risk-row" data-action="detail" data-id="${f.id}">
       ${photo(f)}<span class="row-info"><b>${names[f.defect]}</b><small>${f.tower_id} · ${tower(f.tower_id).name}</small></span>
-      ${badge(f)}${icon('chevron-right',16)}</button>`).join('') || (unassessed ? '' : empty('No open risks','Check inspections for new findings.'))}</div>
+      ${badge(f)}${icon('chevron-right',16)}</button>`).join('') || (unassessed ? empty('Awaiting classification','Review unassessed photos before ranking risk.') : empty('No open risks','Check inspections for new findings.'))}</div>
       ${unassessed ? `<div class="call-tip">${unassessed} unassessed ${link('inspections/review','Review photos')}</div>`:''}</section>`;
 }
 
@@ -293,7 +324,7 @@ function render() {
   main.innerHTML = lead + progress + (home ? `${stats()}
     <div class="overview">${mapPanel()}${risks()}</div>
     <div class="photos-head"><h2>Inspection photos</h2>${link('inspections',`View all ${data.findings.length}`)}</div>
-    ${gallery(data.findings.slice(0,5))}${evaluation()}` : warning + {inspections,orders,calls,reports}[page]());
+    ${gallery(data.findings.slice(0,5))}${evaluation()}${impact()}` : warning + {inspections,orders,calls,reports}[page]());
   centerMap(main);
 }
 
@@ -325,7 +356,7 @@ function modal(title, content, wide=false) {
 
 function inspectionPhoto(f) {
   const box = f.bounding_box;
-  if (f.source !== 'grok' || !Array.isArray(box) || box.length !== 4 ||
+  if (f.source !== 'grok' || f.confidence < .6 || !Array.isArray(box) || box.length !== 4 ||
       !box.every(n => Number.isFinite(n) && n >= 0 && n <= 1)) return photo(f);
   const [left,top,right,bottom] = box;
   if (left >= right || top >= bottom) return photo(f);
@@ -525,6 +556,7 @@ document.addEventListener('click', async e => {
     if (action === 'detail') detail(finding(id));
     if (action === 'tower') showTower(id);
     if (action === 'upload') upload();
+    if (action === 'scenario') await scenario();
     if (action === 'expand') {
       modal('Tower network',mapPanel(),true);
       centerMap(dialog);
@@ -577,6 +609,10 @@ function showError(err) {
   message.textContent = err.message;
   dialog.append(message);
 }
+
+dialog.addEventListener('change',event=>{
+  if (event.target.id==='outage') scenario(event.target.value).catch(showError);
+});
 
 dialog.addEventListener('submit', async event => {
   event.preventDefault();

@@ -1,3 +1,4 @@
+import base64
 import json
 import os
 import unittest
@@ -45,6 +46,39 @@ class FieldTest(unittest.TestCase):
         self.assertEqual(len(checks), 3)
         for check in checks:
             self.post("log_check", check_id=check["id"], passed=True)
+
+    def test_grid_contingencies(self):
+        base = self.client.get("/grid").json()
+        self.assertTrue(base["connected"])
+        self.assertEqual(len(base["links"]), 11)
+        self.assertEqual(self.client.get("/grid?section=L01").json()["isolated"], ["T-001"])
+        self.assertTrue(self.client.get("/grid?section=L02").json()["connected"])
+        self.assertEqual(self.client.get("/grid?section=missing").status_code, 404)
+
+    def test_uploaded_photo_requires_explicit_review_without_inference(self):
+        raw = self.client.get("/photo/F-001").content
+        upload = {"name": "T-007_sample.jpg", "data": base64.b64encode(raw).decode()}
+        self.assertEqual(
+            self.client.post("/pipeline", json={"live": True, "images": [upload]}).status_code, 403
+        )
+        with patch.object(pipeline, "fetch_weather", pipeline.demo_weather):
+            self.client.post("/pipeline", json={"images": [upload]}).raise_for_status()
+        state = self.db.read()
+        (row,) = state["findings"]
+        self.assertEqual(row["tower_id"], "T-007")
+        self.assertEqual(row["defect"], "unknown")
+        self.assertTrue(row["needs_review"])
+        self.assertFalse(state["orders"])
+        self.assertEqual(self.client.get("/photo/" + row["id"]).content, raw)
+        self.assertEqual(state["progress"]["stage"], "awaiting_approval")
+        dashboard = self.client.get("/dashboard").json()
+        self.assertEqual(dashboard["progress"]["stage"], "needs_review")
+        for key in ("severity", "risk_score", "fix_by"):
+            self.assertIsNone(dashboard["findings"][0][key])
+        self.client.post(
+            "/review", json={"finding_id": row["id"], "defect": "corrosion", "severity": 4}
+        ).raise_for_status()
+        self.assertEqual(len(self.db.read()["orders"]), 1)
 
     def test_technician_call(self):
         order = self.client.get("/work_order/WO-001").json()

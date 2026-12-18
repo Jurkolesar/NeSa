@@ -79,6 +79,16 @@ main {min-height:calc(100vh - 175px);padding-top:32px}
 .terrain {position:relative;width:calc(100% * var(--zoom));height:calc(100% * var(--zoom));background:url('/assets/bratislava.webp') center/100% 100%}
 .lines {height:100%;width:100%;position:absolute;inset:0;fill:none;stroke:#536b8b;opacity:.85}
 .lines polyline {vector-effect:non-scaling-stroke;stroke-width:2.2;stroke-dasharray:6 4}
+.lines polyline.removed {stroke:#c82335;stroke-width:5;stroke-dasharray:10 3}
+.pin.isolated {outline:4px double #c82335;outline-offset:4px}
+.scenario,.impact {padding:18px 22px;line-height:1.6}
+.scenario {display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.scenario small {color:#485b71;flex-basis:100%}
+.scenario select {max-width:100%;margin-left:4px}
+dialog.wide .scenario+.network .map {min-height:clamp(310px,50vh,560px)}
+.impact {margin-top:20px}
+.impact summary {font-weight:600;cursor:pointer}
+.impact p {margin-top:10px;color:#485b71}
 .place {position:absolute;transform:translate(-50%,-50%);font-size:11px;font-weight:520;letter-spacing:.01em;color:#697687;text-shadow:0 1px 2px #fff,0 -1px 2px #fff,1px 0 2px #fff,-1px 0 2px #fff}
 .place.p0 {color:#485462;font-size:clamp(17px,1.55vw,23px);letter-spacing:-.03em;font-weight:650}
 .place.p8 {color:#3689b8;font-style:italic;transform:rotate(14deg)}

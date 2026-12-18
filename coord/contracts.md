@@ -171,11 +171,13 @@ data: {"id":1,"timestamp":"2026-12-18T12:00:00Z","type":"log_check","work_order_
 
 New optional office fields:
 - Findings carry `bounding_box`: null or normalized `[left,top,right,bottom]`
-  (Grok only). `accuracy` also includes `eligible`, `failed`, `coverage`,
+  (Grok only). For `defect: "unknown"` the dashboard returns null `severity`,
+  `risk_score` and `fix_by` until human review. `accuracy` also includes `eligible`, `failed`, `coverage`,
   `accuracy`, `precision`, `recall`, `f1`, `false_negatives`, `classes`,
   `matrix` (actual rows, predicted columns), `per_class`. Undefined ratios
   are null. `orders` use the extended work-order shape.
 - Dashboard `progress` contains `stage`, `completed`, `total`, `message`;
+  final stage is `awaiting_approval`, `needs_review` or `complete` based on current work.
   `paid_enabled` indicates opt-in. `POST /pipeline` also accepts `{"sample":true}`
   for the labeled subset; add `"live":true` to explicitly authorize paid inspection.
   Cached results may be reused. Offline uploads go to review, not inference.

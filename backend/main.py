@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from backend.access import authorize, paid_enabled
+from backend.engineering import grid
 from backend.field import (
     Text,
     Transcript,
@@ -35,6 +36,7 @@ app = FastAPI(title="Elostirion · Field tools")
 app.state.store = store
 app.middleware("http")(authorize)
 app.include_router(router)
+app.get("/grid")(grid)
 app.post("/pipeline", status_code=202)(pipeline)
 
 
@@ -80,6 +82,17 @@ def dashboard(request: Request):
                 )
                 state.emit("pipeline", "Inspection interrupted")
     rows = state["findings"]
+    # Internal review priority isn't a measured severity or defect risk.
+    for row in rows:
+        if row["defect"] == "unknown":
+            row.update(severity=None, risk_score=None, fix_by=None, risk_reason="Unassessed")
+    progress = state["progress"]
+    if (
+        progress
+        and progress["stage"] == "awaiting_approval"
+        and not any(o["status"] == "pending" for o in state["orders"].values())
+    ):
+        progress["stage"] = "needs_review" if any(r["needs_review"] for r in rows) else "complete"
     cache = db.folder / "part_notes.json"
     notes = (
         state.get("part_notes", {})
