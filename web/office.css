@@ -51,3 +51,7 @@ main {padding-bottom:40px}
   .resources .section-head {flex-wrap:wrap}
   .resource-form {padding-top:18px}
 }
+
+/* Restart tour (coach.js) */
+.tour-restart {font-size:13px;padding:7px 12px;min-height:36px;border-radius:999px;border:1px solid #9b6bff88;color:#c9b3ff;margin-right:8px;white-space:nowrap}
+.tour-restart:hover {background:#9b6bff22}

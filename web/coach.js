@@ -91,7 +91,29 @@
   setInterval(update, 800);
   addEventListener('scroll', place, true);
   addEventListener('resize', place);
+  function restart() {
+    clear();
+    index = 0;
+    off = false;
+    set(STEP, '0');
+    set(OFF, '');
+    if (q('dialog[open]')) q('dialog[open]').close();
+    location.hash = '';
+    setTimeout(update, 200);
+  }
+
   addEventListener('DOMContentLoaded', () => {
+    // A small header button that puts the tour back on step 1 at any time.
+    const slot = q('header .account');
+    if (slot && !q('#tour-restart')) {
+      const b = document.createElement('button');
+      b.id = 'tour-restart';
+      b.type = 'button';
+      b.className = 'tour-restart';
+      b.textContent = 'Restart tour';
+      b.addEventListener('click', restart);
+      slot.prepend(b);
+    }
     update();
     const main = q('main');
     if (main) new MutationObserver(() => queueMicrotask(update)).observe(main, {childList: true});
