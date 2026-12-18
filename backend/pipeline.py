@@ -1,6 +1,7 @@
 """Shared office pipeline. Only a model prediction can contribute to accuracy."""
 
 import json
+import os
 import re
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
@@ -11,7 +12,8 @@ from vision.inspect import inspect_photo
 from vision.rank import fetch_weather, rank
 
 ROOT = Path(__file__).resolve().parents[1]
-DATA = ROOT / "backend/data"
+# Vercel functions can only write to /tmp; local runs keep backend/data.
+DATA = Path("/tmp/gridmind") if os.environ.get("VERCEL") else ROOT / "backend/data"
 FOLDER = ROOT / "data/images"
 SAMPLES = ROOT / "web/samples"
 mock = json.loads((ROOT / "backend/mock.json").read_text())
