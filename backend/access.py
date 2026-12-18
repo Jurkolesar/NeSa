@@ -7,6 +7,27 @@ from secrets import compare_digest
 
 from fastapi.responses import JSONResponse
 
+# Only the standalone presentation and its bundled media. Never match a
+# directory prefix: the same static mount also holds the office application.
+SITE_FILES = {
+    "/",
+    "/index.html",
+    "/home.css",
+    "/home.js",
+    "/landscape.js",
+    "/assets/grid.svg",
+    "/assets/inter-latin-wght-normal.woff2",
+    "/assets/dispatcher.mp3",
+    "/assets/wave.png",
+    "/assets/credits.txt",
+    "/assets/inter-license.txt",
+    "/assets/lucide-license.txt",
+    "/samples/CREDITS.txt",
+    "/samples/insplad-glass-missing-cap.jpg",
+    "/samples/insplad-shackle-rust.jpg",
+    "/samples/insplad-grip-bird-nest.jpg",
+}
+
 FIELD_GET = re.compile(
     r"/(?:(?:work_order|tower|safety_checklist|weather_alert|outage_windows)/[^/]+|procedure/[^/]+/step/\d+)"
 )
@@ -31,6 +52,9 @@ def paid_enabled():
 
 
 async def authorize(request, call_next):
+    if request.method in {"GET", "HEAD"} and request.scope["path"] in SITE_FILES:
+        return await call_next(request)
+
     headers = request.headers
     path = request.url.path
     field = (request.method == "GET" and FIELD_GET.fullmatch(path)) or (

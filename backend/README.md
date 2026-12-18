@@ -10,14 +10,21 @@ python scripts/run_pipeline.py --demo --publish
 uvicorn backend.main:app --host 127.0.0.1 --port 8765
 ```
 
-Open `http://127.0.0.1:8765`. Select a pin or photo to see the evidence and risk
+Open `http://127.0.0.1:8765` for the project homepage. **Run demo** steps through
+sample photos, weather scoring and a bundled repair plan. **Hear a call** plays
+a scripted offline dispatcher negotiation. The booking is simulated in the
+browser only; it never contacts Mazed or changes a work order. The presentation
+and its exact list of public static files in `backend/access.py` need no login.
+
+Choose **Open dashboard** or visit `http://127.0.0.1:8765/office.html` for Elostirion.
+Select a pin or photo to see the evidence and risk
 heuristic. Resolve uncertain cases under **Needs review**. Approve `WO-001` in
 **Work orders**, then use **Field calls → Simulate WO-001** or connect Mazed
 using [the HTTP examples](../coord/contracts.md). **Reports** shows the result.
 Simulation sends real tool requests against the mock orders; do not run it
 alongside a technician call on the same order.
 
-An unconfigured demo is limited to loopback. Do not tunnel that interface.
+An unconfigured office dashboard and API are limited to loopback. Do not tunnel that interface.
 For Mazed set **distinct** random `OFFICE_API_KEY` and `FIELD_API_KEY` secrets
 server-side. Use HTTPS. Dashboard: Basic username `office`, password the office
 secret. Mazed: Bearer field secret only, injected by the tool host. It cannot
@@ -89,3 +96,8 @@ stock, purchase parts or send grid data to Olostep. No browser route triggers
 a scrape. Do not supply private URLs or secrets.
 
 Offline tests: `python -m unittest backend.test_field backend.test_reports backend.test_olostep vision.test_vision vision.test_pipeline`.
+
+Optional homepage check: with the local server running, install Playwright in
+your development environment (`python -m pip install playwright`, then
+`python -m playwright install chromium`) and run `python scripts/check_homepage.py`.
+It exercises four viewport sizes without uploading photos or modifying orders.

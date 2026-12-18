@@ -234,6 +234,16 @@ class FieldTest(unittest.TestCase):
         }.items():
             self.assertEqual(scores[key], value)
 
+    def test_public_presentation_is_separate_from_office(self):
+        from backend.access import SITE_FILES
+
+        with patch.dict(os.environ, FIELD_API_KEY="voice", OFFICE_API_KEY="dashboard"):
+            for path in SITE_FILES:
+                self.assertEqual(self.client.get(path).status_code, 200, path)
+            for path in ("/office.html", "/app.js", "/dashboard", "/photo/F-001", "/events"):
+                self.assertEqual(self.client.get(path).status_code, 401, path)
+            self.assertEqual(self.client.get("/office.html", auth=("office", "dashboard")).status_code, 200)
+
     def test_role_separation(self):
         with patch.dict(os.environ, FIELD_API_KEY="voice", OFFICE_API_KEY="dashboard"):
             voice = TestClient(main.app, headers={"Authorization": "Bearer voice"})
