@@ -95,7 +95,8 @@ async def authorize(request, call_next):
                 key in headers for key in ("forwarded", "x-forwarded-for", "x-forwarded-host")
             )
         )
-        expected = base64.b64encode(f"office:{office}".encode())
+        user = os.getenv("OFFICE_USER", "").strip() or "office"
+        expected = base64.b64encode(f"{user}:{office}".encode())
         if not local_demo and not (
             office and scheme.lower() == "basic" and compare_digest(credential.encode(), expected)
         ):
