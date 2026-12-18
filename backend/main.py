@@ -42,6 +42,7 @@ from backend.jobs import pipeline
 from backend.pipeline import ROOT, accuracy, mock, save, towers, work_orders
 from backend.reports import build_report, report_pdf
 from backend.resources import router as resources
+from backend.cleanup import router as cleanup
 from backend.ringing import router as ringing
 from backend.storage import now, store
 from backend.workflow import CHECKS, PROCEDURES
@@ -65,6 +66,7 @@ app.include_router(router)
 app.include_router(dispatcher)
 app.include_router(chief)
 app.include_router(resources)
+app.include_router(cleanup)
 app.include_router(calls)
 app.include_router(assignments)
 app.include_router(closeups)
