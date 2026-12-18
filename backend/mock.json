@@ -1,0 +1,27 @@
+{
+  "towers": [
+    {"id":"T-001","name":"Devínska Nová Ves","lat":48.211,"lon":16.977,"age":38,"section":"West","history":[{"date":"2025-02-10","repair":"Clamp replaced"}]},
+    {"id":"T-002","name":"Rača","lat":48.21,"lon":17.145,"age":29,"section":"North","history":[{"date":"2023-11-04","repair":"Tower recoated"}]},
+    {"id":"T-003","name":"Ružinov","lat":48.151,"lon":17.174,"age":24,"section":"East","history":[{"date":"2024-06-19","repair":"Crossarm inspected"}]},
+    {"id":"T-004","name":"Karlova Ves","lat":48.16,"lon":17.046,"age":33,"section":"West","history":[{"date":"2026-01-21","repair":"Insulator replaced"}]},
+    {"id":"T-005","name":"Petržalka","lat":48.11,"lon":17.102,"age":16,"section":"West","history":[{"date":"2022-07-01","repair":"Clamp replaced"}]},
+    {"id":"T-006","name":"Vajnory","lat":48.203,"lon":17.208,"age":19,"section":"East","history":[{"date":"2024-04-09","repair":"Structure surveyed"}]},
+    {"id":"T-007","name":"Dúbravka","lat":48.193,"lon":17.038,"age":12,"section":"West","history":[{"date":"2025-09-20","repair":"Coating renewed"}]},
+    {"id":"T-008","name":"Nové Mesto","lat":48.179,"lon":17.117,"age":35,"section":"North","history":[{"date":"2025-03-12","repair":"Fittings renewed"}]},
+    {"id":"T-009","name":"Vrakuňa","lat":48.139,"lon":17.211,"age":9,"section":"East","history":[{"date":"2023-07-17","repair":"Coating inspected"}]},
+    {"id":"T-010","name":"Podunajské Biskupice","lat":48.112,"lon":17.202,"age":20,"section":"East","history":[{"date":"2026-02-02","repair":"Insulator replaced"}]}
+  ],
+  "technicians": [{"id":"TECH-01","name":"Martin Horváth"},{"id":"TECH-02","name":"Eva Nováková"}],
+  "stock": {"insulator":5,"coating":2,"fastener":0},
+  "outages": [
+    {"section":"West","start":"2026-12-19T07:00:00Z","hours":4,"available":true},
+    {"section":"North","start":"2026-12-20T08:00:00Z","hours":3,"available":false},
+    {"section":"East","start":"2026-12-21T06:00:00Z","hours":6,"available":true}
+  ],
+  "procedures": {
+    "P-01":["Verify the affected insulator against the work pack.","Record the authorized crew's replacement.","Record site lead verification."],
+    "P-02":["Confirm the corrosion location.","Document the approved surface treatment.","Record site lead verification."],
+    "P-03":["Identify the obstruction or missing component.","Record specialist clearance and the authorized intervention.","Record site lead verification."]
+  },
+  "checks": {"C1":"Authorized isolation verified","C2":"Site safety briefing completed","C3":"Weather cleared by site lead"}
+}
