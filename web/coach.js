@@ -2,24 +2,29 @@
 // tiny label beside it, and moves on only when that thing is clicked.
 (() => {
   'use strict';
-  const STEP = 'elo-tour-step';   // new keys: everyone starts again at step 1
-  const OFF = 'elo-tour-off';
+  const STEP = 'elo-tour2-step';  // new keys: everyone starts again at step 1
+  const OFF = 'elo-tour2-off';
   const get = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
   const set = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
   const q = s => document.querySelector(s);
+  const ringing = () => q('[data-phone="accept"]');
 
-  // [label, how to find the target, event that completes the step]
+  // [label, target, event that completes the step, label and target while waiting]
   const STEPS = [
     ['1 · Upload a drone photo', () => q('[data-action="upload"]'), 'click'],
-    ['2 · Open a detection', () => pendingDetection() || q('[data-action="detail"]'), 'click'],
-    ['3 · Call me about this', () => q('dialog[open] [data-action="call-manager"]'), 'click'],
-    ['4 · Switch to the technician', () => q('#view-switch'), 'change'],
-    ['5 · Call the agent', () => q('.crew-call'), 'click'],
-    ['6 · Back to Manager', () => q('#view-switch'), 'change'],
-    ['7 · See the report', () => q('nav a[href="#reports"]'), 'click'],
+    ['2 · Use our sample photo', () => q('#use-sample'), 'click'],
+    ['3 · Pick a tower', () => q('#upload select[name="tower_id"]'), 'change'],
+    ['4 · Start inspection', () => q('#upload .actions .primary'), 'click'],
+    ['5 · Answer the manager call', ringing, 'click',
+      ['Grok is inspecting · the agent will call you', () => q('.progress') || q('main h1')]],
+    ['6 · After the call, switch to the technician', () => q('#view-switch'), 'change'],
+    ['7 · Answer the dispatcher', ringing, 'click',
+      ['The dispatcher calls you here', () => q('.crew-board h1') || q('main h1')]],
+    ['8 · Call the agent', () => q('.crew-call'), 'click',
+      ['Wait until the job is yours', () => q('.crew-board h1') || q('main h1')]],
+    ['9 · Done · back to Manager', () => q('#view-switch'), 'change'],
+    ['10 · See the report', () => q('nav a[href="#reports"]'), 'click'],
   ];
-  // Shown on step 5 until the dispatcher call has been accepted.
-  const WAIT = ['Wait here · the dispatcher calls you', () => q('.crew-board h1')];
 
   function pendingDetection() {
     if (typeof data === 'undefined' || !data) return null;
@@ -66,9 +71,9 @@
 
   function update() {
     if (off || index >= STEPS.length) return clear();
-    let [label, find, event] = STEPS[index];
+    let [label, find, event, wait] = STEPS[index];
     let el = find();
-    if (index === 4 && !el) { [label, find] = WAIT; el = find(); event = null; }
+    if (!el && wait) { [label, find] = wait; el = find(); event = null; }
     if (!el || el.offsetParent === null) return clear();
     if (el !== target || armed !== event) {
       clear();
