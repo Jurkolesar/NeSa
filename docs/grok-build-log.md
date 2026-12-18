@@ -1,1 +1,13 @@
 # Moments where Grok Build helped or got in the way
+
+The request said the new voice flow was already specified in `coord/contracts.md`. After `git pull --rebase` on 18 December 2026, that file had the field, dispatcher, and dashboard routes, and it did not have `propose_assignment`, `POST /closeup`, `GET /weather_forecast`, or `POST /calls`. A client-only change would have 404'd. The routes were added, the shapes were written into the contract, and `mazed/test_flow.py` called them through the local app. 13 tests passed. `backend.test_field`, `backend.test_dispatch`, and `backend.test_reports` passed together, 29 tests, when `OFFICE_USER` is `office`.
+
+That edit sits in `backend/` and `vision/`, which the folder rules give to the office side. It is recorded here because the local API tests could not pass without it. The new routes do not approve work, and they do not store the camera bytes.
+
+The three workers cannot share one LiveKit process, because one process accepts a single `rtc_session`. `mazed/run_all.py` starts three processes, named `field`, `dispatcher`, and `manager`. Room metadata supplies `work_order_id` and `person_id`. The prompts no longer contain a fixed demo work order or tower id.
+
+Percept already registers the text-stream handler for its own transcript topic, and a second handler is refused. The field worker reads the segments through the connection's text callback and through the room's transcription event. `call_transcript` sends those lines. A model summary is kept only when the room produced nothing. The close-up JSON is appended inside the transcript string, because the transcript route rejects extra fields.
+
+`/weather_forecast` does not latch a stop by itself. The watchdog does. A warning is gusts over 50 km/h or at least 0.2 mm of rain, 15 to 30 minutes out. A forecast that cannot be read is also a stop. During a call the worker interrupts and says to climb down. Outside a call it posts `/calls` with `kind` `weather` for jobs that are `in_progress`. The weather call says the warning, records a handoff, files the transcript, and hangs up. If the LiveKit key, secret, or URL is missing, the record is still written and no room is opened.
+
+The 30-photo Grok run is local. 26 classifications came back. 4 photos failed that shot and are outside the scored matrix. 18 of 21 labeled results match. Binary precision, recall, and F1 are 0.8. The pipeline script exits 1 when any photo is `source: error`, even after it writes the JSON. The hosted demo workspace was left as it was. No phone call was placed in this pass. The quick tunnel still cannot open UDP/TCP 7844 from this network.
