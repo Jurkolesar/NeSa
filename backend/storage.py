@@ -205,4 +205,15 @@ class Store:
             return bytes(row[0]) if row else None
 
 
-store = Store(Path(os.getenv("ELO_DATA_DIR") or DATA))
+
+
+def workspace_mode():
+    """ELO_WORKSPACE=demo (default) or operational. Each mode has its own tables,
+    so switching never deletes or overwrites the other workspace."""
+    mode = os.getenv("ELO_WORKSPACE", "").strip().lower() or "demo"
+    if mode not in {"demo", "operational"}:
+        raise RuntimeError("ELO_WORKSPACE must be demo or operational")
+    return mode
+
+
+store = Store(Path(os.getenv("ELO_DATA_DIR") or DATA), demo=workspace_mode() == "demo")

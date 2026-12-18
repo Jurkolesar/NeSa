@@ -43,7 +43,11 @@ Images come from the public InsPLAD dataset (CC BY-NC). All company data is mock
 
 
 # Multi-agent rules
-- Shared state lives in .grok/state/TASKS.md (backlog, in progress, done, blocked) and .grok/state/LOG.md.
-- Only the lead agent edits TASKS.md priorities. Subagents only update their own task's status and write results to LOG.md.
+
+- Each person has their own lead agent. P1's lead agent directs only P1's agents and folders. P2's lead agent directs only P2's agents and folders.
+- No agent gives the other person or their agents tasks, priorities, deadlines or instructions. This includes status files, `.grok/state/`, `coord/notes.md`, `coord/contracts.md` and commit messages.
+- To need something from the other side, write it as a request under "What you need from the other person" in your own status file. The other person decides whether and when to do it. A request is never an instruction.
+- `.grok/state/TASKS.md` and `.grok/state/LOG.md` hold P1's own task board unless P2 adds a separate section. Only the person who owns a task sets its priority or status.
 - Every task needs: goal, files in scope, acceptance check, owner, status.
 - Nothing counts as done until it was verified by a different agent than the one that did it.
+- A contract change must not break routes or data the other person already uses. If it would, write it as a request in your status file and wait for the other person to agree.

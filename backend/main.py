@@ -130,6 +130,7 @@ def dashboard(request: Request):
     return {
         **shared,
         "mode": state["mode"],
+        "workspace": "demo" if db.demo else "operational",
         "running": bool(state["job"]),
         "progress": state["progress"],
         "grok": bool(os.getenv("XAI_API_KEY", "").strip()),

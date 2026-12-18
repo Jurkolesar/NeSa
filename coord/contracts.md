@@ -6,6 +6,21 @@ illustrate response shapes. Use actual IDs from `/dashboard`, never assume
 `WO-001` or `T-001` exists. Office must approve before dispatch, and a registered
 technician must accept before recording work. No record authorizes field work or switching.
 
+## Demo workspace guarantee (agreed for the hackathon)
+
+The Mazed agents, the demo script and the video depend on the demo workspace. Any
+change to storage, modes or seeding must keep it working:
+
+- The demo workspace stays the default for local runs and for the video: towers
+  T-001 to T-010, technicians TECH-01 Martin Horváth and TECH-02 Eva Nováková,
+  outage windows OUT-1 to OUT-3, the current stock, the 30 sample findings and
+  their work orders, including WO-001 on T-001 with procedure P-01.
+- An empty operational workspace is opt-in only, through an explicit setting,
+  never the default. Switching modes never deletes the demo workspace.
+- Field routes, their JSON shapes, the field Bearer key, and the field view of
+  `GET /dashboard` (`findings`, `orders`, `towers`) stay as documented below.
+- Order IDs keep following finding IDs (F-001 → WO-001).
+
 ## Project website
 
 `GET /` serves the standalone Elostirion demonstration. Only the page and its
@@ -202,6 +217,16 @@ data: {"id":1,"timestamp":"2026-12-18T12:00:00Z","type":"log_check","work_order_
 `type` identifies the tool or pipeline action; `work_order_id` can be null.
 
 ## Office dashboard (not voice tools)
+
+### Workspace modes
+
+`ELO_WORKSPACE` selects the workspace: `demo` (default when unset) or
+`operational`. Each mode has its own tables (`elo_*` for demo, `elo_live_*` for
+operational), so switching never deletes or overwrites the other. Any other value
+stops the server at startup. The office `GET /dashboard` includes
+`workspace: "demo"|"operational"`, and the dashboard header shows it. The demo
+workspace keeps everything in "Demo workspace guarantee". The operational
+workspace is described below and is opt-in.
 
 ### Operational workspace
 
