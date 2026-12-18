@@ -14,10 +14,10 @@ function intake() {
     <office-landscape aria-hidden="true"></office-landscape>
     <div class="intake-copy">
       <h2>${first ? 'Add your first tower' : 'Start your first inspection'}</h2>
-      <p>${first ? 'Register a tower and its location to connect inspection photos with local weather and work orders.'
-        : 'Drop drone photos here or choose files to inspect. Select the tower before starting analysis.'}</p>
-      <button class="secondary" data-action="${first ? 'add-tower' : 'upload'}">
-        ${first ? 'Add tower' : 'Choose photos'} ${icon('arrow-right',17)}
+      <p>${first ? 'Enter the tower location to pair inspection photos with local weather and plan repairs.'
+        : 'Drop drone photos or a video here, then select the tower before starting the inspection.'}</p>
+      <button class="primary" data-action="${first ? 'add-tower' : 'upload'}">
+        ${icon(first ? 'plus' : 'upload',17)} ${first ? 'Add tower' : 'Upload photos or video'}
       </button>
     </div>
   </section>`;
@@ -31,14 +31,14 @@ function activity() {
       ${event.work_order_id ? `<small>${esc(event.work_order_id)}</small>` : ''}</span>
       <time title="${esc(when.toLocaleString())}" datetime="${esc(event.timestamp)}">${when.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</time></li>`;
   });
-  return `<section class="panel activity"><div class="section-head"><h2>Recent activity</h2>${icon('activity',19)}</div>
+  return `<section class="panel activity"><div class="section-head"><h2>${icon('activity')}Recent activity</h2></div>
     ${entries.length ? `<ul class="activity-list">${entries.join('')}</ul>` :
       empty('No activity yet','Tower updates, inspections and field actions will appear here.')}</section>`;
 }
 
 function overview() {
   const latest = data.findings.filter(hasPhoto).slice(-5).reverse();
-  return `${stats()}${intake()}
+  return `${intake()}${stats()}
     <div class="overview">${risks()}${activity()}</div>
     ${latest.length ? `<div class="photos-head"><h2>Recent photos</h2>${link('inspections')}</div>${gallery(latest)}` : ''}
     ${evaluation()}`;

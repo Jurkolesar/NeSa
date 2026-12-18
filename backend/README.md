@@ -6,7 +6,7 @@ Run from the repository root, Python 3.12:
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r backend/requirements.txt
-uvicorn backend.main:app --host 127.0.0.1 --port 8765
+ELO_WORKSPACE=operational uvicorn backend.main:app --host 127.0.0.1 --port 8765
 ```
 
 Open `http://127.0.0.1:8765` for the project homepage. **Run demo** steps through
@@ -16,11 +16,14 @@ browser only; it never contacts Mazed or changes a work order. The presentation
 and its exact list of public static files in `backend/access.py` need no login.
 
 Choose **Open dashboard** or visit `http://127.0.0.1:8765/office.html` for Elostirion.
-The default demo seeds 30 InsPLAD photos, WO-001 on T-001, two technicians,
-outages and stock on first use. To rehearse from scratch without deleting
-orders, point `ELO_DATA_DIR` to a new local directory with `DATABASE_URL` unset.
-Set `ELO_WORKSPACE=operational` explicitly for the isolated, initially empty
-live workspace. **Add tower** there with the actual section and coordinates.
+The operational office starts empty. Vercel defaults to `operational`; use the
+command above locally and set the same `ELO_WORKSPACE` for CLI jobs. An unset
+local server or explicit `ELO_WORKSPACE=demo` uses a separate rehearsal
+workspace with 30 InsPLAD photos, WO-001 on T-001, two technicians, outages
+and stock. To rehearse from scratch without deleting orders, point `ELO_DATA_DIR`
+to a new local directory with `DATABASE_URL` unset.
+
+In the operational workspace **Add tower** with the actual section and coordinates.
 **Upload photos or video** takes one tower per batch: up to 50 photos or
 one MP4, MOV or WebM, 3 MiB total. FFmpeg samples at seconds 0–29, at most
 30 images. Identical frames can reuse the same inference.
@@ -71,7 +74,7 @@ worker. A lost job expires after 15 minutes without progress; previous data rema
    Reissuing a link revokes the previous one. The invitation lasts 30 minutes;
    `?person=TECH-01` alone grants no access. The manager answers in the office.
 4. A batch with new Grok defects rings the manager. For a rehearsal use
-   **Zavolať manažérovi**. Under **Work orders**, **Schváliť a odoslať** approves
+   **Call manager**. Under **Work orders**, **Approve and call** approves
    the proposal and rings the selected technician. Accepting a call is not
    acceptance of the job: the dispatcher records the decision via `/dispatch`.
 5. A field call publishes microphone and camera on acceptance. **Odoslať detail**
@@ -132,7 +135,10 @@ open a matching order to see **Supplier reference**. This does not change
 stock, purchase parts or send grid data to Olostep. No browser route triggers
 a scrape. Do not supply private URLs or secrets.
 
-Offline tests: `python -m unittest backend.test_field backend.test_dispatch backend.test_live backend.test_reports backend.test_olostep vision.test_vision vision.test_pipeline vision.test_operational`.
+Offline tests: `python -m unittest discover -s backend` and
+`python -m unittest vision.test_vision vision.test_pipeline vision.test_operational`.
+With a fresh operational server running locally and Playwright Chromium installed,
+run `python scripts/check_homepage.py` (set `ELO_TEST_PORT` if not using 8765).
 
 Optional homepage check: with the local server running, install Playwright in
 your development environment (`python -m pip install playwright`, then

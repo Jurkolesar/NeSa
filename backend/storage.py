@@ -193,9 +193,9 @@ class Store:
 
 
 def workspace_mode():
-    """ELO_WORKSPACE=demo (default) or operational. Each mode has its own tables,
-    so switching never deletes or overwrites the other workspace."""
-    mode = os.getenv("ELO_WORKSPACE", "").strip().lower() or "demo"
+    """Keep local rehearsals isolated from the hosted operational workspace."""
+    default = "operational" if os.getenv("VERCEL") else "demo"
+    mode = os.getenv("ELO_WORKSPACE", "").strip().lower() or default
     if mode not in {"demo", "operational"}:
         raise RuntimeError("ELO_WORKSPACE must be demo or operational")
     return mode

@@ -128,6 +128,24 @@ class LiveWorkspaceTest(unittest.TestCase):
             )
         self.assertFalse(self.dashboard()["findings"])
 
+    def test_field_tools_use_only_the_registered_roster_and_locations(self):
+        self.assertEqual(self.field.get("/technicians").json(), {"technicians": []})
+        self.assertEqual(self.field.get("/weather_forecast/T-001").status_code, 404)
+        # A real customer can use the same identifier as a rehearsal tower.
+        registered = self.post(self.office, "/resources/towers", {**self.tower, "id": "T-001"})
+        with patch("backend.field.half_hour", return_value={"source": "unavailable"}) as forecast:
+            self.field.get("/weather_forecast/T-001").raise_for_status()
+            forecast.assert_called_once_with(registered)
+        self.post(self.office, "/resources/technicians", self.tech)
+        self.assertEqual(self.field.get("/technicians").json(), {"technicians": [self.tech]})
+        self.assertEqual(self.office.get("/people").json()["people"][0], self.tech)
+        self.post(self.office, "/pipeline", {"tower_id": "T-001", "images": [image("green")]}, 202)
+        (row,) = self.dashboard()["findings"]
+        proposal = {"finding_id": row["id"], "person_id": self.tech["id"]}
+        self.post(self.field, "/propose_assignment", {**proposal, "person_id": "TECH-01"}, 409)
+        saved = self.post(self.field, "/propose_assignment", proposal)
+        self.assertEqual(saved["person_name"], self.tech["name"])
+
     def test_resources_are_office_only_and_persistent(self):
         resources = {
             "towers": self.tower,
@@ -203,6 +221,10 @@ class LiveWorkspaceTest(unittest.TestCase):
         self.post(
             self.field, "/log_finding", {**ref, "finding": "Disc split", "false_alarm": False}
         )
+        request = {**ref, "kind": "weather"}
+        self.post(self.field, "/calls", {**request, "person_id": "TECH-01"}, 409)
+        (call,) = self.post(self.field, "/calls", request)["calls"]
+        self.assertEqual(call["person_name"], tech["name"])
         steps = list(range(1, order["total_steps"] + 1))
         self.assertTrue(steps)
         for step in steps:

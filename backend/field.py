@@ -499,7 +499,7 @@ def _closeup_body(order, finding, size, classified=None):
         "severity": (finding or order)["severity"],
         "reason": (finding or {}).get("reason") or "",
     }
-    steps = list(mock["procedures"][order["procedure_id"]])
+    steps = list(PROCEDURES[order["procedure_id"]])
     if not classified or classified.get("source") != "grok":
         return {
             "work_order_id": order["id"],

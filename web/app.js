@@ -82,13 +82,13 @@ async function refresh() {
 
 function stats() {
   const rows = [
-    ['images','Photos uploaded',data.findings.filter(hasPhoto).length,'blue','inspections'],
-    ['triangle-alert','Defects detected',ranked.filter(f => !['unknown','none'].includes(f.defect)).length,'red','inspections/defects'],
-    ['eye','Needs review',ranked.filter(needsReview).length,'amber','inspections/review'],
-    ['clipboard-list','Open work orders',data.orders.filter(o => o.status !== 'closed').length,'purple','orders/open']
+    ['images','Photos uploaded',data.findings.filter(hasPhoto).length,'inspections'],
+    ['triangle-alert','Defects detected',ranked.filter(f => !['unknown','none'].includes(f.defect)).length,'inspections/defects'],
+    ['eye','Needs review',ranked.filter(needsReview).length,'inspections/review'],
+    ['clipboard-list','Open work orders',data.orders.filter(o => o.status !== 'closed').length,'orders/open']
   ];
-  return `<section class="stats">${rows.map(([symbol,label,count,color,to]) =>
-    `<a class="panel stat ${color}" href="#${to}"><span class="tile">${icon(symbol,23)}</span>
+  return `<section class="stats">${rows.map(([symbol,label,count,to]) =>
+    `<a class="stat" href="#${to}"><span class="tile">${icon(symbol,20)}</span>
       <div><span>${label}</span><strong>${count}</strong></div>${icon('chevron-right',16)}</a>`).join('')}</section>`;
 }
 
@@ -96,10 +96,11 @@ function risks() {
   const rows = ranked.filter(f => hasRisk(f) && orderFor(f)?.status !== 'closed');
   const awaiting = ranked.filter(unassessed).length;
   const top = rows.filter((f,i) => rows.findIndex(r => r.tower_id === f.tower_id) === i).slice(0,5);
-  return `<section class="panel ranking"><div class="section-head"><h2>Risk ranking</h2>${link('inspections/risk')}</div>
+  return `<section class="panel ranking"><div class="section-head"><h2>${icon('triangle-alert')}Risk ranking</h2>${rows.length ? link('inspections/risk') : ''}</div>
     <div class="risk-list">${top.map(f => `<button class="risk-row" data-action="detail" data-id="${esc(f.id)}">
       ${photo(f)}<span class="row-info"><b>${names[f.defect]}</b><small>${esc(f.tower_id)} · ${esc(tower(f.tower_id)?.name || 'Tower unavailable')}</small></span>
-      ${badge(f)}${icon('chevron-right',16)}</button>`).join('') || (awaiting ? empty('Awaiting classification','Review outstanding findings before ranking risk.') : empty('No open risks','Check inspections for new findings.'))}</div>
+      ${badge(f)}${icon('chevron-right',16)}</button>`).join('') || (awaiting ? empty('Awaiting classification','Review outstanding findings before ranking risk.') :
+        data.findings.length ? empty('No open risks','Check inspections for new findings.') : empty('No inspections yet','Findings will appear here in order of risk.'))}</div>
       ${awaiting ? `<div class="call-tip">${awaiting} unassessed ${link('inspections/review','Review findings')}</div>`:''}</section>`;
 }
 
@@ -155,7 +156,7 @@ function inspections() {
 
 function approval(o) {
   if (o.status==='pending' && data.proposals.some(p=>p.work_order_id===o.id && p.status==='pending')) {
-    return link('orders/pending','Návrh agenta');
+    return link('orders/pending','Agent proposal');
   }
   return o.status === 'pending' ? `<button class="primary compact" data-action="approve" data-id="${esc(o.id)}" ${data.running?'disabled':''}>${icon('check',16)} Approve</button>` : '';
 }
@@ -234,12 +235,12 @@ setInterval(watchWeather, 10000);
 
 function closeupEvidence(items) {
   if (!items?.length) return '';
-  return `<section class="closeup-list"><h3>Detailné zábery z hovoru</h3>${items.map(item=>
+  return `<section class="closeup-list"><h3>Call close-ups</h3>${items.map(item=>
     `<figure><a href="/closeups/${encodeURIComponent(item.closeup_id)}" target="_blank" rel="noopener">
-      <img alt="Detail zo stožiara" loading="lazy" src="/closeups/${encodeURIComponent(item.closeup_id)}"></a>
+      <img alt="Tower close-up" loading="lazy" src="/closeups/${encodeURIComponent(item.closeup_id)}"></a>
       <figcaption><b>${esc(item.observation)}</b>
-        <p>${item.needs_review ? 'Vyžaduje kontrolu' : 'Grok'} · ${Math.round(item.confidence*100)} %${item.recommended_step ? ` · Súvisiaci krok ${esc(item.recommended_step)}` : ''}</p>
-        <small>${stamp(item.timestamp)} · Nenahrádza bezpečnostnú kontrolu</small></figcaption>
+        <p>${item.needs_review ? 'Needs review' : 'Grok'} · ${Math.round(item.confidence*100)}%${item.recommended_step ? ` · Related step ${esc(item.recommended_step)}` : ''}</p>
+        <small>${stamp(item.timestamp)} · Does not replace a safety check</small></figcaption>
     </figure>`).join('')}</section>`;
 }
 
@@ -323,12 +324,9 @@ function reports() {
 
 function render() {
   if (!data) return;
-  const ws = $('#workspace');
-  if (ws && data.workspace) {
-    ws.hidden = false;
-    ws.textContent = data.workspace === 'demo' ? 'Demo workspace' : 'Operational workspace';
-    ws.className = 'workspace ' + data.workspace;
-  }
+  const ring = $('[data-action="ring"]');
+  ring.disabled = !data.calls_enabled;
+  ring.title = data.calls_enabled ? 'New call' : 'Calling is not configured on this server';
   const [key,selected] = location.hash.slice(1).split('/');
   page = Object.hasOwn(pages,key) ? key : 'overview';
   filter = page==='resources' ? (Object.hasOwn(resourceTabs,selected) ? selected : 'towers') : selected || 'all';
@@ -337,16 +335,17 @@ function render() {
   document.title = `${title} · Elostirion`;
   $('nav').innerHTML = Object.entries(pages).map(([id,[symbol,name]]) =>
     `<a href="#${id}" aria-label="${name}" ${id === page?'aria-current="page"':''}>${icon(symbol,17)}<span>${name}</span><small>${({orders:'Orders',calls:'Calls'})[id] || name}</small></a>`).join('');
-  const lead = `<div class="lead"><div><h1>${title}</h1>
-    <div class="meta">${icon('calendar-days',15)} ${new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}
-      ${data.demo?'<span class="badge review">Demo · InsPLAD</span>':''}</div></div>
-    ${home || page === 'inspections' ? `<button class="primary" data-action="upload" ${data.running?'disabled':''}>
+  const lead = `<div class="lead"><div><div class="meta">
+    <span>${data.workspace === 'demo' ? 'Demo · InsPLAD' : 'Office'}</span><i></i>
+    ${new Date().toLocaleDateString('en-GB',{month:'short',day:'numeric',year:'numeric'})}</div>
+    <h1>${title}</h1></div>
+    ${(home && (data.findings.length || data.running)) || page === 'inspections' ? `<button class="primary" data-action="upload" ${data.running?'disabled':''}>
     ${data.running?icon('refresh-cw')+' Inspecting…':icon('upload')+' Upload<span> photos or video</span>'}</button>` : ''}</div>`;
   const p = data.progress;
   const progress = data.running || ['failed','error'].includes(p?.stage) || (page==='inspections' && p) ? `<div class="progress" role="status">
     <b>${esc((p?.stage || 'Starting').replaceAll('_',' ').replace(/^./,c=>c.toUpperCase()))}</b> · ${p?.stage==='ranking' ? 'Checking forecasts' : esc(p?.message || 'Inspecting photos…')}
     ${data.running && p?.total ? ` · ${esc(p.completed)}/${esc(p.total)}<progress aria-label="Photos processed" max="${esc(p.total)}" value="${esc(p.completed)}"></progress>`:''}</div>` : '';
-  const proposals = page==='orders' || (home && data.proposals.length) ? assignmentPanel() : '';
+  const proposals = (page==='orders' || home) && data.proposals?.length ? assignmentPanel() : '';
   main.innerHTML = lead + progress + proposals + (home ? overview() : {inspections,orders,calls,reports,resources}[page]());
 }
 
@@ -560,6 +559,7 @@ document.addEventListener('click', async e => {
   const {action,id} = button.dataset;
   try {
     if (action === 'close') dialog.close();
+    if (action === 'ring') await callDialog();
     if (action === 'refresh') await refresh();
     if (action === 'detail') detail(finding(id));
     if (action === 'tower') showTower(id);
@@ -617,6 +617,7 @@ dialog.addEventListener('submit', async event => {
     // A named input such as "id" shadows properties on HTMLFormElement.
     if (form.matches('#upload')) return await startBatch(form);
     if (form.matches('#resource')) return await form.saveResource();
+    if (form.matches('#ring')) return await ringPerson(form);
     const {defect,severity,reason} = Object.fromEntries(new FormData(form));
     if (form.matches('#clear-stop')) {
       await api('clear_stop',{work_order_id:form.dataset.id,reason:reason.trim()});
@@ -646,7 +647,8 @@ stream?.addEventListener('message',event => {
   const update = JSON.parse(event.data);
   window.phoneEvent(update);
   if (update.id <= (data?.events.at(-1)?.id || 0)) return;
-  if (update.type === 'pipeline' || update.type === 'fallback') notify(update.message);
+  // The stream replays history on page load, before the first snapshot can arrive.
+  if (data && (update.type === 'pipeline' || update.type === 'fallback')) notify(update.message);
   clearTimeout(pending);
   pending = setTimeout(refresh,80);
 });

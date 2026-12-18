@@ -1,13 +1,17 @@
-"""Offline browser smoke test. Start Elostirion on port 8765 before running."""
+"""Read-only browser smoke test. Run against a local Elostirion server."""
+
+import os
 
 from playwright.sync_api import expect, sync_playwright
+
+BASE = "http://127.0.0.1:" + os.environ.get("ELO_TEST_PORT", "8765")
 
 
 def check_motion(browser):
     page = browser.new_page(viewport={"width": 1440, "height": 900})
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    page.goto("http://127.0.0.1:8765/")
+    page.goto(BASE)
     expect(page.locator("#stage")).to_have_text("risk assessment", timeout=15000)
     page.locator("#motion").click()
     expect(page.locator("#stage span")).to_have_css("opacity", "1")
@@ -26,7 +30,7 @@ def check(browser, width, height):
     page.on("response", lambda r: errors.append(r.url) if r.status >= 400 else None)
     # A simulated phone call must never change an office work order.
     page.on("request", lambda r: errors.append(r.url) if r.method == "POST" else None)
-    page.goto("http://127.0.0.1:8765/")
+    page.goto(BASE)
     get = page.locator
     expect(get(".wordmark")).to_have_text("Elostirion")
     expect(get("#stage")).to_have_text("grid inspections")
@@ -117,13 +121,31 @@ def check(browser, width, height):
     expect(get("details").last.locator("p")).to_be_visible()
     get("a.office").click()
     expect(get("h1")).to_have_text("Operations overview")
+    assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
+    expect(get("html")).to_have_css("background-color", "rgb(6, 5, 8)")
+    state = page.request.get(BASE + "/dashboard").json()
+    if not state["calls_enabled"]:
+        expect(get('[data-action="ring"]')).to_be_disabled()
+    if state["workspace"] == "operational" and not state["towers"]:
+        expect(get(".stat strong")).to_have_text(["0"] * 4)
+        expect(get(".intake button")).to_have_text("Add tower")
+        expect(get(".intake button")).to_have_css("background-color", "rgb(206, 180, 255)")
+        get(".intake button").click()
+        expect(get("#resource")).to_be_visible()
+        page.keyboard.press("Escape")
     # An empty office mounts the compact scene without any public demo controls.
     if get("office-landscape").count():
         expect(get("office-landscape canvas")).to_have_count(2)
         page.wait_for_function("""() => document.querySelector(
             'office-landscape canvas'
         ).getContext('2d').getImageData(0, 0, 1, 1).data[3] > 0""")
-    page.goto("http://127.0.0.1:8765/#orders/open")
+    get('nav a[href="#resources"]').click()
+    get('a[href="#resources/stock"]').click()
+    expect(get(".resource-row")).to_have_count(len(state["stock"]))
+    get('nav a[href="#calls"]').click()
+    if not state["calls_enabled"]:
+        expect(get(".phone-tools")).to_have_text("Calling is not configured on this server.")
+    page.goto(BASE + "/#orders/open")
     expect(get("h1")).to_have_text("Work orders")
     assert not errors, errors
     page.close()
