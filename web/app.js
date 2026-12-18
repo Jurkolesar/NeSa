@@ -67,6 +67,7 @@ async function refresh() {
     connection(stream?.readyState === 1 ? 'Live' : 'Polling');
     if (JSON.stringify(state) === JSON.stringify(data)) return;
     data = state;
+    for (const event of state.events) window.phoneEvent(event);
     const score = f => hasRisk(f) ? f.risk_score : 0;
     ranked = data.findings.slice().sort((a,b) => score(b) - score(a));
     render();
@@ -206,7 +207,7 @@ function callPanel(o) {
   });
   return `<article class="panel call-panel"><div class="section-head">
     <h2>${icon('phone-call')} ${esc(o.id)} · ${names[o.defect]}</h2><span class="state ${esc(o.status)}">${statuses[o.status]}</span></div>
-    ${dispatchDetails(o)}
+    ${dispatchDetails(o)}${phoneOrder(o)}
     <div class="evidence report-body">
     <div><h3>${esc(tech?.name || o.technician_id || 'Unassigned')}</h3>${esc(o.tower_id)} · ${esc(tower(o.tower_id)?.name || 'Tower unavailable')}
       ${!o.technician_id && o.status==='approved' ? '<p>Assignment starts when a technician accepts the dispatch.</p>' : ''}
@@ -230,7 +231,7 @@ function calls() {
   const rows = data.orders.filter(o => o.status !== 'pending');
   const selected = rows.find(o => o.id === filter) || rows.find(o => o.weather_stop) ||
     rows.find(o => ['in_progress','approved'].includes(o.status)) || rows.at(-1);
-  return `<div class="call-selector">${rows.length ? `<label>Work order
+  return `${phoneControls()}<div class="call-selector">${rows.length ? `<label>Work order
     <select id="call-order">${rows.map(o =>
       `<option value="${esc(o.id)}" ${selected===o?'selected':''}>${esc(o.tower_id)} · ${esc(shortOrder(o.id))} · ${o.weather_stop?'Weather stop':statuses[o.status]}</option>`).join('')}</select></label>` : ''}
     ${link('orders','View work orders')}</div>
@@ -575,6 +576,7 @@ stream?.addEventListener('open',refresh);
 stream?.addEventListener('error',() => connection('Polling'));
 stream?.addEventListener('message',event => {
   const update = JSON.parse(event.data);
+  window.phoneEvent(update);
   if (update.id <= (data?.events.at(-1)?.id || 0)) return;
   if (update.type === 'pipeline' || update.type === 'fallback') notify(update.message);
   clearTimeout(pending);
