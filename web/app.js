@@ -593,6 +593,10 @@ document.addEventListener('click', async e => {
       notify(`Deleted ${id}`);
       await refresh();
     }
+    if (action === 'close-guide') {
+      try { localStorage.setItem('elo-guide-closed', '1'); } catch {}
+      render();
+    }
     if (action === 'call-manager') {
       // Same manager call as after a new inspection, focused on this one finding.
       await api('calls', {kind: 'manager', work_order_id: id});

@@ -36,13 +36,32 @@ function activity() {
       empty('No activity yet','Tower updates, inspections and field actions will appear here.')}</section>`;
 }
 
+// Judges' walkthrough. A real sequence, so the steps are numbered.
+const GUIDE_STEPS = [
+  ['Upload a drone photo', 'Click <b>Upload photos or video</b>, pick a tower such as T-001 and tick paid inspection. Grok marks the defect and ranks it by risk.'],
+  ['Answer the manager call', 'This dashboard rings and the agent briefs you on the defect. Say <b>“Give it to Eva”</b>, then <b>“Yes”</b>. You can also open any detection and click <b>Call me about this</b>.'],
+  ['Become the technician', 'In the top-right menu choose <b>Technician · Eva Nováková</b>. About 15 seconds later the dispatcher calls with the brief: where, what, which part. Say you take the job.'],
+  ['Call the agent', 'Tap <b>Call the agent</b> and point the camera at the damaged part. It says what it sees and gives the repair steps one at a time. Say <b>“done”</b> after each.'],
+  ['Read the report', 'Switch back to <b>Manager</b> and open <b>Reports</b>. The call became a repair report.'],
+];
+
+function guide() {
+  try { if (localStorage.getItem('elo-guide-closed')) return ''; } catch {}
+  return `<section class="panel judge-guide" aria-labelledby="guide-title">
+    <div class="section-head"><h2 id="guide-title">Try the whole flow in five steps</h2>
+      <button class="secondary compact" data-action="close-guide">Hide</button></div>
+    <p class="muted">Allow microphone and camera when the browser asks. Calls work best on a phone for the technician and a laptop for the manager, both signed in with the same login.</p>
+    <ol class="guide-steps">${GUIDE_STEPS.map(([title, text]) => `<li><b>${title}</b><span>${text}</span></li>`).join('')}</ol>
+  </section>`;
+}
+
 function overview() {
   const latest = data.findings.filter(hasPhoto).slice(-5).reverse();
   const last = (data.chief || []).findLast(message => message.role === 'chief');
   const strip = `<a class="panel chief-strip" href="#chief"><span class="tile">${icon('headset',20)}</span>
     <div><b>Chief technician</b><p>${last ? esc(last.text) : 'Propose a crew, place the dispatch call, and order the part on the work order.'}</p></div>
     ${icon('chevron-right',16)}</a>`;
-  return `${intake()}${stats()}${strip}
+  return `${data.role !== 'technician' ? guide() : ''}${intake()}${stats()}${strip}
     <div class="overview">${risks()}${activity()}</div>
     ${latest.length ? `<div class="photos-head"><h2>Recent photos</h2>${link('inspections')}</div>${gallery(latest)}` : ''}
     ${evaluation()}`;
