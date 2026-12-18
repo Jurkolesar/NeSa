@@ -5,6 +5,16 @@
 .resource-row .muted {margin-left:auto}
 .resource-row .link {flex:none}
 .resource-row .state {white-space:normal}
+.resource-map {margin-bottom:20px}
+.map-viewport {height:clamp(205px,32vw,395px);overflow:auto;scrollbar-color:#444d58 var(--bg)}
+.basemap {position:relative;height:100%;width:100%}
+.basemap::before {content:'';position:absolute;inset:0;background:url(/assets/bratislava.webp) center/100% 100%;filter:invert(1) hue-rotate(180deg) grayscale(.68) brightness(1.4)}
+.basemap.zoomed {width:200%;height:200%;cursor:grab;user-select:none}
+.basemap.zoomed:active {cursor:grabbing}
+.pin {position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;width:33px;height:33px;border-radius:50%;background:var(--accent);color:var(--bg);box-shadow:0 0 0 6px #ff783e27,0 2px 6px #0005}
+.pin:hover,.pin:focus-visible {background:white;z-index:1}
+.map-credit {display:block;padding:8px 15px;font-size:11px;text-align:right}
+.map-credit a:hover {text-decoration:underline}
 .form-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .resource-form>label:first-child,#upload>label:first-child {margin-top:0}
 .resource-form label,.form-pair label {min-width:0}
@@ -13,12 +23,19 @@ main {padding-bottom:40px}
 .activity-list {margin:0}
 .activity li {min-height:52px}
 .activity li time {white-space:nowrap}
+.stats {overflow:hidden}
+.progress b::first-letter {text-transform:uppercase}
 .intake .secondary {box-shadow:0 2px 12px #0002}
 .call-panel h2,.reports h2,.event code {overflow-wrap:anywhere;min-width:0}
+.call-panel .call-tip {flex-wrap:wrap}
+.call-tip>span {color:var(--ink)}
+.row-info .reference-id {font:11px var(--mono);white-space:normal;overflow-wrap:anywhere;color:#959fac}
+.activity li small {font:11px var(--mono);overflow-wrap:anywhere}
 .detail-title h2 {min-width:0}
 #size:empty {display:none}
 .drop {cursor:pointer}
 @media (max-width:740px) {
+  .toast {position:sticky;top:6px;transform:none;margin:16px auto 0;border-radius:12px;font-size:13px;pointer-events:none}
   .resource-row {gap:9px;padding:15px;flex-wrap:wrap}
   .resource-row .order-main {flex-basis:100%}
   .resource-row .muted {margin-left:0;margin-right:auto}

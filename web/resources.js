@@ -4,6 +4,51 @@ const inventoryParts = ['insulator','coating','fastener'];
 const stockLabel = part => data.stock?.[part] == null ? 'Stock unknown' : `${esc(data.stock[part])} in stock`;
 const ageLabel = age => age == null ? 'Age unknown' : `${esc(age)} ${age===1?'year':'years'} old`;
 
+// The bundled basemap covers only this extent. Never pin an out-of-area
+// asset to the edge or infer a line connection from the order of registration.
+function towerMap() {
+  const points = data.towers.filter(t => t.lon>=16.925 && t.lon<=17.265 && t.lat>=48.079 && t.lat<=48.243);
+  if (!points.length) return '';
+  return `<section class="panel resource-map">
+    <div class="section-head"><h2>Bratislava</h2><small>${points.length} of ${data.towers.length} in view</small>
+      <button class="icon-btn" data-scale="1" aria-label="Zoom out" disabled>${icon('minus')}</button>
+      <button class="icon-btn" data-scale="2" aria-label="Zoom in">${icon('plus')}</button>
+    </div>
+    <div class="map-viewport" tabindex="0" aria-label="Tower locations">
+      <div class="basemap">${points.map(t => {
+        const label = esc(`${t.id} · ${t.name}`);
+        return `<button class="pin" data-action="tower" data-id="${esc(t.id)}" aria-label="${label}" title="${label}"
+          style="left:clamp(17px,${(t.lon-16.925)/.34*100}%,100% - 17px);top:clamp(17px,${(48.243-t.lat)/.164*100}%,100% - 17px)">${towerIcon}</button>`;
+      }).join('')}</div>
+    </div>
+    <small class="map-credit"><a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> ·
+      <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
+      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></small>
+  </section>`;
+}
+
+document.addEventListener('click', event => {
+  const zoom = event.target.closest('.resource-map [data-scale]');
+  if (!zoom) return;
+  const view = $('.map-viewport');
+  const scale = Number(zoom.dataset.scale);
+  view.firstElementChild.classList.toggle('zoomed',scale===2);
+  view.scrollTo((view.scrollWidth-view.clientWidth)/2,(view.scrollHeight-view.clientHeight)/2);
+  document.querySelectorAll('.resource-map [data-scale]').forEach(b => b.disabled = b===zoom);
+});
+
+// Use native touch and keyboard scrolling, and allow grabbing the zoomed map with a mouse.
+document.addEventListener('pointerdown', event => {
+  const map = event.target.closest('.basemap.zoomed');
+  if (!map || event.pointerType !== 'mouse' || event.button || event.target.closest('button')) return;
+  event.preventDefault();
+  const view = map.parentElement;
+  const x = view.scrollLeft + event.clientX, y = view.scrollTop + event.clientY;
+  map.setPointerCapture(event.pointerId);
+  map.onpointermove = move => view.scrollTo(x-move.clientX,y-move.clientY);
+  map.onlostpointercapture = () => { map.onpointermove = null; };
+});
+
 function resources() {
   const type = Object.hasOwn(resourceTabs,filter) ? filter : 'towers';
   const rows = {
@@ -21,7 +66,7 @@ function resources() {
       <span class="row-info"><b>${part}</b><small>${stockLabel(part)}</small></span>
       <button class="link" data-action="resource" data-id="stock" data-part="${part}">Set stock</button></div>`)
   };
-  return tabs(resourceTabs) + `<section class="panel resources"><div class="section-head">
+  return tabs(resourceTabs) + (type==='towers' ? towerMap() : '') + `<section class="panel resources"><div class="section-head">
     <h2>${type==='outages'?'Outage windows':resourceTabs[type]}</h2>
     <button class="primary compact" data-action="resource" data-id="${type}">${icon('plus',16)}${resourceActions[type]}</button></div>
     ${rows[type]().join('') || empty(`No ${resourceTabs[type].toLowerCase()} yet`,{

@@ -22,6 +22,7 @@ const time = value => new Date(value).toLocaleTimeString('en-GB');
 const tower = id => data.towers.find(t => t.id === id);
 const finding = id => data.findings.find(f => f.id === id);
 const orderFor = f => data.orders.find(o => o.id === f.id.replace('F-', 'WO-'));
+const shortOrder = id => id.length > 14 ? `${id.slice(0,9)}…${id.slice(-4)}` : id;
 const fieldFinding = f => f?.source === 'field_agent';
 const hasPhoto = f => !fieldFinding(f) && Boolean(f.image);
 const photo = f => hasPhoto(f) ? `<img loading="lazy" src="/photo/${encodeURIComponent(f.id)}" alt="${names[f.defect]} at ${esc(f.tower_id)}">`
@@ -79,7 +80,7 @@ async function refresh() {
 
 function stats() {
   const rows = [
-    ['images','Photos inspected',data.findings.filter(hasPhoto).length,'blue','inspections'],
+    ['images','Photos uploaded',data.findings.filter(hasPhoto).length,'blue','inspections'],
     ['triangle-alert','Defects detected',ranked.filter(f => !['unknown','none'].includes(f.defect)).length,'red','inspections/defects'],
     ['eye','Needs review',ranked.filter(needsReview).length,'amber','inspections/review'],
     ['clipboard-list','Open work orders',data.orders.filter(o => o.status !== 'closed').length,'purple','orders/open']
@@ -158,7 +159,7 @@ function dispatchDetails(o) {
   const {dispatch:d, outage, reservation, purchase_request:request} = o;
   if (!d && !outage && !reservation && !request && o.status === 'pending') return '';
   const exhausted = d && (d.dispatch === 'exhausted' || (d.dispatch === 'declined' && !d.next_technician_id));
-  const status = !d ? 'Not recorded' : exhausted ? 'Exhausted · Office handoff'
+  const status = !d ? 'Awaiting technician acceptance' : exhausted ? 'Exhausted · Office handoff'
     : d.dispatch === 'accepted' ? `Accepted · ${esc(d.technician_id)}`
     : `${esc(d.technician_id)} declined · Next: ${esc(d.next_technician_id)}`;
   return `<div class="dispatch">
@@ -178,7 +179,8 @@ function orders() {
       const f = finding(o.id.replace('WO-', 'F-'));
       return `<div class="order-row">
         <button class="order-main" data-action="${f?'detail':'tower'}" data-id="${esc(f?.id || o.tower_id)}">
-        ${f ? photo(f) : towerIcon}<span class="row-info"><b>${names[o.defect]}</b><small>${esc(o.id)} · ${esc(o.tower_id)} · ${esc(tower(o.tower_id)?.name || 'Tower unavailable')}</small></span></button>
+        ${f ? photo(f) : towerIcon}<span class="row-info"><b>${names[o.defect]}</b><small>${esc(o.tower_id)} · ${esc(tower(o.tower_id)?.name || 'Tower unavailable')}</small>
+          <small class="reference-id">${esc(o.id)}</small></span></button>
         <span class="deadline">${o.fix_by ? `Fix by ${date(o.fix_by)}`:'No deadline'}</span><span class="state ${esc(o.status)}">${statuses[o.status]}</span>
         <div>${approval(o) || link(`calls/${esc(o.id)}`,o.weather_stop?'Weather stop':'Call details')}</div>
         ${dispatchDetails(o)}</div>`;
@@ -219,7 +221,8 @@ function callPanel(o) {
       <p><b>Findings</b> · ${recorded(o.findings)}</p><p><b>Parts</b> · ${recorded(o.parts)}</p>
     </div></div>
     <div class="call-tip">${report ? link(`reports/${esc(o.id)}`,'View repair report') : 'No report submitted'}
-      ${!o.technician_id && o.status==='approved' ? 'Awaiting dispatch acceptance':''}</div></article>`;
+      ${!o.technician_id && o.status==='approved' && !data.technicians.length ?
+        '<button class="link" data-action="resource" data-id="technicians">Add technician for dispatch</button>' : ''}</div></article>`;
 }
 
 function calls() {
@@ -228,7 +231,7 @@ function calls() {
     rows.find(o => ['in_progress','approved'].includes(o.status)) || rows.at(-1);
   return `<div class="call-selector">${rows.length ? `<label>Work order
     <select id="call-order">${rows.map(o =>
-      `<option value="${esc(o.id)}" ${selected===o?'selected':''}>${esc(o.id)} · ${esc(o.tower_id)} · ${o.weather_stop?'Weather stop':statuses[o.status]}</option>`).join('')}</select></label>` : ''}
+      `<option value="${esc(o.id)}" ${selected===o?'selected':''}>${esc(o.tower_id)} · ${esc(shortOrder(o.id))} · ${o.weather_stop?'Weather stop':statuses[o.status]}</option>`).join('')}</select></label>` : ''}
     ${link('orders','View work orders')}</div>
     ${selected ? callPanel(selected) : `<section class="panel call-panel">${empty('Waiting for approval','Approve a work order to follow its field call.')}</section>`}
     <section class="panel"><div class="section-head"><h2>${icon('activity')} Live activity · All orders</h2></div>
@@ -278,12 +281,12 @@ function render() {
   $('nav').innerHTML = Object.entries(pages).map(([id,[symbol,name]]) =>
     `<a href="#${id}" aria-label="${name}" ${id === page?'aria-current="page"':''}>${icon(symbol,17)}<span>${name}</span><small>${({orders:'Orders',calls:'Calls'})[id] || name}</small></a>`).join('');
   const lead = `<div class="lead"><div><h1>${title}</h1>
-    <div class="meta">${icon('calendar-days',15)} ${date(Date.now())}</div></div>
+    <div class="meta">${icon('calendar-days',15)} ${new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}</div></div>
     ${home || page === 'inspections' ? `<button class="primary" data-action="upload" ${data.running?'disabled':''}>
     ${data.running?icon('refresh-cw')+' Inspecting…':icon('upload')+' Upload<span> photos</span>'}</button>` : ''}</div>`;
   const p = data.progress;
   const progress = data.running || ['failed','error'].includes(p?.stage) || (page==='inspections' && p) ? `<div class="progress" role="status">
-    <b>${esc((p?.stage || 'Starting').replaceAll('_',' '))}</b> · ${p?.stage==='ranking' ? 'Checking forecasts' : esc(p?.message || 'Inspecting photos…')}
+    <b>${esc((p?.stage || 'Starting').replaceAll('_',' ').replace(/^./,c=>c.toUpperCase()))}</b> · ${p?.stage==='ranking' ? 'Checking forecasts' : esc(p?.message || 'Inspecting photos…')}
     ${data.running && p?.total ? ` · ${esc(p.completed)}/${esc(p.total)}<progress aria-label="Photos processed" max="${esc(p.total)}" value="${esc(p.completed)}"></progress>`:''}</div>` : '';
   main.innerHTML = lead + progress + (home ? overview() : {inspections,orders,calls,reports,resources}[page]());
 }
@@ -322,7 +325,7 @@ function detail(f) {
   modal(`${f.tower_id} · ${t?.name || 'Tower unavailable'}`,`<div class="detail">
     ${fieldFinding(f) ? '' : unknown ? photo(f) : inspectionPhoto(f)}<div class="detail-body"><div class="detail-title"><h2>${names[f.defect]}</h2>${badge(f)}</div>
     ${fieldFinding(f) ? `<p class="field-source">${icon('file-text',16)} Field report · ${esc(f.id)} · Severity ${esc(f.severity)} of 5</p>`:''}
-    ${f.reason ? `<p>${esc(f.reason)}</p>`:''}
+    ${f.reason && (f.source!=='error' || unknown) ? `<p>${esc(f.reason)}</p>`:''}
     ${unknown || fieldFinding(f) ? '' : `<p class="muted">${f.source==='grok' && Number.isFinite(f.confidence) ? `Grok confidence · ${Math.round(f.confidence*100)}%` : 'Manual review'} &nbsp; / &nbsp; Severity ${esc(f.severity)} of 5</p>`}
     ${hasRisk(f) ? `<h3>${f.needs_review ? 'Review' : 'Fix'} by ${date(f.fix_by)} · Risk ${esc(f.risk_score)}/100</h3><p>${esc(f.risk_reason)}. Heuristic only.</p>` : ''}
     <p>${icon('wind',16)} ${w?.next_hour_gusts == null ? 'Forecast unavailable' :
@@ -334,7 +337,7 @@ function detail(f) {
       <div id="severity-input"></div>
       <button class="primary">Save review</button></form>` : ''}
     ${o ? `<h3>${esc(o.id)} · ${statuses[o.status]}</h3>
-    <p>${esc(tech?.name || o.technician_id || 'Unassigned')} · ${o.part ? `${esc(o.part)} (${stockLabel(o.part)})` : 'Specialist review'}</p>
+    <p>${esc(tech?.name || o.technician_id || (o.status==='pending' ? 'Awaiting approval' : 'Awaiting technician acceptance'))} · ${o.part ? `${esc(o.part)} (${stockLabel(o.part)})` : 'Specialist review'}</p>
     ${note ? `<details><summary>Supplier reference · ${esc(note.supplier)}</summary>
       <p>${esc(note.excerpt)}</p>
       ${(note.specifications || []).map(spec=>`<p>• ${esc(spec)}</p>`).join('')}
@@ -362,6 +365,7 @@ function showTower(id) {
   const t = tower(id);
   if (!t) return notify('Tower unavailable');
   modal(`${t.id} · ${t.name}`,`<div class="detail-body"><p>Section ${esc(t.section)} · ${ageLabel(t.age)} · ${esc(t.lat)}, ${esc(t.lon)}</p>
+    <a class="link" href="https://www.openstreetmap.org/?mlat=${encodeURIComponent(t.lat)}&amp;mlon=${encodeURIComponent(t.lon)}#map=16/${encodeURIComponent(t.lat)}/${encodeURIComponent(t.lon)}" target="_blank" rel="noopener noreferrer">View location on OpenStreetMap ${icon('arrow-right',15)}</a>
     <button class="primary" data-action="upload" data-id="${esc(t.id)}" ${data.running?'disabled':''}>Upload photos</button>
     <h3>Repair history</h3>${t.history?.map(h=>`<p>${date(h.date)} · ${esc(h.repair)}</p>`).join('') || 'None recorded'}
     <h3>Inspection findings</h3>${gallery(ranked.filter(f => f.tower_id === id))}</div>`);
@@ -499,7 +503,7 @@ document.addEventListener('click', async e => {
       button.disabled = true;
       await api('approve',{work_order_id:id});
       dialog.close();
-      notify(`${id} approved · Awaiting dispatch acceptance`);
+      notify(`${shortOrder(id)} approved · Awaiting dispatch acceptance`);
       await refresh();
     }
     if (action === 'print') {
@@ -530,6 +534,7 @@ function showError(err) {
   message.className = 'error';
   message.textContent = err.message;
   dialog.append(message);
+  message.scrollIntoView({block:'nearest'});
 }
 
 dialog.addEventListener('submit', async event => {
@@ -538,15 +543,17 @@ dialog.addEventListener('submit', async event => {
   const submit = event.submitter || form.querySelector('.primary');
   submit.disabled = true;
   try {
-    if (form.id === 'upload') return await startBatch(form);
-    if (form.id === 'resource') return await form.saveResource();
+    // A named input such as "id" shadows properties on HTMLFormElement.
+    if (form.matches('#upload')) return await startBatch(form);
+    if (form.matches('#resource')) return await form.saveResource();
     const {defect,severity,reason} = Object.fromEntries(new FormData(form));
-    if (form.id === 'clear-stop') {
+    if (form.matches('#clear-stop')) {
       await api('clear_stop',{work_order_id:form.dataset.id,reason:reason.trim()});
       dialog.close();
       notify('Weather stop cleared. Recheck C3 before resuming.');
       return await refresh();
     }
+    if (!form.matches('#review')) throw Error('Unknown office form.');
     await api('review',{finding_id:form.dataset.id,defect,severity:defect==='none'?1:Number(severity)});
     dialog.close();
     notify(defect === 'none' ? 'Review saved · No defect' : 'Review saved · Work order awaits approval');
