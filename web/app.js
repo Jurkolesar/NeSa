@@ -509,7 +509,7 @@ function upload(files=[], towerId='') {
   };
   form.onchange = e => {
     if (e.target === photos) resize.checked = false;
-    if (e.target !== live) live.checked = false;
+    // Grok stays on: only the person unticking the box turns it off.
     update();
   };
   drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
