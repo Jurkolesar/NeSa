@@ -13,7 +13,15 @@ from livekit.plugins import mazed
 
 import camera
 import runtime
-from tools import FIELD_TOOLS, ToolError, call_transcript, get_weather_forecast, get_work_order, handoff
+from tools import (
+    FIELD_TOOLS,
+    ToolError,
+    call_transcript,
+    get_weather_forecast,
+    get_work_order,
+    handoff,
+    post_live_frame,
+)
 from watchdog import attach, forecast_speech, watch
 
 HERE = Path(__file__).parent
@@ -64,6 +72,40 @@ async def speak_forecast(percept):
     return order, warning
 
 
+async def sample_line(percept):
+    """Classify a changed view every few seconds. One still at a time, never an approval."""
+    last = None
+    while not watch._stop.is_set():
+        try:
+            await asyncio.wait_for(watch._stop.wait(), 8)
+            return
+        except TimeoutError:
+            pass
+        if watch.weather_only:
+            return
+        try:
+            jpeg = await camera.capture_jpeg()
+            result = await post_live_frame(jpeg) if jpeg else None
+        except Exception:
+            continue
+        defect = (result or {}).get("defect")
+        if not defect or defect == last or defect in {"unclear", "not_visible"}:
+            last = defect or last
+            continue
+        last = defect
+        sentence = result.get("observation") or defect
+        try:
+            await percept.generate_reply(
+                instructions=(
+                    "A new camera sample was classified. Say only this, then wait: "
+                    + sentence
+                    + " Say that it does not approve the work. Do not add a defect that was not in that sentence."
+                )
+            )
+        except Exception:
+            continue
+
+
 async def run_weather_call(percept):
     watch.weather_only = True
     reason = runtime.job.get("reason") or "Weather warning"
@@ -104,6 +146,7 @@ async def entrypoint(ctx: JobContext):
     watch.weather_only = weather
     watch.seen = None
     task = asyncio.create_task(watch.run(percept))
+    sampler = None if weather else asyncio.create_task(sample_line(percept))
     try:
         await percept.start(ctx.room)
         runtime.attach_transcript(percept, ctx.room)
@@ -127,6 +170,8 @@ async def entrypoint(ctx: JobContext):
         watch.weather_only = False
         await watch.stop()
         task.cancel()
+        if sampler:
+            sampler.cancel()
 
 
 attach(server)

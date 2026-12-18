@@ -25,7 +25,7 @@ def parse_metadata(*sources):
                 continue
         if not isinstance(raw, dict):
             continue
-        for key in ("work_order_id", "person_id", "kind", "reason"):
+        for key in ("work_order_id", "person_id", "kind", "reason", "call_id"):
             value = raw.get(key)
             if isinstance(value, str) and value.strip():
                 merged[key] = value.strip()

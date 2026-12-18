@@ -232,6 +232,34 @@ async def log_step(work_order_id: str, step: int):
     )
 
 
+async def post_live_frame(jpeg: bytes):
+    """Send one field-camera sample. The office keeps only the latest watch."""
+    meta = runtime.job or {}
+    order_id = meta.get("work_order_id")
+    call_id = meta.get("call_id")
+    if not isinstance(jpeg, (bytes, bytearray)) or not order_id or not call_id:
+        return None
+    return await call(
+        "POST",
+        "/live_frame",
+        {
+            "work_order_id": order_id,
+            "call_id": call_id,
+            "image": base64.b64encode(jpeg).decode("ascii"),
+        },
+    )
+
+
+@function_tool
+async def read_live_watch(work_order_id: str):
+    """Latest powerline classification from camera samples on this call.
+
+    watch is null until a frame has been analyzed. Speak only that classification.
+    Do not invent a defect. A frame does not approve the work.
+    """
+    return await call("GET", f"/live_watch/{bound_order(work_order_id)}")
+
+
 @function_tool
 async def analyze_closeup(work_order_id: str):
     """Send the current camera frame to the office. Speak localization, each what_to_do step, and comparison. If safe_to_proceed is false, hand off and stop."""
@@ -397,6 +425,7 @@ FIELD_TOOLS = [
     get_safety_checklist,
     get_drone_finding,
     analyze_closeup,
+    read_live_watch,
     log_check,
     log_finding,
     get_procedure,
