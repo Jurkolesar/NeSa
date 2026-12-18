@@ -5,11 +5,11 @@
   font-display: swap;
 }
 :root {
-  --ink: #0b0b0c;
-  --paper: #f4f4f3;
-  --muted: #adadaf;
-  --accent: #ff652f;
-  --line: #303032;
+  --ink: #060509;
+  --paper: #faf8ff;
+  --muted: #b1acbf;
+  --accent: #bb9aff;
+  --line: #ffffff1c;
   --gutter: clamp(22px, 4.8vw, 100px);
   color-scheme: dark;
   background: var(--ink);
@@ -24,7 +24,7 @@ a, button { color: inherit; text-decoration: none; transition: color .2s, backgr
 button { background: none; border: none; padding: 0; font: inherit; cursor: pointer }
 svg { width: 1.1em; height: 1.1em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 5px }
-::selection { background: #fe7037; color: var(--ink) }
+::selection { background: #c6adff; color: var(--ink) }
 header, footer, nav, nav a, .brand, .actions, .horizon, .horizon > *, .player, .steps button, .eyebrow { display: flex; align-items: center }
 header, footer {
   width: 100%;
@@ -39,11 +39,14 @@ header {
   height: 82px;
   background: linear-gradient(var(--ink) 0%, transparent);
 }
-header.solid { background: var(--ink); border-bottom: 1px solid #ffffff0d }
-.brand { gap: 8px; font-size: 22px; font-weight: 630; letter-spacing: -.055em }
-.brand img { width: 33px }
+header.solid { background: #060509e6; backdrop-filter: blur(16px); border-bottom: 1px solid #ffffff0d }
+.brand { gap: 7px; font-size: 23px; font-weight: 610; letter-spacing: -.06em }
+.brand img { width: 30px; filter: drop-shadow(0 2px 9px #8e54ff45); transition: transform .35s }
+.brand:hover img { transform: rotate(-9deg) scale(1.12) }
 nav { position: absolute; left: 50%; transform: translateX(-50%); gap: clamp(24px, 3vw, 52px) }
-nav a { color: #cdcdcf; gap: 5px; white-space: nowrap }
+nav a { color: #d2cfdc; gap: 5px; white-space: nowrap; position: relative; letter-spacing: -.015em }
+nav a::after { content: ''; position: absolute; inset: auto 0 -6px; height: 1px; background: var(--accent); transform: scaleX(0); transition: transform .25s }
+nav a:is(:hover,[aria-current])::after { transform: scaleX(1) }
 nav svg { width: 14px }
 nav a:hover, footer a:hover, .horizon > :is(a,button):hover { color: white }
 #menu { display: none }
@@ -52,29 +55,38 @@ nav a:hover, footer a:hover, .horizon > :is(a,button):hover { color: white }
   align-items: center;
   justify-content: center;
   gap: 9px;
-  padding: 0 23px;
-  height: 48px;
+  padding: 0 25px;
+  height: 50px;
   border-radius: 40px;
   font-size: 15px;
   letter-spacing: -.02em;
-  font-weight: 540;
+  font-weight: 550;
   white-space: nowrap;
+  transition: transform .25s, box-shadow .25s, background-color .25s;
 }
 .actions .btn:hover { transform: translateY(-2px) }
 .actions .btn:active { transform: translateY(0) }
-.office { color: var(--ink); background: var(--paper); height: 37px; font-size: 14px; padding: 0 16px }
-.office:hover { background: #ddd }
-.primary { background: var(--accent); color: #130e0c }
-.primary:hover { background: #ff8154 }
-.secondary { background: #242426; box-shadow: inset 0 0 0 1px #ffffff0a }
-.secondary:hover { background: #333335 }
+.office { color: #100a1b; background: #f5f1ff; height: 39px; font-size: 14px; padding: 0 17px }
+.office svg { transition: transform .2s }
+.office:hover { background: #ded2ff }
+.office:hover svg { transform: translate(2px,-2px) }
+.primary {
+  background: linear-gradient(180deg, #9969ff 0%, #7841ef 70%, #7135ee);
+  color: white;
+  text-shadow: 0 1px 4px #46129c80;
+  box-shadow: inset 0 1px 1px #ffffff92, inset 0 0 0 1px #d5baff50, 0 4px 24px #6828ff40;
+}
+.primary:hover { box-shadow: inset 0 1px 2px #fff9, inset 0 0 14px #fff2, 0 4px 35px #7830ff99 }
+.secondary { background: #18141fe6; box-shadow: inset 0 0 0 1px #eee5ff30, inset 0 1px #fff1 }
+.secondary:hover { background: #261f36; box-shadow: inset 0 0 0 1px #c2a2ff66 }
+.secondary svg { color: #d6baff }
 .hero { height: 100svh; min-height: 680px; position: relative; isolation: isolate; overflow: hidden }
 #scene, canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
 #scene { z-index: -1 }
 .intro {
   position: absolute;
   width: 100%;
-  top: 39%;
+  top: 38.5%;
   transform: translateY(-50%);
   text-align: center;
   pointer-events: none;
@@ -86,28 +98,98 @@ nav a:hover, footer a:hover, .horizon > :is(a,button):hover { color: white }
   text-transform: uppercase;
 }
 .eyebrow { color: var(--accent); gap: 10px }
-.intro .eyebrow { color: #c4c4c6; letter-spacing: .105em }
-.slash { color: #636364 }
-.dot { width: 7px; height: 7px; background: var(--accent); box-shadow: 0 0 11px #ff622c88; border-radius: 50% }
-h1 { font-size: clamp(88px, min(9vw, 14.4svh), 162px); font-weight: 560; line-height: 1.06; letter-spacing: -.074em; padding-right: .07em; margin: 15px 0 18px }
-.tagline, .description { font-size: clamp(18px, 1.4vw, 22px); line-height: 1.47; letter-spacing: -.028em; text-wrap: balance }
-.description { color: var(--muted); max-width: min(90%, 24em) }
-.actions { gap: 12px; justify-content: center; margin-top: 30px }
+.intro .eyebrow { color: #cebce9; letter-spacing: .11em; font-weight: 500 }
+.slash { color: #8967ba }
+.dot { width: 7px; height: 7px; background: #c59aff; box-shadow: 0 0 5px #c595ff, 0 0 14px 2px #974fff; border-radius: 50% }
+h1 {
+  font-size: clamp(84px, min(10vw, 15svh), 176px);
+  font-weight: 590;
+  line-height: 1.06;
+  letter-spacing: -.078em;
+  padding-right: .07em;
+  margin: 15px 0 18px;
+  background: linear-gradient(174deg, #fff 32%, #f7f1ff 52%, #c5a8ff 100%);
+  color: transparent;
+  background-clip: text;
+  filter: drop-shadow(0 4px 40px #b381ff25);
+}
+.tagline, .description { font-size: clamp(18px, 1.38vw, 22px); line-height: 1.47; letter-spacing: -.028em; text-wrap: balance }
+.tagline { font-weight: 500; margin-bottom: 4px }
+.description { color: #bdb7cd; max-width: min(90%, 23em) }
+.actions { gap: 14px; justify-content: center; margin-top: 30px }
+.actions .primary { box-shadow: inset 0 1px 2px #ffffff9c, inset 0 0 0 1px #d4baff50, 0 5px 36px #742aff65 }
+.actions .primary:hover { box-shadow: inset 0 1px 2px #ffffff9c, inset 0 0 15px #ffffff26, 0 5px 48px #873dffb3 }
 .horizon {
   position: absolute;
   bottom: 0;
   width: 100%;
   padding: 0 var(--gutter) 30px;
   justify-content: space-between;
-  color: #bcbcbf;
+  color: #cbc4dd;
   font-size: 11px;
   letter-spacing: .06em;
 }
-.horizon > * { gap: 9px; height: 36px; text-transform: inherit; letter-spacing: inherit }
+.horizon > * { gap: 9px; height: 40px; text-transform: inherit; letter-spacing: inherit }
 .horizon svg { width: 16px; height: 16px }
-.horizon a { position: absolute; left: 50%; transform: translateX(-50%); justify-content: center; width: 38px; height: 38px; border: 1px solid #ffffff40; border-radius: 50%; background: #12121280 }
-.horizon a:hover { background: #232324 }
+.horizon a { position: absolute; left: 50%; transform: translateX(-50%); justify-content: center; width: 40px; border: 1px solid #c3a5ff40; border-radius: 50%; background: #150f2166 }
+.horizon a:hover { background: #251839 }
 .horizon a svg { width: 18px; height: 18px }
+#weather svg { color: var(--accent) }
+#weather i { width: 28px; height: 16px; background: #2a203a; border: 1px solid #c8b4ff45; border-radius: 10px; transition: background .3s }
+#weather i::after { content:''; display: block; width: 10px; height: 10px; margin: 2px; border-radius: 50%; background: #ede3ff; transition: transform .3s }
+#weather[aria-pressed=true] i { background: #7941ed }
+#weather[aria-pressed=true] i::after { transform: translateX(12px) }
+.pin { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center }
+.pin::before, .pin::after { content: ''; position: absolute; border-radius: 50%; transition: transform .25s }
+.pin::before { inset: 11px; border: 1px solid #e7cfff; background: #7841eed9; box-shadow: 0 0 28px 5px #9744ffad, inset 0 0 8px #ffffff75 }
+.pin::after { inset: 8px; border: 1px solid #dbbdff9e; animation: ping 3s ease-out infinite }
+.pin svg { position: relative; width: 14px; height: 14px; color: #fff; stroke-width: 2.7 }
+@keyframes ping { 80%, 100% { transform: scale(1.65); opacity: 0 } }
+.pin span { position: absolute; bottom: calc(100% - 1px); background: #120c22e8; color: #f1ebff; border: 1px solid #b995ff63; padding: 6px 11px; border-radius: 7px; white-space: nowrap; font-size: 12px; transform: translateY(6px); opacity: 0; transition: .25s; pointer-events: none }
+.pin:is(:hover,:focus-visible)::before { transform: scale(1.2) }
+.pin:is(:hover,:focus-visible) span { transform: translateY(0); opacity: 1 }
+.hero.paused .pin::after { animation-play-state: paused }
+
+/* Tower inspection */
+html:has(dialog[open]) { overflow: hidden }
+dialog::backdrop { background: #05030cbb; backdrop-filter: blur(10px) }
+#viewer {
+  padding: 0;
+  width: min(450px, 92vw);
+  color: var(--paper);
+  max-height: 92svh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  --space: clamp(16px, 4vw, 24px);
+}
+#viewer[open] { animation: reveal .25s ease-out }
+@keyframes reveal { from { opacity: 0; transform: translateY(8px) scale(.98) } }
+.viewer-bar, .arrows { display: flex; align-items: center; gap: 8px; justify-content: space-between }
+#viewer > .viewer-bar { padding: 12px var(--space) }
+.viewer-info { padding: var(--space) }
+.viewer-info h3 { font-size: clamp(20px, 4.8vw, 25px) }
+.viewer-info .btn { height: 40px; padding: 0 17px; font-size: 14px }
+#observation { color: var(--muted); margin: 14px 0 20px; font-size: 15px }
+#reading { color: var(--accent); font-size: 14px; font-weight: 540 }
+#previous svg { transform: rotate(180deg) }
+.viewer-bar button, .zoom-icon {
+  display: grid;
+  place-items: center;
+  background: #12101bd9;
+  border: 1px solid #ffffff30;
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  flex: none;
+}
+.zoom-icon { position: absolute; bottom: 14px; right: 15px }
+.viewer-bar button:hover, button:hover .zoom-icon { background: #6a37c8 }
+#detail { display: block; position: relative; margin: auto; width: min(100%, 44svh); aspect-ratio: 1; cursor: zoom-in; overflow: hidden }
+#detail img { width: 100%; height: 100%; display: block; transform-origin: var(--x) var(--y); transition: transform .4s }
+#detail .box { left: var(--x); top: var(--y); height: 24%; width: 28% }
+#detail[aria-pressed=true] { cursor: zoom-out }
+#detail[aria-pressed=true] img { transform: scale(2.65) }
+#detail[aria-pressed=true] :is(.box,.zoom-icon) { display: none }
 
 /* Walkthrough */
 .block { width: min(1100px, 100% - 2 * var(--gutter)); margin: auto; border-top: 1px solid var(--line); padding: clamp(72px, 8vw, 120px) 0; scroll-margin-top: 60px }
@@ -122,17 +204,17 @@ h3 { font-weight: 510; font-size: clamp(23px, 2.1vw, 32px); letter-spacing: -.04
 .steps p { padding: 0 0 32px 36px; margin-top: -8px }
 .steps p, .copy, .note, .console p, details p, #booking p { line-height: 1.6; color: var(--muted); letter-spacing: -.012em }
 .next { display: inline-flex; align-items: center; gap: 10px; margin-top: 32px; font-size: 15px }
-.console { background: #151516; border: 1px solid var(--line); border-radius: 22px; overflow: hidden }
+.console, dialog { background: linear-gradient(135deg,#1a1426,#0e0c14 75%); border: 1px solid #cdaaff35; border-radius: 22px; box-shadow: 0 24px 90px #5106ad19, inset 0 1px #fff1; overflow: hidden }
 #demo { scroll-margin-top: clamp(98px, 100svh - 630px, 270px) }
 .readout { padding: clamp(22px, 2.4vw, 36px) }
 .readout p, #booking p { margin-top: 10px; font-size: 15px }
 .readout > .btn, #booking .btn { margin-top: 24px; font-size: 14px; height: 42px }
-.photo { position: relative; height: clamp(215px, 20vw, 300px); overflow: hidden; background: #202123 }
+.photo { display: block; width: 100%; position: relative; height: clamp(215px, 20vw, 300px); overflow: hidden; background: #1c122c; cursor: zoom-in }
 .photo img { width: 100%; height: 100%; object-fit: cover }
-.photo::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 80%, #ff622c44 99%, var(--accent) 100%); transform: translateY(-100%) }
+.photo::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 80%, #9650ff69 99%, var(--accent) 100%); transform: translateY(-100%) }
 .scanning::after { animation: scan 1.4s ease-out }
 @keyframes scan { to { transform: translateY(100%) } }
-.label { position: absolute; left: 18px; top: 18px; background: #0b0b0cce; padding: 5px 10px; border-radius: 5px }
+.label { position: absolute; left: 18px; bottom: 18px; background: #0b0815de; padding: 5px 10px; border-radius: 5px }
 .box { position: absolute; border: 2px solid var(--accent); box-shadow: 0 0 0 100vw #0004; width: 25%; height: 42%; transform: translate(-50%,-50%) }
 #samples { display: flex; gap: 10px; margin-bottom: 20px }
 #samples img { display: block; width: 54px; height: 42px; object-fit: cover; border-radius: 6px }
@@ -146,7 +228,30 @@ h3 { font-weight: 510; font-size: clamp(23px, 2.1vw, 32px); letter-spacing: -.04
 input { cursor: pointer; width: 100%; accent-color: var(--accent); margin: 0 }
 #score { display: block; font-size: 54px; letter-spacing: -.07em; margin-top: 15px }
 .meter { height: 5px; background: var(--line); border-radius: 5px }
-.meter div { background: var(--accent); height: 100%; border-radius: inherit }
+.meter div { background: linear-gradient(90deg,#732dfb,#d7acff); height: 100%; border-radius: inherit; transition: width .3s }
+.presets, .schedule-bar, .jobs { display: flex; gap: 8px; margin-top: 16px }
+.presets button, .schedule-bar button, #rate {
+  padding: 7px 13px;
+  color: #cac3d8;
+  font-size: 13px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+}
+:is(.presets,.schedule-bar) button:is([aria-pressed=true],:hover), #rate:hover {
+  background: #9957ff25;
+  border-color: #ac80ff88;
+  color: #f2ebff;
+}
+#rate { padding: 6px 0; width: 46px }
+.schedule { margin: 20px 0; padding: 16px; background: #06040969; border-radius: 15px; border: 1px solid var(--line) }
+.schedule-bar { margin: 0 }
+.jobs { gap: 1px; transition: gap .35s }
+.jobs span { font-size: 12px; letter-spacing: .06em; padding: 10px 14px; background: #7744dc; flex: 1; border-radius: 7px 0 0 7px }
+.jobs span + span { background: #523497; border-radius: 0 7px 7px 0 }
+.schedule.separate .jobs { gap: 12% }
+.schedule.separate .jobs span { border-radius: 7px }
+.schedule p { font-size: 13px }
+#plan dl { margin: 20px 0; gap: 9px 22px }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 16px 26px; margin: 32px 0; font-size: 15px }
 dt { color: var(--muted) }
 #voice .columns { margin-top: 20px }
@@ -166,10 +271,11 @@ dt { color: var(--muted) }
 .waveform:focus-within { outline: 1px solid var(--accent); outline-offset: 4px }
 #toggle { padding: 0; width: 48px; flex: none }
 #duration { font-size: 13px; letter-spacing: normal }
-.transcript p { margin-top: 24px; transition: color .2s }
-.transcript p.current { color: white; border-left: 2px solid var(--accent); padding-left: 10px; margin-left: -12px }
+.transcript button { display: block; width: 100%; text-align: left; margin-top: 22px; color: var(--muted); font-size: 15px; line-height: 1.6; letter-spacing: -.012em }
+.transcript button:hover, .transcript button.current { color: white }
+.transcript button.current { box-shadow: -2px 0 var(--accent); padding-left: 10px; margin-left: -10px }
 .transcript b { display: block; font-weight: 500; margin-bottom: 4px; color: var(--paper) }
-.transcript p:nth-child(odd) b { color: var(--accent) }
+.transcript button:nth-child(odd) b { color: var(--accent) }
 #faq h2 { margin-bottom: 48px }
 details { border-top: 1px solid var(--line) }
 summary { cursor: pointer; padding: 24px 0; list-style: none; display: flex; gap: 24px; align-items: center; justify-content: space-between; font-size: clamp(18px, 2vw, 24px); letter-spacing: -.035em }
@@ -216,9 +322,9 @@ footer .brand { margin-right: auto; color: var(--paper) }
   .actions .btn { padding: 0 18px; height: 44px; font-size: 14px }
   .intro .eyebrow { font-size: 10px }
   .horizon { padding-bottom: 16px; font-size: 9px }
-  .horizon button span { display: none }
-  .horizon button { width: 38px; justify-content: center }
-  .horizon > span svg { display: none }
+  #motion span { display: none }
+  #motion { width: 38px; justify-content: center }
+  .pin span { display: none }
   .office { font-size: 12px; height: 34px; padding: 0 12px }
   .brand { font-size: 19px; gap: 5px }
   .brand img { width: 27px }
@@ -226,15 +332,21 @@ footer .brand { margin-right: auto; color: var(--paper) }
 }
 @media (max-width: 480px) {
   .tagline, .description { font-size: 16px }
-  .horizon > span { max-width: 90px; text-align: right }
+  .player { gap: 10px }
+  .presets button { padding-inline: 10px }
+  .viewer-info .btn { padding-inline: 12px }
 }
 @media (max-width: 370px) {
   :root { --gutter: 15px }
+  #weather svg { display: none }
+  .office { padding-inline: 10px }
+  .brand { font-size: 17px; gap: 3px }
+  #menu { margin-left: 10px }
   .actions .btn { padding: 0 14px }
   .tagline, .description { font-size: 15px }
 }
 @media (prefers-reduced-motion: reduce) {
   :root { scroll-behavior: auto }
   * { transition: none !important }
-  .scanning::after { animation: none }
+  .scanning::after, .pin::after, #viewer[open] { animation: none }
 }

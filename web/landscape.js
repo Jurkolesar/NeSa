@@ -8,7 +8,9 @@
   const {sin, cos, PI} = Math;
   let width, height, mobile, seed, drone, wires, beacons;
   let visible = true, paused = reduced.matches, clock = 0, last = 0, frame;
-  let pointer;
+  const hero = scene.parentElement;
+  let pointer, storm = false, stars, drops;
+  let steer = 0;
 
   // A repeatable distribution keeps the terrain stable through a resize.
   function random() {
@@ -28,80 +30,112 @@
   function glow(ctx, x, y, radius, color) {
     const halo = ctx.createRadialGradient(x, y, 0, x, y, radius);
     halo.addColorStop(0, color);
-    halo.addColorStop(1, 'transparent');
+    halo.addColorStop(1, color.slice(0,7) + '00');
+    ctx.save();
+    ctx.globalAlpha *= .82;
     ctx.fillStyle = halo;
     ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+    ctx.restore();
   }
 
   function sky() {
     paper.globalAlpha = 1;
-    paper.fillStyle = '#0b0b0c';
+    const dusk = paper.createLinearGradient(0, 0, 0, height);
+    dusk.addColorStop(0, '#060509');
+    dusk.addColorStop(.3, '#090710');
+    dusk.addColorStop(.52, '#110d22');
+    dusk.addColorStop(.72, storm ? '#523c9c' : '#512697');
+    dusk.addColorStop(.88, '#1a0c38');
+    dusk.addColorStop(1, '#060509');
+    paper.fillStyle = dusk;
     paper.fillRect(0, 0, width, height);
-    paper.fillStyle = '#eeeeef';
-    for (let i = 0; i < width * height / 3100; i++) {
+    paper.save();
+    paper.scale(1, .5);
+    glow(paper, width*.5, height*1.48, height*.64, '#a665ff87');
+    glow(paper, width*.06, height*1.25, height*.56, '#6816d778');
+    glow(paper, width*.93, height*1.23, height*.66, '#5221c466');
+    paper.restore();
+    stars = [];
+    paper.fillStyle = '#e3d1ff';
+    for (let i = 0; i < width * height / 770; i++) {
       const x = random() * width, y = random() * height;
-      if (Math.abs(x / width - .5) < .23 && y < height * .57) continue;
-      paper.globalAlpha = .08 + random() ** 3 * .48;
-      const r = .6 + random() * .9;
+      const central = Math.abs(x / width - .5) < .21 && y < height * .57;
+      paper.globalAlpha = (.09 + random() ** 3 * .81) * (central ? .28 : 1);
+      const r = .5 + random() ** 4 * 1.3;
       paper.fillRect(x, y, r, r);
-      if (random() < .04) {
-        paper.fillRect(x - 2, y, 5, .8);
-        paper.fillRect(x, y - 2, .8, 5);
-      }
+      if (!central && y < height * .6 && random() < .07) stars.push([x,y]);
     }
+    drops = Array.from({length: Math.round(width / 4)}, () => [random()*width, random()*height, random()]);
   }
 
-  // Perspective rows of sampling points. Each ridge hides the mesh behind it.
+  // Distant ridges and lights, then a silk-like mesh sampled in perspective.
   function terrain() {
-    const rows = mobile ? 106 : 136;
-    const depth = Math.min(width * .36, height * .44);
-    const crest = new Float32Array(Math.ceil(width) + 1).fill(height);
-    const mist = paper.createLinearGradient(0, height * .53, 0, height);
-    mist.addColorStop(0, 'transparent');
-    mist.addColorStop(.53, '#bec8d416');
-    mist.addColorStop(1, 'transparent');
-    paper.globalAlpha = 1;
-    paper.fillStyle = mist;
-    paper.fillRect(0, 0, width, height);
-    paper.fillStyle = '#e9ebed';
-    for (let x = 0; x < width; x += 3) {
-      const u = x / width;
-      const ridge = height * .715 + depth * (.07 * cos(19*u) + .028 * sin(45*u)
-        + .015 * sin(97*u) + .009 * cos(162*u) - .29 * Math.abs(u - .5));
-      for (let y = ridge; y < height; y += 3) {
-        paper.globalAlpha = (.05 + .35 * random()) * Math.max(0, 1 - (y - ridge) / (.2 * height));
-        paper.fillRect(x, Math.round(y), 1.3, 1.3);
-      }
-    }
-    for (let j = rows; j >= 0; j--) {
-      const t = j / rows;
-      const spacing = (mobile ? 2.8 : 3.4) + 4.8 * t * t;
-      const center = width / 2 + 16 * sin(8*t);
-      for (let col = -Math.floor(center / spacing); col * spacing <= width - center; col++) {
-        const x = col * spacing + center;
+    const depth = Math.min(width * .52, height);
+    for (let layer = 0; layer < 4; layer++) {
+      const phase = layer * 5.3;
+      const y0 = height * (.682 + layer * .025);
+      let noise = 0;
+      paper.fillStyle = ['#36205e88','#29194eaa','#1f103cce','#100921'][layer];
+      paper.globalAlpha = 1;
+      paper.beginPath();
+      paper.moveTo(0,height);
+      for (let x = 0; x <= width; x++) {
         const u = x / width;
-        const wave = .21 * cos(9 * u + 6 * t) + .18 * sin(14 * u - 7 * t)
-          + .08 * cos(22 * u + 10 * t) + .04 * sin(38 * u + 8 * t)
-          + .026 * sin(53 * u - 9 * t) + .012 * sin(89 * u + 6 * t);
-        const y = height * (.754 + .29 * t + .12 * t * t) +
-          depth * (wave * (.52 + t * .48) - .21 * Math.abs(u - .5));
-        const px = Math.round(x);
-        if (y > crest[px]) continue;
-        // Fill the interval between samples so the ridge is continuous.
-        for (let k = 0; k < spacing && px + k < crest.length; k++) crest[px + k] = Math.min(crest[px + k], y);
-        const shade = .69 + .21 * cos(19 * u - t * 8) + .15 * sin(45 * u + 11 * t);
-        const fade = Math.min(1, Math.max(0, (height - y) / (.15 * height)));
-        paper.globalAlpha = (.47 + .53 * t) * shade * (.6 + .4 * random()) * fade;
-        const size = 1.25 + t * 1.15;
-        paper.fillRect(x, y, size, size);
+        noise = noise * .94 + (random()-.5) * 2.2;
+        const curve = sin(19*u+phase)*.018 + cos(37*u-phase)*.01 + .004*sin(121*u+phase);
+        paper.lineTo(x,y0 + depth * (curve - .31*(u-.5)**2) + noise);
+      }
+      paper.lineTo(width,height);
+      paper.fill();
+      paper.fillStyle = '#f2d6ff';
+      for (let j = 0; j < width / 2; j++) {
+        const x = random()*width;
+        const y = y0 + 25 + 8*sin(x*.015+phase) + random()**2 * 20;
+        paper.globalAlpha = .1 + random()**3 * .77;
+        paper.fillRect(x,y,random()*1.9+.5,1.2);
       }
     }
+    const mesh = paper.createLinearGradient(0, height*.66, 0, height);
+    mesh.addColorStop(0, '#dec3ff');
+    mesh.addColorStop(.3, '#ba84ff');
+    mesh.addColorStop(.72, '#833aff');
+    mesh.addColorStop(1, '#6232e200');
+    paper.strokeStyle = paper.fillStyle = mesh;
+    paper.globalCompositeOperation = 'lighter';
+    const pitch = mobile ? 3 : 4.1;
+    const rows = mobile ? 90 : 128;
+    for (let row = 0; row < rows; row++) {
+      const t = row / rows;
+      const step = pitch * (1 + t * t * 1.9);
+      paper.beginPath();
+      for (let x = width / 2 - Math.ceil((width/2 + 12) / step) * step; x < width + step + 12; x += step) {
+        const u = x / width;
+        const folds = .061*sin(u*12 + 7*t) + .038*cos(21*u - 5*t) + .019*sin(32*u + 6*t);
+        const y = height * (.759 + t*.26 + .063*t*t) + depth * (folds - .19*(u-.5)**2);
+        const xx = x + 10 * sin(u*11 + t * 4);
+        paper.lineTo(xx,y);
+        const size = .85 + 1.2*t;
+        paper.globalAlpha = (.32 + .28*cos(u*11 - 5*t)) * (.56 + .44*random()) + .13;
+        paper.fillRect(xx,y,size,size);
+      }
+      paper.lineWidth = .6;
+      paper.globalAlpha = .16 + .09 * sin(t * 19);
+      paper.stroke();
+    }
+    paper.globalCompositeOperation = 'source-over';
+    paper.globalAlpha = 1;
+    const fade = paper.createLinearGradient(0,height*.8,0,height);
+    fade.addColorStop(0,'#06050900');
+    fade.addColorStop(.72,'#060509b5');
+    fade.addColorStop(1,'#060509');
+    paper.fillStyle = fade;
+    paper.fillRect(0,0,width,height);
   }
 
   // Project four tapered legs and their bracing, then add the three crossarms.
   function pylon(x, base, h, side, brightness) {
     const top = base - h;
-    const weight = Math.max(.55, h / 340);
+    const weight = Math.max(.62, h / 320);
     const point = (u, v, z = 0) => [x + h * (u + side * z * .38), top + h * (v + .055 * side * u + .08 * z)];
     const beam = (a, b, w = 1, opacity = 1) => {
       line(paper, a, b, w * weight, opacity * brightness);
@@ -172,19 +206,20 @@
   function span(side, position, base, size, count) {
     const x = width * position;
     const h = height * size;
-    const tower = pylon(x, height * base, h, side, .88);
+    const tower = pylon(x, height * base, h, side, .94);
     tower.forEach((end, i) => {
       const edge = [x + side * width * .42, end[1] - h * (1.3 + (i%2) * .45 - .055*i)];
-      cable(end, edge, h * .28, .59, i === 3);
+      cable(end, edge, h * .28, .72, i === 3);
     });
     let prev = tower;
     for (let n = 1; n <= count; n++) {
       const distance = 1 - .46 ** n;
       const next = pylon(x + (width * .5 - x) * distance, height * (base - .065 * distance),
         h * .38 ** n, side, .72 - n * .12);
-      prev.forEach((p, i) => cable(p, next[i], h * .13 * .42 ** (n-1), .57 / n, n === 1 && i === 2));
+      prev.forEach((p, i) => cable(p, next[i], h * .13 * .42 ** (n-1), .75 / n, n === 1 && i === 2));
       prev = next;
     }
+    return tower;
   }
 
   function draw() {
@@ -202,33 +237,42 @@
     wires = [];
     sky();
     terrain();
-    const steel = paper.createLinearGradient(0, height * .63, 0, height * .88);
-    steel.addColorStop(0, '#ebebed');
-    steel.addColorStop(.55, '#ebebedb0');
-    steel.addColorStop(1, '#ebebed00');
+    const steel = paper.createLinearGradient(0, height * .37, 0, height * .89);
+    steel.addColorStop(0, '#e2d5ff');
+    steel.addColorStop(.42, '#ae8aff');
+    steel.addColorStop(.77, '#ad7cff');
+    steel.addColorStop(1, '#9566ff00');
     paper.strokeStyle = steel;
     const factor = Math.min(1, width / height * .72);
+    let left, right;
     if (mobile) {
-      span(-1, .15, .885, .285, 1);
-      span(1, .87, .84, .19, 1);
-      drone = [.71 * width, .576 * height, .57];
+      left = span(-1, .17, .88, .295, 1);
+      right = span(1, .845, .86, .23, 1);
+      drone = [.72 * width, .563 * height, .57];
     } else {
-      span(-1, .149, .875, .586 * factor, 3);
-      span(1, .858, .825, .394 * factor, 3);
-      drone = [.797 * width, (.825 - .54 * factor) * height, Math.min(1.28, width / 1350)];
+      left = span(-1, .145, .868, .586 * factor, 3);
+      right = span(1, .86, .84, .424 * factor, 3);
+      drone = [.794 * width, (.84 - .58 * factor) * height, Math.min(1.28, width / 1250)];
     }
+    const markers = [left[2], right[3], beacons[1]];
+    document.querySelectorAll('.pin').forEach((pin,i) => {
+      pin.style.setProperty('--x', markers[i][0] + 'px');
+      pin.style.setProperty('--y', markers[i][1] + 'px');
+    });
     animate();
   }
 
   function aircraft(t) {
     const [x,y,scale] = drone;
     const ctx = lights;
+    const target = pointer ? (pointer[0] / width - .5) * 2 : 0;
+    if (!paused) steer += (target - steer) * .08;
     ctx.save();
-    ctx.translate(x + 12 * sin(.57*t), y + 6 * sin(1.4*t));
+    ctx.translate(x + scale * (12 * sin(.57*t) + 28 * steer), y + 6 * sin(1.4*t));
     ctx.scale(scale, scale);
-    ctx.rotate(.06 * sin(.78*t) - .09);
-    ctx.strokeStyle = '#f6f6f4';
-    ctx.fillStyle = '#efefed';
+    ctx.rotate(.06 * sin(.78*t) - .09 + steer * .15);
+    ctx.strokeStyle = '#e4daff';
+    ctx.fillStyle = '#f0ebff';
     for (const s of [-1,1]) {
       for (const k of [-1,1]) {
         const a = [s * (23 + k * 6), -7 + k * 3];
@@ -244,35 +288,62 @@
     ctx.fillRect(-4,5,8,5);
     ctx.fillStyle = '#252527';
     ctx.fillRect(-2,6,4,3);
-    const sweep = 70 + 25 * sin(1.05*t);
+    const sweep = 78 + 37 * sin(1.05*t) + steer * 74;
     const cone = ctx.createLinearGradient(0, 10, sweep, 135);
-    cone.addColorStop(0, '#ff743633');
-    cone.addColorStop(1, '#ff672200');
+    cone.addColorStop(0, '#d0adff9c');
+    cone.addColorStop(.42, '#9651ff5c');
+    cone.addColorStop(1, '#8c42ff00');
     ctx.fillStyle = cone;
     ctx.beginPath();
     ctx.moveTo(0, 10);
     ctx.lineTo(sweep - 38, 150);
     ctx.lineTo(sweep + 38, 135);
     ctx.fill();
-    ctx.fillStyle = '#ff622c';
+    ctx.fillStyle = '#be81ff';
     ctx.fillRect(-31, -4, 4, 3);
-    glow(ctx,-29,-3,14,'#ff622caa');
+    glow(ctx,-29,-3,18,'#ad5bffee');
+    glow(ctx,0,9,13,'#dbcaffbb');
     ctx.restore();
   }
 
   function animate() {
     const t = clock / 1000;
     lights.clearRect(0,0,width,height);
-    if (pointer && !paused) glow(lights, ...pointer, 160, '#ffffff0e');
+    lights.strokeStyle = '#bc95ff';
+    if (pointer && !paused) glow(lights, ...pointer, 230, '#9c67ff32');
+    lights.fillStyle = '#e4daff';
+    stars.forEach(([x,y],i) => {
+      lights.globalAlpha = .45 + .42*sin(t*1.5 + i);
+      const distance = pointer && !paused ? Math.hypot(x-pointer[0], y-pointer[1]) : Infinity;
+      if (distance < 130) {
+        line(lights, [x,y], pointer, .6, .45 * (1 - distance/130));
+        lights.globalAlpha = .9;
+      }
+      const r = i % 6 ? 1 : 3;
+      lights.fillRect(x-r,y,2*r,.85);
+      lights.fillRect(x,y-r,.85,2*r);
+    });
+    if (storm) {
+      lights.strokeStyle = '#ccbaff';
+      drops.forEach(([x,y,s]) => {
+        const v = (y + t * (230 + 90*s)) % height;
+        const u = (x - v*.35 + width) % width;
+        line(lights,[u,v],[u-6*s,v+17*s],.8,.1 + .25*s);
+      });
+      lights.globalAlpha = .55 + .25 * cos(t*2);
+      glow(lights, width*.12,height*.33,height*.6,'#9688ff72');
+    }
+    lights.globalAlpha = 1;
     beacons.forEach(([x,y], i) => {
       const r = i % (mobile ? 2 : 4) ? 1.5 : 3;
-      glow(lights,x,y, r * (6 + 2 * sin(t*3+i)), '#ff4f0b99');
-      lights.fillStyle = '#ff632b';
+      glow(lights,x,y, r * (9 + 2 * sin(t*3+i)), '#813bffbd');
+      glow(lights,x,y, r * 3, '#dbadffff');
+      lights.fillStyle = '#fff';
       lights.beginPath();
       lights.arc(x,y,r,0,2*PI);
       lights.fill();
     });
-    lights.strokeStyle = '#ff753d';
+    lights.strokeStyle = '#f4e5ff';
     wires.forEach((at,i) => {
       const p = (t * .14 + .21 + i * .37) % 1;
       for (let j = 0; j < 18; j++) {
@@ -280,7 +351,7 @@
         if (a > 0) line(lights, at(a), at(a+.005), 1.65, 1 - j/18);
       }
       lights.globalAlpha = 1;
-      glow(lights,...at(p),9,'#ff6b3588');
+      glow(lights,...at(p),14,'#af69ffde');
     });
     aircraft(t);
   }
@@ -300,10 +371,16 @@
     const label = paused ? 'Play animation' : 'Pause animation';
     motion.setAttribute('aria-label', label);
     motion.querySelector('span').textContent = label;
-    if (visible && !paused) frame = requestAnimationFrame(tick);
+    hero.classList.toggle('paused', paused);
+    if (visible && !paused && !document.querySelector('#viewer').open) frame = requestAnimationFrame(tick);
   }
 
   motion.onclick = () => { paused = !paused; update(); };
+  new MutationObserver(update).observe(document.querySelector('#viewer'), {attributeFilter: ['open']});
+  hero.addEventListener('forecast', event => {
+    storm = event.detail.storm;
+    draw();
+  });
   reduced.onchange = () => { paused = reduced.matches; update(); };
   scene.parentElement.onpointermove = e => { pointer = [e.clientX, e.clientY + scrollY]; };
   scene.parentElement.onpointerleave = () => { pointer = null; };
