@@ -4,6 +4,7 @@ Either way the dispatcher rings the technician DISPATCH_DELAY_S seconds later.
 """
 
 import os
+import re
 import time
 from uuid import uuid4
 
@@ -178,10 +179,37 @@ def approve_assignment(request: Request, body: Approval, tasks: BackgroundTasks)
     return result
 
 
+def resolve_order(state, work_order_id=None, finding_id=None, tower_id=None):
+    """Voice repeats long ids badly. Accept exact ids, a recognisable fragment, or a tower."""
+    orders = state["orders"]
+    open_orders = [o for o in orders.values() if o["status"] in ("pending", "approved")]
+    for given in (work_order_id, finding_id):
+        if not given:
+            continue
+        given = given.strip()
+        for key in (given, given.replace("F-", "WO-", 1)):
+            if key in orders:
+                return orders[key]
+        core = re.sub(r"[^0-9a-z]", "", given.lower().replace("wo-", "").replace("f-", ""))
+        if len(core) >= 4:
+            hits = [o for o in open_orders if core in o["id"].lower() or o["id"].lower().replace("wo-", "").startswith(core[:6])]
+            if len(hits) == 1:
+                return hits[0]
+    tower = (tower_id or "").strip().upper()
+    if tower:
+        hits = [o for o in open_orders if o.get("tower_id", "").upper() == tower]
+        if len(hits) == 1:
+            return hits[0]
+    if len(open_orders) == 1:
+        return open_orders[0]
+    raise HTTPException(404, "I could not tell which job you mean. Name the tower, for example T-002.")
+
+
 class VoiceAssignment(BaseModel):
     model_config = ConfigDict(extra="forbid")
     finding_id: str | None = None
     work_order_id: str | None = None
+    tower_id: str | None = None
     person_id: str
     confirmed: bool
 
@@ -197,8 +225,8 @@ def manager_assign(request: Request, body: VoiceAssignment, tasks: BackgroundTas
         key, digest, previous = receipt(request, state, body)
         if previous:
             return previous["result"]
-        oid = body.work_order_id or (body.finding_id or "").replace("F-", "WO-", 1)
-        order = lookup(state["orders"], oid, "work order")
+        order = resolve_order(state, body.work_order_id, body.finding_id, body.tower_id)
+        oid = order["id"]
         people = {t["id"]: t for t in resources(state, "technicians")}
         guard(body.person_id in people, "Unknown technician")
         log = log_for(state, oid)

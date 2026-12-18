@@ -444,15 +444,19 @@ FIELD_TOOLS = [
 OFFICE_TOOLS = [get_risk_overview, get_work_order, get_tower, get_weather_forecast]
 
 @function_tool
-async def assign_now(finding_id: str, person_id: str, confirmed: bool):
+async def assign_now(person_id: str, confirmed: bool, finding_id: str = "", tower_id: str = ""):
     """Assign one finding's work order to a technician on the manager's spoken decision.
     Only call after reading the choice back and hearing a clear yes; pass confirmed true.
     The dispatcher then rings that technician with the brief about 15 seconds later."""
-    return await call(
-        "POST",
-        "/manager_assign",
-        {"finding_id": finding_id, "person_id": person_id, "confirmed": confirmed},
-    )
+    body = {"person_id": person_id, "confirmed": confirmed}
+    focus = (runtime.job or {}).get("work_order_id")
+    if focus:
+        body["work_order_id"] = focus  # the call was started from this job
+    if finding_id:
+        body["finding_id"] = finding_id
+    if tower_id:
+        body["tower_id"] = tower_id
+    return await call("POST", "/manager_assign", body)
 
 
 MANAGER_TOOLS = [
