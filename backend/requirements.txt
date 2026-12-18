@@ -1,0 +1,2 @@
+-r ../requirements.txt
+olostep==1.2.3
