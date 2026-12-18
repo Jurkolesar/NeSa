@@ -22,11 +22,27 @@
   .callpanel button{min-height:44px;border-radius:999px;border:0;background:#9b6bff;color:#fff;font:600 16px/1 inherit;cursor:pointer}
   .callpanel p{margin:0;font-size:14px;color:#a79fb8}
   .callpanel a{color:#c6aaff}
-  .callpanel [role=status]{color:#f4f1fa}`;
+  .callpanel [role=status]{color:#f4f1fa}
+  @media(min-width:641px){
+    body:has(.assignments) .callpanel{position:static;margin:16px auto}
+  }
+  @media(max-width:640px){
+    .callpanel{position:static;width:auto;margin:16px;scroll-margin-top:96px}
+    .callpanel select,.callpanel input{min-width:0;width:100%}
+    .callpanel label{min-width:0}
+  }`;
   document.head.append(css);
 
   const fab = el('button', { className: 'callfab', type: 'button', textContent: 'Call' });
-  const panel = el('div', { className: 'callpanel', hidden: true });
+  const panel = el('div', { className: 'callpanel', id:'quick-call', hidden: true });
+  fab.setAttribute('aria-controls',panel.id);
+  const toggle = open => {
+    panel.hidden = !open;
+    fab.setAttribute('aria-expanded', String(open));
+    fab.textContent = open ? 'Close' : 'Call';
+    if (open && getComputedStyle(panel).position==='static') panel.scrollIntoView();
+  };
+  toggle(false);
   const who = el('select', { id: 'call-who' });
   const kind = el('select', { id: 'call-kind' });
   const order = el('select', { id: 'quick-call-order' });
@@ -40,7 +56,7 @@
     el('label', {}, ['Work order', order]),
     el('label', {}, ['Note', reason]),
     go, status,
-    el('p', {}, ['Send a private technician invitation first in ', el('a', { href: '#calls', textContent: 'Field calls', onclick:()=>{panel.hidden=true;} })]),
+    el('p', {}, ['Send a private technician invitation first in ', el('a', { href: '#calls', textContent: 'Field calls', onclick:()=>toggle(false) })]),
   );
   for (const [v, t] of KINDS) kind.append(el('option', { value: v, textContent: t }));
 
@@ -67,7 +83,7 @@
   });
 
   fab.addEventListener('click', async () => {
-    panel.hidden = !panel.hidden;
+    toggle(panel.hidden);
     if (!panel.hidden) { status.textContent = ''; try { await fill(); } catch (e) { status.textContent = e.message; } }
   });
 
@@ -83,5 +99,9 @@
     go.disabled = false;
   });
 
-  addEventListener('DOMContentLoaded', () => document.body.append(fab, panel));
+  addEventListener('hashchange', () => toggle(false));
+  addEventListener('DOMContentLoaded', () => {
+    document.body.append(fab);
+    document.querySelector('main').before(panel);
+  });
 }
