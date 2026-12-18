@@ -1,19 +1,22 @@
 // The two illustrations share one animation clock and motion control.
-(() => {
-  const scene = document.querySelector('#scene');
-  const paper = document.querySelector('#landscape').getContext('2d');
-  const lights = document.querySelector('#signals').getContext('2d');
-  const motion = document.querySelector('#motion');
+function mountLandscape(scene, compact = false) {
+  const paper = scene.querySelector('canvas:first-child').getContext('2d');
+  const lights = scene.querySelector('canvas:last-child').getContext('2d');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const {sin, cos, PI} = Math;
   let width, height, mobile, seed, drone, wires, beacons;
   let paused = reduced.matches, clock = 0, last = 0, frame;
+  let pointer, storm = false, stars, drops;
+  let steer = 0;
+  const resize = new ResizeObserver(draw);
+  resize.observe(scene);
+  // Office intake reuses only the static landscape, never the demo controls.
+  if (compact) return resize;
+  const motion = document.querySelector('#motion');
   const grid = scene.parentElement;
   const field = document.querySelector('#field');
   const hero = field.parentElement;
   const visible = new Set();
-  let pointer, storm = false, stars, drops;
-  let steer = 0;
 
   // A repeatable distribution keeps the terrain stable through a resize.
   function random() {
@@ -424,6 +427,7 @@
   function draw() {
     width = scene.clientWidth;
     height = scene.clientHeight;
+    if (!width || !height) return;
     mobile = width <= 740;
     const scale = Math.min(devicePixelRatio, 2);
     for (const ctx of [paper, lights]) {
@@ -443,6 +447,13 @@
     steel.addColorStop(.77, '#ad7cff');
     steel.addColorStop(1, '#9566ff00');
     paper.strokeStyle = steel;
+    if (compact) {
+      span(1, .785, .912, .77, 2);
+      span(-1, .285, .85, .36, 1);
+      drone = [.56 * width, .31 * height, Math.min(.94, width / 830)];
+      animate();
+      return;
+    }
     const factor = Math.min(1, width / height * .72);
     let left, right;
     if (mobile) {
@@ -598,7 +609,6 @@
   grid.onpointerleave = () => { pointer = null; };
   hero.onpointermove = e => { hover = [e.clientX, e.clientY - hero.getBoundingClientRect().top]; };
   hero.onpointerleave = () => { hover = null; };
-  new ResizeObserver(draw).observe(scene);
   new ResizeObserver(drawField).observe(field);
   const observer = new IntersectionObserver(entries => {
     for (const entry of entries) {
@@ -609,4 +619,6 @@
   });
   observer.observe(scene);
   observer.observe(hero);
-})();
+}
+
+if (document.querySelector('#scene')) mountLandscape(document.querySelector('#scene'));

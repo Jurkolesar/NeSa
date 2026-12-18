@@ -1,7 +1,7 @@
-"""Mazed logistics. All allocations are simulations in the shared workspace."""
+"""Record dispatcher decisions and allocations; never place external orders."""
 
 import json
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from typing import Literal
 
 from fastapi import APIRouter, Request
@@ -17,8 +17,8 @@ from backend.field import (
     lookup,
     receipt,
     remember,
+    resources,
 )
-from backend.pipeline import mock, towers
 from backend.storage import now
 from vision.rank import rank
 
@@ -53,14 +53,14 @@ def references(db, state):
     cache = db.folder / "part_notes.json"
     notes = (
         state.get("part_notes", {})
-        if db.url or not cache.exists()
+        if state.get("operational") or db.url or not cache.exists()
         else json.loads(cache.read_text())
     )
     fields = {"supplier", "excerpt", "fetched_at", "url", "datasheet_url", "specifications"}
     return {
         k: {name: v for name, v in note.items() if name in fields}
         for k, note in notes.items()
-        if k in mock["stock"]
+        if k in resources(state, "stock")
     }
 
 
@@ -71,7 +71,12 @@ def window(state, slot):
         "start": slot["start"],
         "hours": slot["hours"],
         "booked_by": owner,
-        "available": slot["available"] and owner is None,
+        "available": slot["available"]
+        and owner is None
+        and (
+            not state.get("operational")
+            or datetime.fromisoformat(slot["start"]) > datetime.now(UTC)
+        ),
     }
 
 
@@ -80,19 +85,21 @@ def outage_windows(work_order_id: str, request: Request):
     with request.app.state.store.edit() as state:
         check_mode(request, state)
         order = lookup(state["orders"], work_order_id, "work order")
-        section = towers[order["tower_id"]]["section"]
+        section = lookup(resources(state, "towers"), order["tower_id"], "tower")["section"]
         state.emit("outage_windows", f"{section} windows retrieved", work_order_id)
         return {
             "work_order_id": work_order_id,
             "section": section,
             "fix_by": order["fix_by"],
-            "windows": [window(state, s) for s in mock["outages"] if s["section"] == section],
+            "windows": [
+                window(state, s) for s in resources(state, "outages") if s["section"] == section
+            ],
         }
 
 
 def decide(state, order, log, body):
     tech = body.technician_id
-    roster = {t["id"]: t for t in mock["technicians"]}
+    roster = {t["id"]: t for t in resources(state, "technicians")}
     lookup(roster, tech, "technician")
     decisions = log.setdefault("decisions", {})
     if tech in decisions:
@@ -132,13 +139,16 @@ def decide(state, order, log, body):
 
 
 def book(state, order, log, body):
-    slot = lookup({s["id"]: s for s in mock["outages"]}, body.outage_id, "outage")
-    guard(slot["section"] == towers[order["tower_id"]]["section"], "Wrong section")
+    slots = {s["id"]: s for s in resources(state, "outages")}
+    slot = lookup(slots, body.outage_id, "outage")
+    tower = lookup(resources(state, "towers"), order["tower_id"], "tower")
+    guard(slot["section"] == tower["section"], "Wrong section")
     guard(
         not log.get("outage") and window(state, slot)["available"], "Window unavailable or booked"
     )
     guard(
-        datetime.fromisoformat(slot["start"]).date() <= date.fromisoformat(order["fix_by"]),
+        datetime.fromisoformat(slot["start"]).astimezone(UTC).date()
+        <= date.fromisoformat(order["fix_by"]),
         "Window is after fix_by",
     )
     state.setdefault("bookings", {})[slot["id"]] = order["id"]
@@ -154,8 +164,11 @@ def book(state, order, log, body):
 
 def reserve(db, state, order, log):
     part = order["part"]
-    guard(part in mock["stock"], "No part required")
-    stock = state.setdefault("stock", mock["stock"].copy())
+    guard(part, "No part required")
+    if not state.get("operational") and "stock" not in state:
+        state["stock"] = resources(state, "stock").copy()
+    stock = state["stock"]
+    guard(part in stock, "Stock level not recorded")
     if prior := log.get("reservation"):
         if prior["reserved"]:
             return prior
@@ -173,7 +186,7 @@ def reserve(db, state, order, log):
 
 
 def purchase(state, order, log, body):
-    guard(body.part in mock["stock"], "Unknown stock item")
+    guard(body.part in resources(state, "stock"), "Unknown stock item")
     requests = state.setdefault("purchase_requests", {})
     if prior := log.get("purchase_request"):
         recorded = requests[prior["request_id"]]
@@ -234,17 +247,21 @@ def purchase_request(request: Request, body: Purchase):
 
 @router.post("/report_defect")
 def report_defect(request: Request, body: CameraReport):
-    tower = lookup(towers, body.tower_id, "tower")
     with request.app.state.store.edit() as state:
         check_mode(request, state)
+        tower = lookup(resources(state, "towers"), body.tower_id, "tower")
         key, digest, previous = receipt(request, state, body)
         if previous:
             return previous["result"]
         reports = state.setdefault("camera_reports", {})
         if not key and digest in reports:
             return reports[digest]
-        state["camera_seq"] = state.get("camera_seq", 30) + 1
+        state["camera_seq"] = state.get("camera_seq", 0 if state.get("operational") else 30) + 1
         fid = f"F-{state['camera_seq']:03}"
+        used = {row["id"] for row in state["findings"]}
+        while fid in used:
+            state["camera_seq"] += 1
+            fid = f"F-{state['camera_seq']:03}"
         weather = dict.fromkeys(
             ("wind", "gusts", "next_hour_gusts", "humidity", "temperature", "ice_risk")
         )

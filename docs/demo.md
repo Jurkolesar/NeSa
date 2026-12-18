@@ -1,16 +1,13 @@
 # Two-minute demo
 
-One continuous take. Phone on speaker. Dashboard visible. API already approved for WO-001. Tunnel URL is the Mazed base URL. Weather action has no debug flag in this take.
+One continuous take. Dashboard on the laptop. Phone on speaker. The three workers are already running (`mazed/run_all.py`). The office has not pressed approve yet. Room metadata carries the work order and the person. Nobody types those ids into the call.
 
 | Time | Picture | What you say and do |
 | --- | --- | --- |
-| 0:00 | Tower photo, then the phone | "A technician is on tower T-001. The office already released a broken-insulator job. They call Elostirion instead of reading a PDF in the wind." |
-| 0:12 | Call connects | Technician: "Tower T-001. Work order WO-001." Agent: "Checking that now." Then it names Devínska Nová Ves, the broken insulator, and the clamp replaced in February 2025. |
-| 0:28 | Dashboard shows the checklist events | Agent reads C1 only. Technician: "Yes." Same for C2 and C3. Each yes is one log_check on the dashboard. |
-| 0:50 | Technician looks at the hardware | "Cracked disc on the insulator." Agent logs the finding. It does not start a step before this. |
-| 1:05 | Step text | Agent speaks step 1 from the tool and waits. Technician: "Done." It checks the weather, says it will not call a missing forecast safe, and the technician confirms the site lead clearance still holds. |
-| 1:25 | Steps 2 and 3 | "Done." "Done." Agent confirms the fix, closes WO-001, and files the transcript. Dashboard moves to closed. |
-| 1:40 | Cut, or a second phone | "If the weather tool raises an alert, it stops the repair and tells them to secure and descend. If they say the drone was wrong, it thanks them and closes a false alarm. If they ask to work it live, it refuses and hands the call to the duty engineer." |
-| 1:55 | End card | "The voice agent never approves work. The office does." |
-
-Do not show a call that skipped the safety gate. If the forecast is null, keep the line where the agent refuses to call it safe. That is the honest demo of today's stub.
+| 0:00 | Dashboard, findings sorted by risk | "The manager sees today's drone findings." It greets, names the riskiest tower, the defect, and the score, then asks who should take it. |
+| 0:20 | Say a technician's name | It calls propose_assignment and says this is only a proposal. It reads the proposals back. "Confirm them with the button. I will not approve." Press the dashboard button yourself. |
+| 0:40 | Phone rings the dispatcher | The dispatcher does not ask who is calling. It says the tower, the section, the GPS point, the defect and severity, the part, the outage window, and the deadline. "Can you take this job?" Answer yes. |
+| 1:05 | Field call connects | Before any checklist, the field agent says the wind now and the gusts and rain for the next 30 minutes. Answer the three safety checks. |
+| 1:25 | Phone camera on the hardware | It sends one frame, says where the damage is, reads each close-up step, and compares it with the drone finding. If the close-up is not safe, it stops and hands the job over. |
+| 1:40 | Forecast warning, or a cut to one | If wind or rain is due in 15 to 30 minutes, it interrupts and says to climb down. If the technician is not already on a call, the same warning becomes a short weather call: the warning, a handoff, and hang-up. |
+| 1:55 | Dashboard transcript | The stored transcript is the room text plus the close-up result. End card: "The voice agent never approves work. The office does." |

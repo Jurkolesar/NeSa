@@ -31,7 +31,7 @@ SITE_FILES = {
 }
 
 FIELD_GET = re.compile(
-    r"/(?:(?:work_order|tower|safety_checklist|weather_alert|outage_windows)/[^/]+|procedure/[^/]+/step/\d+)"
+    r"/(?:(?:work_order|tower|safety_checklist|weather_alert|weather_forecast|outage_windows)/[^/]+|procedure/[^/]+/step/\d+|proposals|technicians)"
 )
 FIELD_POST = {
     "/dispatch",
@@ -46,6 +46,9 @@ FIELD_POST = {
     "/confirm_fix",
     "/close_work_order",
     "/call_transcript",
+    "/propose_assignment",
+    "/closeup",
+    "/calls",
 }
 
 
@@ -76,6 +79,8 @@ async def authorize(request, call_next):
     scheme, _, credential = auth.partition(" ")
     request.state.simulated = False
     request.state.field_view = False
+    if field and headers.get("x-demo-call") == "1" and not request.app.state.store.demo:
+        return JSONResponse({"detail": "Simulation is disabled in this workspace"}, 403)
     if scheme.lower() == "bearer":
         if not token or not compare_digest(credential.encode(), token.encode()):
             return JSONResponse({"detail": "Invalid field credentials"}, 401)

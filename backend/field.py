@@ -1,15 +1,18 @@
-"""Recorded evidence, not the language model, controls simulated work transitions."""
+"""Human dispatch decisions and recorded evidence control work transitions."""
 
+import base64
 import hashlib
+import io
 from datetime import UTC, datetime, timedelta
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints
 
 from backend.pipeline import mock, towers
 from backend.storage import now
-from vision.rank import fetch_weather
+from backend.workflow import CHECKS, PROCEDURES
+from vision.rank import fetch_weather, half_hour
 
 router = APIRouter()
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
@@ -76,8 +79,15 @@ def log_for(state, oid):
     return log
 
 
+def resources(state, key):
+    """An empty live registry is authoritative, even for IDs shared with the demo."""
+    if state.get("operational"):
+        return state[key]
+    return towers if key == "towers" else mock[key]
+
+
 def total(order):
-    return len(mock["procedures"][order["procedure_id"]])
+    return len(PROCEDURES[order["procedure_id"]])
 
 
 def describe(state, order):
@@ -97,11 +107,23 @@ def describe(state, order):
         "parts": log["parts"],
         "weather": log.get("weather"),
         "handoff": log.get("handoff"),
+        "proposal": next(
+            (
+                item
+                for item in state.get("proposals", [])
+                if item.get("work_order_id") == order["id"]
+            ),
+            None,
+        ),
         **{key: log.get(key) for key in ("dispatch", "outage", "reservation", "purchase_request")},
     }
 
 
 def check_mode(request, state):
+    if state.get("operational") and (
+        request.state.simulated or request.headers.get("x-demo-call") == "1"
+    ):
+        raise HTTPException(403, "Simulated calls are disabled in the operational workspace")
     if request.state.simulated and state["mode"] != "demo":
         raise HTTPException(403, "Simulation is only available for the demo batch")
 
@@ -142,16 +164,16 @@ def work_order(id: str, request: Request):
 
 @router.get("/tower/{id}")
 def tower(id: str, request: Request):
-    row = lookup(towers, id, "tower")
     with request.app.state.store.edit() as state:
         check_mode(request, state)
+        row = lookup(resources(state, "towers"), id, "tower")
         state.emit("tower", f"Tower history · {id}")
     return row
 
 
 @router.get("/procedure/{id}/step/{n}")
 def procedure(id: str, n: int, request: Request):
-    steps = lookup(mock["procedures"], id, "procedure")
+    steps = lookup(PROCEDURES, id, "procedure")
     if not 1 <= n <= len(steps):
         raise HTTPException(404, "Unknown step")
     with request.app.state.store.edit() as state:
@@ -171,7 +193,7 @@ def checklist(work_order_id: str, request: Request):
             "work_order_id": work_order_id,
             "checks": [
                 {"id": key, "text": text, "passed": recorded.get(key, {}).get("passed")}
-                for key, text in mock["checks"].items()
+                for key, text in CHECKS.items()
             ],
         }
 
@@ -186,7 +208,12 @@ def fresh(log):
 
 @router.get("/weather_alert/{tower_id}")
 def weather_alert(tower_id: str, request: Request, debug: bool = False):
-    tower = lookup(towers, tower_id, "tower")
+    # Resolve the registered coordinates before network I/O, outside the write lock.
+    snapshot = request.app.state.store.read()
+    check_mode(request, snapshot)
+    if debug and snapshot.get("operational"):
+        raise HTTPException(403, "Debug weather is disabled in the operational workspace")
+    tower = lookup(resources(snapshot, "towers"), tower_id, "tower")
     if debug:
         gusts, source = None, "debug"
     elif request.state.simulated:
@@ -214,6 +241,11 @@ def weather_alert(tower_id: str, request: Request, debug: bool = False):
     }
     with request.app.state.store.edit() as state:
         check_mode(request, state)
+        guard(
+            state.get("operational") == snapshot.get("operational")
+            and resources(state, "towers").get(tower_id) == tower,
+            "Tower changed; refresh weather",
+        )
         state.emit("weather_alert", f"{tower_id} · {reason}")
         for oid, order in state["orders"].items():
             if order["tower_id"] != tower_id or order["status"] not in {
@@ -238,12 +270,19 @@ def weather_alert(tower_id: str, request: Request, debug: bool = False):
 
 
 def checked(log):
-    return all(log["checks"].get(key, {}).get("passed") is True for key in mock["checks"])
+    return all(log["checks"].get(key, {}).get("passed") is True for key in CHECKS)
 
 
 def apply_action(state, order, log, body, tool):
     oid = order["id"]
     status = order["status"]
+    operational = state.get("operational")
+    dispatch = log.get("dispatch") or {}
+    accepted = (
+        dispatch.get("dispatch") == "accepted"
+        and order.get("technician_id") is not None
+        and dispatch.get("technician_id") == order["technician_id"]
+    )
 
     def change(new, message):
         order["status"] = new
@@ -253,7 +292,10 @@ def apply_action(state, order, log, body, tool):
     if tool == "approve":
         guard(not state["job"], "Inspection in progress")
         guard(status == "pending", "Not pending approval")
+        lookup(resources(state, "towers"), order["tower_id"], "tower")
         log["approved_at"] = now()
+        if operational:
+            return change("approved", "Office approval recorded · human supervision required")
         return change("approved", "Approved by office · simulated release only")
     if tool == "handoff":
         guard(
@@ -283,12 +325,21 @@ def apply_action(state, order, log, body, tool):
         log["weather_stop"] = False
         log.pop("handoff", None)
         log["checks"].pop("C3", None)
+        if operational and not accepted:
+            return change(
+                "approved", f"Office cleared weather hold · awaiting dispatch: {body.reason}"
+            )
         return change("in_progress", f"Office cleared weather hold · recheck C3: {body.reason}")
 
     guard(log.get("approved_at"), "Approval required")
-    guard(
-        (log.get("dispatch") or {}).get("dispatch") != "declined", "Awaiting technician acceptance"
-    )
+    if operational:
+        guard(accepted, "Awaiting technician acceptance")
+        guard(
+            any(t["id"] == order["technician_id"] for t in state["technicians"]),
+            "Assigned technician is not registered",
+        )
+    else:
+        guard(dispatch.get("dispatch") != "declined", "Awaiting technician acceptance")
     if tool == "close_work_order":
         guard(
             status in {"fixed", "false_alarm"} and not log.get("weather_stop"), "Not ready to close"
@@ -307,7 +358,7 @@ def apply_action(state, order, log, body, tool):
         "Work is not released",
     )
     if tool == "log_check":
-        lookup(mock["checks"], body.check_id, "check")
+        lookup(CHECKS, body.check_id, "check")
         previous = log["checks"].get(body.check_id)
         if previous and previous["passed"] == body.passed:
             return {"work_order_id": oid, **previous}
@@ -363,6 +414,8 @@ def apply_action(state, order, log, body, tool):
         "Record every step before confirming",
     )
     log["parts"] = body.parts
+    if operational:
+        return change("fixed", "Technician reported repair · not a return-to-service authorization")
     return change("fixed", "Simulated repair confirmed")
 
 
@@ -371,7 +424,9 @@ def write(request, body):
     with request.app.state.store.edit() as state:
         order = lookup(state["orders"], body.work_order_id, "work order")
         log = log_for(state, order["id"])
-        if tool not in {"approve", "clear_stop"}:
+        if tool in {"approve", "clear_stop"}:
+            check_mode(request, state)
+        else:
             bind_call(request, state, log)
         key, digest, previous = receipt(request, state, body)
         if previous:
@@ -418,3 +473,228 @@ def confirm(request: Request, body: Fix):
 @router.post("/close_work_order")
 def close(request: Request, body: OrderRef):
     return write(request, body)
+
+
+class Assignment(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    finding_id: Text
+    person_id: Text
+
+
+class Closeup(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    work_order_id: Text
+    image_base64: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4_000_000)
+    ]
+
+
+class OutboundCall(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["weather"]
+    work_order_id: Text | None = None
+    person_id: Text | None = None
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] | None = None
+
+
+def _people():
+    return {row["id"]: row["name"] for row in mock["technicians"]}
+
+
+def _finding(state, finding_id):
+    for row in state["findings"]:
+        if row["id"] == finding_id:
+            return row
+    raise HTTPException(404, "Unknown finding")
+
+
+def _jpeg(encoded):
+    try:
+        raw = base64.b64decode(encoded, validate=True)
+    except ValueError:
+        raise HTTPException(422, "JPEG required") from None
+    if not raw.startswith(b"\xff\xd8") or len(raw) > 3_000_000:
+        raise HTTPException(422, "JPEG required")
+    from PIL import Image, UnidentifiedImageError
+
+    try:
+        image = Image.open(io.BytesIO(raw))
+        image.load()
+    except (UnidentifiedImageError, OSError):
+        raise HTTPException(422, "JPEG required") from None
+    if image.format != "JPEG":
+        raise HTTPException(422, "JPEG required")
+    return raw, image.size
+
+
+def _closeup_body(order, finding, size, classified=None):
+    drone = {
+        "defect": (finding or order)["defect"],
+        "severity": (finding or order)["severity"],
+        "reason": (finding or {}).get("reason") or "",
+    }
+    steps = list(mock["procedures"][order["procedure_id"]])
+    if not classified or classified.get("source") != "grok":
+        return {
+            "work_order_id": order["id"],
+            "localization": (
+                f"Frame received ({size[0]}×{size[1]}). "
+                "It was not classified, so it is not clearance to work."
+            ),
+            "what_to_do": steps,
+            "safe_to_proceed": False,
+            "drone": drone,
+            "comparison": "No classified close-up to set beside the drone finding.",
+        }
+    same = classified["defect"] == drone["defect"] and not classified.get("needs_review")
+    safe = bool(same and classified.get("confidence", 0) >= 0.6)
+    return {
+        "work_order_id": order["id"],
+        "localization": classified["reason"],
+        "what_to_do": steps,
+        "safe_to_proceed": safe,
+        "drone": drone,
+        "comparison": (
+            f"Close-up says {classified['defect']}. The drone finding says {drone['defect']}."
+        ),
+    }
+
+
+@router.get("/technicians")
+def technicians(request: Request):
+    with request.app.state.store.edit() as state:
+        check_mode(request, state)
+        state.emit("technicians", "Roster read")
+        return {"technicians": mock["technicians"]}
+
+
+@router.get("/proposals")
+def list_proposals(request: Request):
+    with request.app.state.store.edit() as state:
+        check_mode(request, state)
+        return {"proposals": list(state.get("proposals", []))}
+
+
+@router.post("/propose_assignment")
+def propose_assignment(request: Request, body: Assignment):
+    with request.app.state.store.edit() as state:
+        check_mode(request, state)
+        key, digest, previous = receipt(request, state, body)
+        if previous:
+            return previous["result"]
+        finding = _finding(state, body.finding_id)
+        guard(body.person_id in _people(), "Unknown technician")
+        order_id = body.finding_id.replace("F-", "WO-", 1)
+        if order_id not in state["orders"]:
+            order_id = None
+        proposals = state.setdefault("proposals", [])
+        current = next((item for item in proposals if item["finding_id"] == body.finding_id), None)
+        result = {
+            "finding_id": body.finding_id,
+            "work_order_id": order_id,
+            "person_id": body.person_id,
+            "person_name": _people()[body.person_id],
+            "defect": finding["defect"],
+            "status": "proposed",
+        }
+        if current and current["person_id"] == body.person_id:
+            return remember(state, key, digest, current)
+        if current:
+            proposals.remove(current)
+        proposals.append(result)
+        state.emit(
+            "propose_assignment",
+            f"{body.finding_id} proposed for {body.person_id}",
+            order_id,
+        )
+        return remember(state, key, digest, result)
+
+
+@router.get("/weather_forecast/{tower_id}")
+def weather_forecast(tower_id: str, request: Request):
+    tower = lookup(towers, tower_id, "tower")
+    report = half_hour(tower)
+    with request.app.state.store.edit() as state:
+        check_mode(request, state)
+        state.emit("weather_forecast", f"{tower_id} · {report['source']}")
+    return report
+
+
+@router.post("/closeup")
+def closeup(request: Request, body: Closeup):
+    raw, size = _jpeg(body.image_base64)
+    with request.app.state.store.edit() as state:
+        check_mode(request, state)
+        order = lookup(state["orders"], body.work_order_id, "work order")
+        log = log_for(state, order["id"])
+        bind_call(request, state, log)
+        key, digest, previous = receipt(request, state, body)
+        if previous:
+            return previous["result"]
+        finding_id = order["id"].replace("WO-", "F-", 1)
+        finding = next((row for row in state["findings"] if row["id"] == finding_id), None)
+        classified = None
+        from backend.access import paid_enabled
+
+        if paid_enabled():
+            from tempfile import NamedTemporaryFile
+
+            from vision.inspect import inspect_photo
+
+            with NamedTemporaryFile(suffix=".jpg") as handle:
+                handle.write(raw)
+                handle.flush()
+                from pathlib import Path
+
+                classified = inspect_photo(Path(handle.name))
+        result = _closeup_body(order, finding, size, classified)
+        state.emit("closeup", f"Close-up on {order['id']}", order["id"])
+        return remember(state, key, digest, result)
+
+
+@router.post("/calls")
+def calls(request: Request, body: OutboundCall):
+    with request.app.state.store.edit() as state:
+        check_mode(request, state)
+        key, digest, previous = receipt(request, state, body)
+        if previous:
+            return previous["result"]
+        if body.work_order_id:
+            orders = [lookup(state["orders"], body.work_order_id, "work order")]
+        else:
+            orders = [order for order in state["orders"].values() if order["status"] == "in_progress"]
+        guard(orders, "No job is in progress")
+        made = []
+        book = state.setdefault("calls", [])
+        for order in orders:
+            guard(order["status"] == "in_progress", "Work is not in progress")
+            person = body.person_id or order.get("technician_id")
+            guard(person in _people(), "Unknown technician")
+            recent = next(
+                (
+                    item
+                    for item in reversed(book)
+                    if item["work_order_id"] == order["id"]
+                    and item["kind"] == "weather"
+                    and item["status"] == "requested"
+                ),
+                None,
+            )
+            if recent:
+                made.append(recent)
+                continue
+            record = {
+                "kind": "weather",
+                "work_order_id": order["id"],
+                "person_id": person,
+                "person_name": _people()[person],
+                "tower_id": order["tower_id"],
+                "reason": body.reason or "Weather warning",
+                "status": "requested",
+                "timestamp": now(),
+            }
+            book.append(record)
+            state.emit("calls", f"Weather call for {person}", order["id"])
+            made.append(record)
+        result = {"calls": made}
+        return remember(state, key, digest, result)

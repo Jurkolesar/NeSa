@@ -1,4 +1,4 @@
-# Elostirion office demo
+# Elostirion office
 
 Run from the repository root, Python 3.12:
 
@@ -6,7 +6,6 @@ Run from the repository root, Python 3.12:
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r backend/requirements.txt
-python scripts/run_pipeline.py --demo --publish
 uvicorn backend.main:app --host 127.0.0.1 --port 8765
 ```
 
@@ -17,34 +16,40 @@ browser only; it never contacts Mazed or changes a work order. The presentation
 and its exact list of public static files in `backend/access.py` need no login.
 
 Choose **Open dashboard** or visit `http://127.0.0.1:8765/office.html` for Elostirion.
-Select a pin or photo to see the evidence and risk
-heuristic. Resolve uncertain cases under **Needs review**. Approve `WO-001` in
-**Work orders**, then use **Field calls → Simulate WO-001** or connect Mazed
-using [the HTTP examples](../coord/contracts.md). **Reports** shows the result.
-Simulation sends real tool requests against the mock orders; do not run it
-alongside a technician call on the same order.
+The office starts empty. **Add tower** with the actual section and coordinates,
+then **Upload photos** for one tower at a time (up to 50 photos, 3 MiB total).
+Only enable paid analysis for authorized images. Unclassified photos go to
+**Inspections → Needs review**. Approve pending work in **Work orders**.
+**Resources** registers technicians, future outage windows and actual available
+stock. Only towers inside the local Bratislava basemap receive pins. Select any
+tower to see its GPS coordinates and an optional external map link.
+Mazed must dispatch a registered technician before logging work. **Field calls**
+and **Reports** show the recorded outcomes. See [the HTTP contract](../coord/contracts.md).
 
 An unconfigured office dashboard and API are limited to loopback. Do not tunnel that interface.
 For Mazed set **distinct** random `OFFICE_API_KEY` and `FIELD_API_KEY` secrets
 server-side. Use HTTPS. Dashboard: Basic username `office`, password the office
 secret. Mazed: Bearer field secret only, injected by the tool host. It cannot
-approve work or clear stops. Do not mix simulated and field calls on one order.
-The simulation uses a separate synthetic field gust reading; actual field tools
-request Open-Meteo. Unknown or high gusts latch a stop. Follow
+approve work or clear stops. Field tools request Open-Meteo; simulated calls
+and debug readings are rejected. Unknown or high gusts latch a stop. Follow
 [the field contract](../coord/contracts.md) to resume and recheck C3.
-All procedures and N−1 connectivity checks are simulations requiring qualified
-human oversight, never operational or switching authority.
+Procedure templates and risk heuristics require qualified human oversight.
+Neither the templates nor an office approval authorize field work or switching.
 
 `DATABASE_URL` selects PostgreSQL. Use a dedicated database with permission to
 create tables; every server and CLI must use the same database. Vercel requires
 it and both secrets. Without a URL, local SQLite in `backend/data/office.sqlite3`
-persists across restarts. `ELO_DATA_DIR` selects another local workspace. On
-first use only, local storage imports legacy batch/session files if present.
+persists across restarts. `ELO_DATA_DIR` selects another local workspace.
+New records use `elo_live_state`, `elo_live_assets` and `elo_live_events`.
+The previous `elo_state`, `elo_assets`, `elo_events` tables and legacy JSON
+are untouched. They mix inspection data and simulated assignments. There is
+no automatic migration: verify the source and location of any genuine photos
+before resubmitting them. Coordinate a cutover with field staff first.
 Back up the DB including photos, logs and transcripts as sensitive records.
 SSE replays by event ID; the browser polls on disconnection. Web jobs run in
 the accepting process, not a durable queue. For long batches or hosted request
-limits use `--publish` on a persistent worker. A lost job expires after 15
-minutes without progress; the previous batch remains visible.
+limits split uploads into smaller batches or use `--publish` on a persistent
+worker. A lost job expires after 15 minutes without progress; previous data remains visible.
 
 ## Inputs and results
 
@@ -53,14 +58,16 @@ minutes without progress; the previous batch remains visible.
   transcript topic selection. Set `XAI_MODEL` to a vision and structured-output
   capable model available on your account. Only recorded facts populate reports.
   No secrets belong in `web/` or Git.
-- `python scripts/run_pipeline.py` scans `data/images/` for JPEG, PNG or WebP.
-  Prefix filenames with a tower ID, e.g. `T-003_01.jpg`, or use the round-robin
-  mock assignment. Optional `data/images/labels.json` maps filenames to
+- `python scripts/run_pipeline.py --publish --tower-id ID` submits JPEG, PNG
+  or WebP from `data/images/` for a registered tower. `--live` also requires
+  the paid environment settings above. Repeating an upload at that tower does
+  not duplicate the finding or reset work. The dashboard never reads legacy JSON.
+  Open-Meteo receives tower coordinates for forecasts. Authorized paid runs
+  send photos and field report transcripts to xAI.
+- For separate CLI evaluation, `data/images/labels.json` maps filenames to
   `broken_insulator`, `corrosion`, `birds_nest`, `missing_part`, or `none`.
-  An empty folder selects the offline demo. **Upload photos** runs a separate
-  batch with mock tower assignments. Live processing sends photos and submitted
-  transcripts to xAI; use only approved demo content.
-- `python scripts/run_pipeline.py --sample --live --publish` evaluates 30
+  Offline fixtures and sample batches cannot be published.
+- `python scripts/run_pipeline.py --sample --live` evaluates 30
   [InsPLAD images](../web/samples/CREDITS.txt) and can incur charges on cache
   misses. Without `--live`, missing predictions require review. Only `--demo`
   also skips external weather requests. The 25 component labels map
@@ -69,10 +76,10 @@ minutes without progress; the previous batch remains visible.
   labels. Accuracy is exact-class agreement on successful labeled predictions;
   caught/false-alarm counts measure binary detection before manual review.
   Failures are sent for review and excluded, as are all offline fixtures.
-- The CLI exports findings, orders, batch and accuracy JSON to `backend/data/`.
-  Use `--publish` to update a running workspace and reuse its inference cache.
+- The standalone CLI exports findings, orders, batch and accuracy JSON to `backend/data/`.
+  Published runs keep exports under `backend/data/live/` and use the workspace cache.
   Standalone CLI runs use a separate file cache and `--live` alone opts into
-  charges with a configured key. Demo reruns preserve closed orders.
+  charges with a configured key.
 
 ## Olostep
 
@@ -90,12 +97,13 @@ paths (no credentials, query or fragment). Each uncached page uses a billable
 `POST https://api.olostep.com/v1/scrapes`. Verification requests `https://example.com`
 and checks for a nonempty Markdown result. The second command accepts `insulator`,
 `coating` or `fastener`. It caches quotes for 24 hours in PostgreSQL or local
-`part_notes.json`; refresh the dashboard and
+`part_notes.json` (the selected reference is also saved to SQLite); record
+the matching stock level, refresh the dashboard and
 open a matching order to see **Supplier reference**. This does not change
 stock, purchase parts or send grid data to Olostep. No browser route triggers
 a scrape. Do not supply private URLs or secrets.
 
-Offline tests: `python -m unittest backend.test_field backend.test_reports backend.test_olostep vision.test_vision vision.test_pipeline`.
+Offline tests: `python -m unittest backend.test_field backend.test_dispatch backend.test_live backend.test_reports backend.test_olostep vision.test_vision vision.test_pipeline vision.test_operational`.
 
 Optional homepage check: with the local server running, install Playwright in
 your development environment (`python -m pip install playwright`, then

@@ -117,6 +117,12 @@ def check(browser, width, height):
     expect(get("details").last.locator("p")).to_be_visible()
     get("a.office").click()
     expect(get("h1")).to_have_text("Operations overview")
+    # An empty office mounts the compact scene without any public demo controls.
+    if get("office-landscape").count():
+        expect(get("office-landscape canvas")).to_have_count(2)
+        page.wait_for_function("""() => document.querySelector(
+            'office-landscape canvas'
+        ).getContext('2d').getImageData(0, 0, 1, 1).data[3] > 0""")
     page.goto("http://127.0.0.1:8765/#orders/open")
     expect(get("h1")).to_have_text("Work orders")
     assert not errors, errors

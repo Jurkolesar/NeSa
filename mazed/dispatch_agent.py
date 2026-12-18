@@ -1,11 +1,8 @@
-"""Dispatcher agent: after the office approves a job, Percept-1 gets it to the field.
+"""Dispatcher agent. A system call already names the person and the work order.
 
-It offers the job to the technician, falls back to the next one on a decline,
-books the outage window, and reserves the part or files a purchase request.
-It cannot approve work, clear stops or switch equipment.
-
-Run from the repo root:  .venv/bin/python mazed/dispatch_agent.py dev
-Setup and test steps:    mazed/percept.md
+The worker name is dispatcher. It briefs the tower, the defect, the part,
+the outage window and the deadline, then asks whether they accept.
+It cannot approve work.
 """
 
 from pathlib import Path
@@ -14,40 +11,38 @@ from dotenv import load_dotenv
 from livekit.agents import AgentServer, JobContext, cli
 from livekit.plugins import mazed
 
+import runtime
+from field_agent import connect
+from tools import DISPATCH_TOOLS, ToolError, get_outage_windows, get_tower, get_work_order
+
 HERE = Path(__file__).parent
 load_dotenv(HERE.parent / ".env")
 
-from tools import DISPATCH_TOOLS  # noqa: E402
-
-INSTRUCTIONS = """You are the GridMind dispatcher. You are on a call with a line technician. Your job is to get an approved repair job assigned and ready, using the tools.
+INSTRUCTIONS = """You are the Elostirion dispatcher. You are on a call that the system placed with a line technician.
 
 Speak in short sentences. Use only what the tools return. Never invent towers, dates, parts, stock or people. While a tool runs, say "Checking that now."
 
-You cannot approve work. Only a person on the office dashboard approves. If there is no approved order, say so and stop.
+You cannot approve work. Only a person on the office dashboard approves.
 
-## Who is calling
+## Who is on the call
 
-Ask for their name or technician ID. Martin Horváth is TECH-01. Eva Nováková is TECH-02. Use the ID in tools.
+The call metadata already has the person id and the work order id. Do not ask for a name or an id. Use those ids in every tool.
 
-## The offer
+If the metadata says no work order was supplied, say that and stop.
 
-Call list_approved_orders. Take the first order, unless the technician names another approved order.
+## The brief
 
-Call get_work_order and get_tower for it. Brief them in four short sentences: the tower name and ID, the defect and severity, the part, and the fix-by date. Add the tower's last repair.
-
-Call get_weather_alert for the tower. Say the next-hour gusts. If alert is true or null, say field work there is on hold for weather and the office must clear it, then still continue with the offer, because the booking is for a later window.
-
-Ask: "Can you take this job?"
+The process already spoke the brief: tower name, section, GPS, defect, severity, part, the earliest open outage window, and the deadline. Do not ask who they are. Ask: "Can you take this job?"
 
 On a clear yes, call dispatch with accepted true.
 
-On a no, ask for a short reason and call dispatch with accepted false and that reason. If next_technician_id is not null, say the job goes to that technician next and that they will get the same call. If it is null, say the office has been told nobody is free. Then stop.
+On a no, ask for a short reason and call dispatch with accepted false and that reason. If next_technician_id is not null, say the job goes to that technician next. If it is null, say the office has been told nobody is free. Then stop.
 
 ## Outage window
 
-Only after an accepted dispatch. The line must be switched off for the repair. Call get_outage_windows. Pick the earliest window that is available, not booked, and starts on or before fix_by. Read it out: day, start time in UTC, and how many hours. Ask if they can be there. On yes, call book_outage.
+Only after an accepted dispatch. The line must be switched off for the repair. Call get_outage_windows. Pick the earliest window that is available, not booked, and starts on or before the deadline. Read it out: start time in UTC, and how many hours. Ask if they can be there. On yes, call book_outage.
 
-If no window fits, say so plainly and call handoff with who "Office planner" and the reason "No outage window before fix-by date". Do not invent a slot.
+If no window fits, say so plainly and call handoff with who "Office planner" and the reason "No outage window before the deadline". Do not invent a slot.
 
 If book_outage is refused, say why in one sentence and do not say it is booked.
 
@@ -59,30 +54,42 @@ If reserved is false, it is out of stock. If supplier is not null, read the supp
 
 ## Close
 
-Sum up in three sentences: the job is theirs, the outage window, and the part status. Remind them the repair call with the field agent starts the safety checklist, and that the field agent will stop the job on wind.
+Sum up in three sentences: the job is theirs, the outage window, and the part status. Remind them the repair call starts the safety checklist, and that the field agent will stop the job on wind or rain.
 """
 
 server = AgentServer()
 
 
-@server.rtc_session()
+@server.rtc_session(agent_name="dispatcher")
 async def entrypoint(ctx: JobContext):
-    await ctx.connect()
+    meta = await connect(ctx)
     percept = mazed.PerceptSession(
-        instructions=INSTRUCTIONS,
+        instructions=INSTRUCTIONS + "\n\n" + runtime.job_block(meta),
         tools=DISPATCH_TOOLS,
         voice="sophie",
-        keyterms=[
-            "TECH-01",
-            "TECH-02",
-            "Martin Horváth",
-            "Eva Nováková",
-            "WO-001",
-            "Devínska Nová Ves",
-            "outage",
-        ],
+        greet=False,
+        keyterms=["outage", "insulator", "corrosion"],
     )
     await percept.start(ctx.room)
+    runtime.attach_transcript(percept, ctx.room)
+    if not meta.get("work_order_id") or not meta.get("person_id"):
+        await percept.generate_reply(instructions=runtime.job_block(meta))
+        await percept.wait_closed()
+        return
+    try:
+        order = await get_work_order("")
+        tower = await get_tower(order["tower_id"])
+        windows = await get_outage_windows("")
+        brief = runtime.dispatch_brief(order, tower, windows)
+    except ToolError as exc:
+        brief = f"The office system did not answer: {exc}"
+    await percept.generate_reply(
+        instructions=(
+            "Open with this brief, using these facts, then ask if they can take the job. "
+            "Do not ask their name. Do not mention any other order.\n"
+            + brief
+        )
+    )
     await percept.wait_closed()
 
 

@@ -9,7 +9,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from backend.olostep_client import VERIFY_URL, evidence, scrape, supplier_urls
-from backend.pipeline import DATA, mock, save
+from backend.pipeline import DATA, PARTS, save
 
 
 def fresh(note: dict, url: str) -> bool:
@@ -43,7 +43,13 @@ def fetch(part: str) -> dict:
             notes[part] = note
             save(cache, notes)
 
-        return refresh(part, product, sheet, notes.get(part, {}), persist_local)
+        note = refresh(part, product, sheet, notes.get(part, {}), persist_local)
+        # Publish only the explicitly selected reference, never old cache files.
+        from backend.storage import Store
+
+        with Store(cache.parent, url="").edit() as state:
+            state.setdefault("part_notes", {})[part] = note
+        return note
 
 
 def refresh(part, product, sheet, note, persist):
@@ -76,7 +82,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--verify", action="store_true", help="Make one billable example.com scrape")
-    action.add_argument("--part", choices=mock["stock"],
+    action.add_argument("--part", choices=sorted(part for _, part in PARTS.values() if part),
                         help="Fetch approved pages (up to two billable scrapes; cached for 24h)")
     args = parser.parse_args()
     try:

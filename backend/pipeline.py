@@ -94,9 +94,16 @@ def demo_weather(tower):
 
 
 def run(folder=FOLDER, *, demo=False, progress=lambda *args: None,
-        live=False, cache_get=None, cache_put=None):
+        live=False, cache_get=None, cache_put=None, registered_tower=None, existing=None):
     folder = Path(folder)
-    if demo or folder == SAMPLES:
+    operational = registered_tower is not None
+    if operational:
+        if demo or folder.resolve() == SAMPLES.resolve():
+            raise ValueError("Samples cannot be used for operational inspections")
+        paths, labels = photos(folder), {}
+        assets = {registered_tower["id"]: registered_tower}
+        assigned = [registered_tower["id"]] * len(paths)
+    elif demo or folder == SAMPLES:
         samples = json.loads((SAMPLES / "photos.json").read_text())
         paths = [SAMPLES / s["file"] for s in samples]
         labels = {s["file"]: LABELS.get(s["fault"]) for s in samples}
@@ -106,13 +113,15 @@ def run(folder=FOLDER, *, demo=False, progress=lambda *args: None,
         labels = json.loads(label_file.read_text()) if label_file.exists() else {}
     if not paths:
         raise ValueError("No inspection photos")
-    assigned = []
-    for index, path in enumerate(paths):
-        match = re.match(r"^(T-\d{3})\b", path.stem.replace("_", "-"), re.IGNORECASE)
-        key = match[1].upper() if match else mock["towers"][index % len(towers)]["id"]
-        if key not in towers:
-            raise ValueError(f"Unknown tower {key}")
-        assigned.append(key)
+    if not operational:
+        assets = towers
+        assigned = []
+        for index, path in enumerate(paths):
+            match = re.match(r"^(T-\d{3})\b", path.stem.replace("_", "-"), re.IGNORECASE)
+            key = match[1].upper() if match else mock["towers"][index % len(towers)]["id"]
+            if key not in towers:
+                raise ValueError(f"Unknown tower {key}")
+            assigned.append(key)
 
     total = len(paths)
     progress("inspecting", 0, total, "Inspecting photos")
@@ -128,7 +137,16 @@ def run(folder=FOLDER, *, demo=False, progress=lambda *args: None,
                 results[key] = demo_prediction(index, samples[index - 1])
             else:
                 data = path.read_bytes()
-                suffix = sha256(tower.encode() + path.name.encode() + data).hexdigest()[:12]
+                if operational:
+                    # Identity must not depend on upload order, name or model version.
+                    suffix = sha256(tower.encode() + b"\0" + data).hexdigest()[:24]
+                    prior = existing.get(f"F-{suffix}") if existing else None
+                    if prior and not (prior["source"] == "error" and prior["needs_review"]):
+                        results[suffix] = prior
+                        inputs.append((suffix, suffix, tower, path))
+                        continue
+                else:
+                    suffix = sha256(tower.encode() + path.name.encode() + data).hexdigest()[:12]
                 key = cache_key(sha256(data).digest())
                 if key not in tasks and key not in results:
                     hit = cached_prediction(cache_get(key)) if cache_get else None
@@ -147,45 +165,66 @@ def run(folder=FOLDER, *, demo=False, progress=lambda *args: None,
                     cache_put(key, result.copy())
                 results[key] = result
             row = results[key].copy()
-            label = labels.get(path.name)
-            row.update(id=f"F-{suffix}", tower_id=tower, image=path.name,
-                       label=label if label in (*PARTS, "none") else None,
-                       prediction=row["defect"])
+            if "id" not in row:
+                label = labels.get(path.name)
+                row.update(id=f"F-{suffix}", tower_id=tower,
+                           label=label if label in (*PARTS, "none") else None,
+                           prediction=row["defect"])
+            row["image"] = path.name
             findings.append(row)
-            progress("inspecting", index, total, f"{tower} · {row['defect']} ({row['source']})")
+            outcome = "Needs review" if row["needs_review"] else row["defect"].replace("_", " ")
+            progress("inspecting", index, total, f"{tower} · {outcome}")
 
     progress("ranking", 0, total, "Checking forecasts")
     with ThreadPoolExecutor(max_workers=5) as pool:
         forecasts = {
-            key: pool.submit(demo_weather if demo else fetch_weather, towers[key])
-            for key in set(assigned)
+            key: pool.submit(demo_weather if demo else fetch_weather, assets[key])
+            for key in {r["tower_id"] for r in findings if "weather" not in r}
         }
         for index, row in enumerate(findings, 1):
             tower = row["tower_id"]
-            row["weather"] = forecasts[tower].result()
-            row.update(rank(row, towers[tower], row["weather"]))
-            progress("ranking", index, total, f"{tower} · risk {row['risk_score']}")
+            if "weather" not in row:
+                row["weather"] = forecasts[tower].result()
+                row.update(rank(row, assets[tower], row["weather"]))
+            risk = (
+                "Awaiting classification"
+                if row["defect"] == "unknown"
+                else f"Risk {row['risk_score']}/100"
+            )
+            progress("ranking", index, total, f"{tower} · {risk}")
     progress("planning", 0, total, "Preparing pending work")
-    orders = work_orders(findings)
-    progress("planning", total, total, f"{len(orders)} pending orders")
+    new_rows = [
+        row for row in findings
+        if not existing or row["id"] not in existing or existing[row["id"]]["needs_review"]
+    ]
+    count = len(work_orders(new_rows, operational=operational))
+    if count:
+        message = f"{count} new work order{'s' if count != 1 else ''} awaiting approval"
+    elif any(row["needs_review"] for row in findings):
+        message = "Manual review required before planning"
+    else:
+        message = "No new orders required"
+    progress("planning", total, total, message)
     return findings
 
 
-def work_orders(findings):
+def work_orders(findings, *, operational=False):
     orders = {}
     for row in sorted(findings, key=lambda f: -f["risk_score"]):
         if row["needs_review"] or row["defect"] not in PARTS:
             continue
         procedure, part = PARTS[row["defect"]]
         order_id = row["id"].replace("F-", "WO-")
-        tech = mock["technicians"][len(orders) % len(mock["technicians"])]
+        technician_id = None
+        if not operational:
+            technician_id = mock["technicians"][len(orders) % len(mock["technicians"])]["id"]
         orders[order_id] = {
             "id": order_id,
             "tower_id": row["tower_id"],
             "defect": row["defect"],
             "severity": row["severity"],
             "procedure_id": procedure,
-            "technician_id": tech["id"],
+            "technician_id": technician_id,
             "part": part,
             "fix_by": row["fix_by"],
             "status": "pending",

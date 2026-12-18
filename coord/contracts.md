@@ -1,20 +1,10 @@
 # Elostirion · P1 HTTP contract for Mazed
 
-Single demo workspace, JSON in/out, timestamps ISO 8601 UTC. Run
+Single operational workspace, JSON in/out, timestamps ISO 8601 UTC. Run
 `uvicorn backend.main:app --port 8765` from the repo root. Examples below
-are complete successful bodies (values vary). Start with `WO-001`, `T-001`.
-Office must approve before field operations. These are simulated work records,
-not authority to perform work or switch equipment.
-
-## Project website
-
-`GET /` serves the standalone Elostirion demonstration. Only the page and its
-explicitly listed static presentation assets (including three public InsPLAD
-examples) are available without office credentials. The demo never calls an
-API. `GET /office.html` serves the Elostirion dashboard under the existing
-office access rules. No change to field or office API authentication.
-For browser navigation to `/office.html`, the HTTP Basic 401 challenge includes
-an HTML help page if sign-in is cancelled. API errors remain JSON.
+illustrate response shapes. Use actual IDs from `/dashboard`, never assume
+`WO-001` or `T-001` exists. Office must approve before dispatch, and a registered
+technician must accept before recording work. No record authorizes field work or switching.
 
 ## Demo workspace guarantee (agreed for the hackathon)
 
@@ -31,6 +21,35 @@ change to storage, modes or seeding must keep it working:
   `GET /dashboard` (`findings`, `orders`, `towers`) stay as documented below.
 - Order IDs keep following finding IDs (F-001 → WO-001).
 
+## Project website
+
+`GET /` serves the standalone Elostirion demonstration. Only the page and its
+explicitly listed static presentation assets (including three public InsPLAD
+examples) are available without office credentials. The demo never calls an
+API. `GET /office.html` serves the Elostirion dashboard under the existing
+office access rules. No change to field or office API authentication.
+For browser navigation to `/office.html`, the HTTP Basic 401 challenge includes
+an HTML help page if sign-in is cancelled. API errors remain JSON.
+
+## Browser calls (office only)
+
+The office rings a person; a Mazed agent joins a LiveKit room; the person
+answers on `/worker.html` (phone, office sign-in). LiveKit secrets stay on the
+server.
+
+- `GET /people` → `{"people":[{"id":"TECH-01","name":"Martin Horváth"},…,{"id":"MANAGER","name":"Operations manager"}]}`
+- `POST /ring` `{"kind":"dispatch|field|manager","person_id":"TECH-01","work_order_id":"WO-001","reason":"…"}`
+  → the call record `{"id":"CALL-…","room":"elo-dispatch-call-…","kind","caller","person_id","person_name","work_order_id","tower_id","reason","status":"ringing","timestamp"}`.
+  Agents: dispatch → `dispatcher`, field → `field`, manager → `manager`. Room and
+  dispatch metadata: `{"kind","person_id","work_order_id","reason","call_id"}`.
+  `dispatch` and `field` need a work order.
+- `GET /ringing?person=TECH-01` → `{"call": record or null}`. A pending weather
+  request from `POST /calls` rings that technician with the field agent and
+  `kind: "weather"`.
+- `POST /answer` `{"call_id":"CALL-…","accept":true}` → `{"status":"answered","url":"wss://…","token":"…","room":"…"}`
+  (30-minute token for that room only). `accept:false` → `{"status":"declined"}`.
+  409 if the call is no longer ringing.
+
 ## Integration update · field and office separation
 
 - Field tools use `Authorization: Bearer <FIELD_API_KEY>` over HTTPS. Configure
@@ -38,9 +57,8 @@ change to storage, modes or seeding must keep it working:
   Missing/wrong credentials: 401. Field credentials cannot use office routes
   (403), including `/approve`, `/clear_stop`, `/pipeline`, `/events`,
   `/review`, `/photo`, `/reports` and `/grid`. Office uses HTTP Basic user
-  `office` with `OFFICE_API_KEY` as password. Use distinct values. The isolated
-  unconfigured loopback demo only accepts simulated field requests with
-  `X-Demo-Call: 1` in demo mode; never forward that interface through a tunnel.
+  `office` with `OFFICE_API_KEY` as password. Use distinct values. The unconfigured
+  office is loopback-only. Never tunnel it. `X-Demo-Call: 1` is refused in live mode.
 - Include `Idempotency-Key: <unique action ID>` on field writes if supported.
   Reuse the same ID and payload only on retry (409 if payload differs). Duplicate
   checks, step logs, findings and transcripts also deduplicate by content.
@@ -72,7 +90,8 @@ reservation and purchase requests require approved or in-progress work.
   Wrong section, unavailable, already booked or starting after fix_by (UTC date): 409.
 - `POST /reserve_part` `{"work_order_id":"WO-001"}` → `{"part":"insulator","reserved":true,"stock_left":4}`.
   One per order. Shortage → `{"part":"fastener","reserved":false,"stock_left":0,"supplier":null}`
-  or cached supplier reference in place of null. No supplier calls.
+  or cached supplier reference in place of null. No supplier calls. A missing
+  stock count returns 409; do not infer a shortage.
 - `POST /purchase_request` `{"work_order_id":"WO-005","part":"fastener","quantity":1}`
   → `{"request_id":"PR-001","status":"requested"}`. Known stock item and positive integer;
   the technician can request an additional part without changing the planned reservation.
@@ -94,9 +113,11 @@ Status: `pending`, `approved`, `in_progress`, `handoff`, `fixed`, `false_alarm`,
 `who` and `reason`; `findings` and `parts` are arrays of strings.
 Dashboard orders additionally include `channel` (null, `field` or `simulation`).
 Both order views also return `dispatch`, `outage`, `reservation`, `purchase_request`
-(null or the corresponding response object above). `part` remains the required
-part name or null; `parts` remains the list actually used. `steps_done` and
-`safety_checks` remain authoritative on reconnect.
+(null or the corresponding response object above), and `proposal` (null, or the
+current assignment proposal below). A proposal does not approve the order and
+does not change `status`. `part` remains the required part name or null; `parts`
+remains the list actually used. `steps_done` and `safety_checks` remain
+authoritative on reconnect.
 
 `GET /tower/T-001`
 ```json
@@ -114,11 +135,11 @@ part name or null; `parts` remains the list actually used. `steps_done` and
 {"procedure_id":"P-01","step":1,"total":3,"text":"Verify the affected insulator against the work pack."}
 ```
 
-`GET /weather_alert/T-001` (add `?debug=true` to force an alert)
+`GET /weather_alert/T-001` (`?debug=true` is refused with 403 in live mode)
 ```json
 {"tower_id":"T-001","alert":true,"gusts_kmh":57.0,"reason":"Forecast gusts exceed 50 km/h","source":"open-meteo"}
 ```
-Next-hour gusts > 50 km/h or debug triggers an alert. If unavailable,
+Next-hour gusts > 50 km/h trigger an alert. If unavailable,
 `gusts_kmh` and `alert` are null; escalate, never infer safe conditions.
 
 ## POST bodies → responses
@@ -205,6 +226,68 @@ Errors: 404 `{"detail":"Unknown work order"}`, 409 `{"detail":"Approval required
 or other state conflict; 422 FastAPI validation error (`detail` array). Stop on
 conflict; do not speak a successful confirmation.
 
+## Assignment, close-up, and weather calls
+
+These routes are on the field allowlist. They do not approve work, clear a
+stop, or store camera bytes. Sample ids below show the shape only.
+
+`GET /technicians` → `{"technicians":[{"id":"TECH-01","name":"Martin Horváth"}]}`.
+
+`GET /proposals` → `{"proposals":[]}`. Empty until a proposal is recorded.
+
+`POST /propose_assignment`
+```json
+{"finding_id":"F-001","person_id":"TECH-02"}
+```
+```json
+{"finding_id":"F-001","work_order_id":"WO-001","person_id":"TECH-02","person_name":"Eva Nováková","defect":"broken_insulator","status":"proposed"}
+```
+Unknown finding is 404. Unknown technician is 409. `work_order_id` is the
+finding id with the `F-` prefix replaced by `WO-` when that order exists,
+otherwise null. The same person again returns the existing proposal. A
+different person replaces it. The order `status` is unchanged.
+
+`GET /weather_forecast/T-001` reads the next 30 minutes and does not latch a
+weather stop.
+```json
+{"tower_id":"T-001","source":"open-meteo","current":{"wind_kmh":12.0,"gusts_kmh":20.0,"rain_mm":0.0},"next_30_min":{"gusts_kmh":18.0,"rain_mm":0.0},"warning":null}
+```
+`warning` is the first slot 15 to 30 minutes ahead with gusts over 50 km/h or
+at least 0.2 mm of rain. A slot at 45 minutes is not a warning.
+```json
+{"kind":"wind","minutes":15,"gusts_kmh":62.0,"rain_mm":0.0,"reason":"gusts 62 km/h expected in about 15 minutes"}
+```
+`kind` is `wind`, `rain`, or `wind_rain`. If the forecast cannot be read,
+`source` is `unavailable` and `warning.kind` is `unavailable`. That is not a
+clearance to stay on the tower.
+
+`POST /closeup`
+```json
+{"work_order_id":"WO-001","image_base64":"<base64 JPEG, at most 3 MB>"}
+```
+```json
+{"work_order_id":"WO-001","localization":"Frame received (8×8). It was not classified, so it is not clearance to work.","what_to_do":["Verify the affected insulator against the work pack.","Record the authorized crew's replacement.","Record site lead verification."],"safe_to_proceed":false,"drone":{"defect":"broken_insulator","severity":5,"reason":"Broken disc"},"comparison":"No classified close-up to set beside the drone finding."}
+```
+Anything that is not a JPEG is 422. The image is not stored. `what_to_do` is
+the procedure steps. Without a classified close-up, `safe_to_proceed` is false.
+With paid classification it is true only when the close-up defect matches the
+drone defect, review is not required, and confidence is at least 0.6.
+
+`POST /calls` records a weather call. It does not open a LiveKit room.
+```json
+{"kind":"weather","work_order_id":"WO-001","person_id":"TECH-01","reason":"gusts 62 km/h expected in about 15 minutes"}
+```
+```json
+{"calls":[{"kind":"weather","work_order_id":"WO-001","person_id":"TECH-01","person_name":"Martin Horváth","tower_id":"T-001","reason":"gusts 62 km/h expected in about 15 minutes","status":"requested","timestamp":"2026-12-18T12:00:00Z"}]}
+```
+Only an `in_progress` order is accepted (409 otherwise). Omit `work_order_id`
+to request one call per in-progress order. Omit `person_id` to use the order's
+technician. An unknown person is 409. A weather call already `requested` for
+that order is returned again instead of a second row.
+
+`POST /call_transcript` stays `{work_order_id, transcript}` only. Put the
+close-up JSON in the transcript text. Do not add a close-up field.
+
 ## Dashboard events
 
 `GET /events` → `text/event-stream`, default `message` events; replay using
@@ -217,6 +300,16 @@ data: {"id":1,"timestamp":"2026-12-18T12:00:00Z","type":"log_check","work_order_
 `type` identifies the tool or pipeline action; `work_order_id` can be null.
 
 ## Office dashboard (not voice tools)
+
+### Workspace modes
+
+`ELO_WORKSPACE` selects the workspace: `demo` (default when unset) or
+`operational`. Each mode has its own tables (`elo_*` for demo, `elo_live_*` for
+operational), so switching never deletes or overwrites the other. Any other value
+stops the server at startup. The office `GET /dashboard` includes
+`workspace: "demo"|"operational"`, and the dashboard header shows it. The demo
+workspace keeps everything in "Demo workspace guarantee". The operational
+workspace is described below and is opt-in.
 
 ### Operational workspace
 
@@ -250,8 +343,8 @@ Names and sections are plain text. Use the returned IDs, not fixture IDs.
 The sample responses below illustrate shapes only. Demo-only behaviors are
 available for isolated local tests, not in the operational dashboard.
 
-- `GET /dashboard` → `{"mode":"demo","running":false,"grok":false,"towers":[],"findings":[],"orders":[],"reports":[],"events":[],"stock":{},"part_notes":{},"technicians":[],"procedures":{},"checks":{},"accuracy":{"labeled":0,"correct":0,"defects":0,"caught":0,"false_alarms":0}}`. Arrays contain the records above and below. `mode` is `demo` or `inspection`. Optional cached Olostep entries in `part_notes` are keyed by part, e.g. `{"insulator":{"supplier":"example.com","excerpt":"Public catalog description","fetched_at":"2026-12-18T12:00:00Z"}}`. Render as text only; these are references, not verified stock or repair instructions.
-- `POST /pipeline` with `{}` scans the local folder (or loads the sample batch when empty). Alternatively send `{"images":[{"name":"T-001.jpg","data":"<base64 JPEG bytes>"}]}` for a new inspection batch. Returns 202 `{"running":true}`. A second concurrent run returns 409. Existing field records are preserved for the same photo. Changing batches with active field work is refused.
+- `GET /dashboard` → `{"mode":"inspection","running":false,"grok":false,"towers":[],"findings":[],"orders":[],"reports":[],"events":[],"stock":{},"outages":[],"part_notes":{},"technicians":[],"procedures":{},"checks":{},"accuracy":{"labeled":0,"correct":0,"defects":0,"caught":0,"false_alarms":0}}`. Optional cached Olostep entries in `part_notes` are keyed by part. Render as text only; these are references, not verified stock or repair instructions.
+- `POST /pipeline` takes `{"tower_id":"T-001","images":[{"name":"frame.jpg","data":"<base64 JPEG bytes>"}],"live":false}` for a registered tower. Returns 202 `{"running":true}`. A second concurrent run returns 409. Repeated photo bytes at the same tower preserve reviewed findings and orders.
 - `POST /review` with `{"finding_id":"F-004","defect":"corrosion","severity":3}` → `{"finding_id":"F-004","needs_review":false}`. `none` dismisses; all other classifications create a pending order. The original model prediction remains the basis for evaluation.
 - `GET /photo/{finding_id}` returns the inspection image. Example finding:
 ```json
@@ -267,13 +360,8 @@ New optional office fields:
   are null. `orders` use the extended work-order shape.
 - Dashboard `progress` contains `stage`, `completed`, `total`, `message`;
   final stage is `awaiting_approval`, `needs_review` or `complete` based on current work.
-  `paid_enabled` indicates opt-in. `POST /pipeline` also accepts `{"sample":true}`
-  for the labeled subset; add `"live":true` to explicitly authorize paid inspection.
+  `paid_enabled` indicates server opt-in. Set `"live":true` to explicitly authorize paid inspection.
   Cached results may be reused. Offline uploads go to review, not inference.
 - Optional supplier references may also include `url`, `specifications` (list of
   strings) and `datasheet_url` (nullable); only trusted operator-configured URLs.
-- `GET /grid?section=L01` (office only) removes one link from a simulated
-  ten-node network. Omit `section` for the intact topology. Example fields:
-  `{"sources":["T-003"],"links":[{"id":"L01","ends":["T-001","T-007"]}],"removed":"L01","isolated":["T-001"],"connected":false}`.
-  `links` lists all modeled links including the removed one. This is connectivity
-  only; not a load-flow study or authorization for switching.
+- `GET /grid` returns 404 in live mode: no topology is assumed from tower locations.

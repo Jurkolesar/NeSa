@@ -171,6 +171,8 @@ class OlostepTest(unittest.TestCase):
             self.assertEqual(scrape.call_count, 3)
 
     def test_data_directory_override(self):
+        from backend.storage import Store
+
         folder = self.cache.parent / "custom"
         os.environ["ELO_DATA_DIR"] = str(folder)
         with patch.object(fetch_part, "scrape", return_value={
@@ -178,6 +180,7 @@ class OlostepTest(unittest.TestCase):
         }):
             note = fetch_part.fetch("coating")
         self.assertEqual(json.loads((folder / self.cache.name).read_text()), {"coating": note})
+        self.assertEqual(Store(folder, url="").read()["part_notes"], {"coating": note})
         self.assertFalse(self.cache.exists())
 
     def test_database_merges_latest_snapshot_and_reuses_cache(self):
