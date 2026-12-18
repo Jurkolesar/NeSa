@@ -1,0 +1,3 @@
+livekit-plugins-mazed @ https://percept.mazed.ai/downloads/livekit_plugins_mazed-0.1.0-py3-none-any.whl
+httpx
+python-dotenv
