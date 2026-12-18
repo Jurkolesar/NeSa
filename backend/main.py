@@ -14,6 +14,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from backend.access import authorize, paid_enabled
+from backend.calls import enabled
+from backend.calls import router as calls
 from backend.dispatcher import references, window
 from backend.dispatcher import router as dispatcher
 from backend.engineering import grid
@@ -54,6 +56,7 @@ app.middleware("http")(authorize)
 app.include_router(router)
 app.include_router(dispatcher)
 app.include_router(resources)
+app.include_router(calls)
 app.post("/pipeline", status_code=202)(pipeline)
 
 
@@ -71,7 +74,7 @@ class Review(BaseModel):
 
 
 @app.get("/events")
-async def stream(request: Request):
+async def stream(request: Request, once: bool = False):
     db = request.app.state.store
     last = request.headers.get("last-event-id", "0")
 
@@ -79,13 +82,29 @@ async def stream(request: Request):
         offset = int(last) if last.isascii() and last.isdigit() and len(last) < 18 else 0
         yield ": connected\n\n"
         while True:
-            updates = await asyncio.to_thread(db.after, offset)
+            if person := request.state.worker:
+                snapshot = await asyncio.to_thread(db.read)
+                grant = snapshot.get("worker_access", {}).get(person)
+                if grant != request.state.worker_grant or grant["expires_at"] <= now():
+                    return
+                updates = [
+                    e
+                    for e in snapshot["events"]
+                    if e["id"] > offset
+                    and e["type"] == "incoming_call"
+                    and e.get("person_id") == person
+                    and e.get("expires_at", "") > now()
+                ]
+            else:
+                updates = await asyncio.to_thread(db.after, offset)
             for event in updates:
                 yield f"id: {event['id']}\ndata: {json.dumps(event)}\n\n"
                 offset = event["id"]
             if not updates:
                 yield ": heartbeat\n\n"
-            if len(updates) < 100:
+            if once:
+                return
+            if len(updates) < 100 or request.state.worker:
                 await asyncio.sleep(1)
 
     return StreamingResponse(
@@ -130,6 +149,7 @@ def dashboard(request: Request):
     return {
         **shared,
         "demo": db.demo,
+        "calls_enabled": enabled() and bool(os.getenv("LIVEKIT_PUBLIC_URL")),
         "mode": state["mode"],
         "running": bool(state["job"]),
         "progress": state["progress"],

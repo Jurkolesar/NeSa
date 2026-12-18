@@ -1,0 +1,125 @@
+"""Exercise real SDK request messages and JWT grants, without a remote provider."""
+
+import json
+import os
+import secrets
+import unittest
+from tempfile import TemporaryDirectory
+from unittest.mock import AsyncMock, patch
+
+import jwt
+from fastapi.testclient import TestClient
+
+from backend.main import app
+from backend.storage import Store
+
+
+class CallsTest(unittest.TestCase):
+    def setUp(self):
+        self.secret = secrets.token_hex(32)
+        self.enterContext(
+            patch.dict(
+                os.environ,
+                OFFICE_USER="desk",
+                OFFICE_API_KEY="desk-test",
+                FIELD_API_KEY="field-test",
+                VERCEL="",
+                LIVEKIT_API_KEY="test-project",
+                LIVEKIT_API_SECRET=self.secret,
+                LIVEKIT_URL="https://internal.invalid",
+                LIVEKIT_PUBLIC_URL="wss://public.invalid",
+                XAI_API_KEY="",
+                ELO_ALLOW_PAID="",
+            )
+        )
+        self.store = Store(self.enterContext(TemporaryDirectory()), url="", demo=True)
+        self.enterContext(patch.object(app.state, "store", self.store))
+        self.office = TestClient(app)
+        self.office.auth = ("desk", "desk-test")
+        self.field = TestClient(app, headers={"Authorization": "Bearer field-test"})
+        client = self.enterContext(patch("backend.calls.api.LiveKitAPI")).return_value
+        self.provider = client.__aenter__.return_value
+        self.room = self.provider.room.create_room = AsyncMock()
+        self.dispatch = self.provider.agent_dispatch.create_dispatch = AsyncMock()
+        self.provider.room.delete_room = AsyncMock()
+        self.ref = {"work_order_id": "WO-001"}
+
+    def worker(self, person):
+        r = self.office.post("/worker_access", json={"person_id": person}).raise_for_status()
+        return TestClient(app, headers={"Authorization": "Worker " + r.json()["token"]})
+
+    def test_manager_call_and_token(self):
+        result = self.office.post("/calls", json={"kind": "manager"}).raise_for_status().json()
+        self.assertEqual(result["person_id"], "MANAGER")
+        self.assertEqual(self.dispatch.await_args.args[0].agent_name, "manager")
+        url = "/call_token?call_id=" + result["call_id"]
+        self.assertEqual(self.worker("TECH-01").get(url).status_code, 403)
+        self.assertEqual(self.field.get(url).status_code, 403)
+        response = self.office.get(url).raise_for_status()
+        self.assertNotIn("internal.invalid", response.text)
+        self.assertNotIn(self.secret, response.text)
+        claims = jwt.decode(response.json()["token"], self.secret, algorithms=["HS256"])
+        self.assertEqual(claims["video"]["room"], result["room"])
+        self.assertEqual(claims["video"]["canPublishSources"], ["microphone"])
+        self.assertFalse(claims["video"].get("roomAdmin"))
+        self.assertLessEqual(claims["exp"] - claims["nbf"], 91)
+        with self.store.edit() as state:
+            state["calls"][result["call_id"]]["expires_at"] = "2000-01-01T00:00:00Z"
+        self.assertEqual(self.office.get(url).status_code, 410)
+
+    def test_worker_scope_and_dispatch(self):
+        a, b = self.worker("TECH-01"), self.worker("TECH-02")
+        body = {**self.ref, "person_id": "TECH-01", "kind": "dispatch"}
+        self.assertEqual(self.field.post("/calls", json=body).status_code, 409)
+        self.office.post("/approve", json=self.ref).raise_for_status()
+        headers = {"Idempotency-Key": "first"}
+        first = self.field.post("/calls", json=body, headers=headers).raise_for_status().json()
+        self.assertEqual(first, self.field.post("/calls", json=body, headers=headers).json())
+        self.assertEqual(
+            self.field.post(
+                "/calls", json={**body, "person_id": "TECH-02"}, headers=headers
+            ).status_code,
+            409,
+        )
+        self.dispatch.assert_awaited_once()
+        job = self.dispatch.await_args.args[0]
+        self.assertEqual(job.agent_name, "dispatcher")
+        self.assertEqual(job.room, self.room.await_args.args[0].name)
+        self.assertEqual(json.loads(job.metadata), {**body, "call_id": first["call_id"]})
+        self.assertEqual(self.room.await_args.args[0].metadata, job.metadata)
+        url = "/call_token?call_id=" + first["call_id"]
+        self.assertEqual(b.get(url).status_code, 403)
+        self.assertEqual(self.office.get(url).status_code, 403)
+        grant = jwt.decode(
+            a.get(url).raise_for_status().json()["token"], self.secret, algorithms=["HS256"]
+        )
+        self.assertEqual(grant["sub"], "TECH-01")
+        self.assertIn("camera", grant["video"]["canPublishSources"])
+        stream = a.get("/events?once=true").text
+        self.assertIn("incoming_call", stream)
+        self.assertNotIn("approve", stream)
+        self.assertNotIn(first["call_id"], b.get("/events?once=true").text)
+        self.assertEqual(a.get("/dashboard").status_code, 403)
+        self.assertEqual(a.post("/approve", json=self.ref).status_code, 403)
+        self.assertEqual(
+            self.field.post("/worker_access", json={"person_id": "TECH-01"}).status_code, 403
+        )
+        self.worker("TECH-01")
+        self.assertEqual(a.get(url).status_code, 401)
+        self.assertEqual(set(self.field.get("/dashboard").json()), {"findings", "towers", "orders"})
+        self.field.post(
+            "/dispatch", json={**self.ref, "technician_id": "TECH-01", "accepted": True}
+        ).raise_for_status()
+        self.office.post("/calls", json={**body, "kind": "field"}).raise_for_status()
+        self.assertEqual(self.dispatch.await_args.args[0].agent_name, "field")
+
+    def test_no_false_ring_or_provider_errors_disclosed(self):
+        with patch.dict(os.environ, LIVEKIT_API_SECRET=""):
+            self.assertEqual(self.office.post("/calls", json={"kind": "manager"}).status_code, 503)
+        self.dispatch.side_effect = RuntimeError(self.secret)
+        result = self.office.post("/calls", json={"kind": "manager"})
+        self.assertEqual(result.status_code, 502)
+        self.assertNotIn(self.secret, result.text)
+        self.provider.room.delete_room.assert_awaited_once()
+        self.assertNotIn("incoming_call", self.office.get("/events?once=true").text)
+        self.assertNotIn(self.secret, str(self.store.read()))

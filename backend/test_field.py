@@ -71,7 +71,9 @@ class FieldTest(unittest.TestCase):
             os.environ["ELO_WORKSPACE"] = "operational"
             self.assertEqual(Store(self.directory, url="").read()["orders"], {})
             os.environ.pop("ELO_WORKSPACE")
-            self.assertEqual(Store(self.directory, url="").read()["orders"]["WO-001"]["status"], "approved")
+            self.assertEqual(
+                Store(self.directory, url="").read()["orders"]["WO-001"]["status"], "approved"
+            )
 
     def test_uploaded_photo_requires_explicit_review_without_inference(self):
         raw = self.client.get("/photo/F-001").content

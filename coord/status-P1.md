@@ -1,6 +1,7 @@
 # P1 status
 
 - Current task: LiveKit calls, worker page, assignment proposals, close-ups, weather and video. New route contracts published first. Default demo restoration for the hackathon; operational mode isolated via ELO_WORKSPACE=operational. No change to deployed release 9328349 yet.
+- Done: Demo default and append-only uploads, POST /calls and /worker_access, scoped GET /call_token and /events. Tested 34 cases including actual LiveKit SDK token grants, mocked network dispatch, worker isolation, failure handling and field compatibility. Browser clients require LIVEKIT_PUBLIC_URL as their public WSS endpoint.
 - What you need from the other person: Could you confirm availability of LiveKit agents named manager, dispatcher and field and the proposed metadata and closeup fields? This checkout has no configured LiveKit credentials.
 - Done: No successful production field requests in the hour before cutover. Verified Vercel alias, PostgreSQL startup, 16 public responses and 7 protected routes. No authenticated production mutations, paid analysis or live calls during verification.
 - Done: 65 tests, desktop/mobile checks and PostgreSQL persistence. Office starts empty. Resources → Towers, Technicians, Windows and Stock register operational data; sample runs and simulated calls cannot write to this workspace. Prior tables preserved separately.

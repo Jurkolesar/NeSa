@@ -1,5 +1,6 @@
 """Two capabilities: a human office session and an allowlisted voice tool key."""
 
+import asyncio
 import base64
 import os
 import re
@@ -7,7 +8,9 @@ from secrets import compare_digest
 
 from fastapi.responses import FileResponse, JSONResponse
 
+from backend.calls import fingerprint
 from backend.pipeline import ROOT
+from backend.storage import now
 
 # Only the standalone presentation and its bundled media. Never match a
 # directory prefix: the same static mount also holds the office application.
@@ -46,6 +49,7 @@ FIELD_POST = {
     "/confirm_fix",
     "/close_work_order",
     "/call_transcript",
+    "/calls",
 }
 
 
@@ -76,12 +80,27 @@ async def authorize(request, call_next):
     scheme, _, credential = auth.partition(" ")
     request.state.simulated = False
     request.state.field_view = False
+    request.state.worker = None
+    request.state.field = False
     if field and headers.get("x-demo-call") == "1" and not request.app.state.store.demo:
         return JSONResponse({"detail": "Simulation is disabled in this workspace"}, 403)
-    if scheme.lower() == "bearer":
+    if scheme.lower() == "worker":
+        if (request.method, path) not in {("GET", "/events"), ("GET", "/call_token")}:
+            return JSONResponse({"detail": "Invitation does not grant this action"}, 403)
+        state = await asyncio.to_thread(request.app.state.store.read)
+        digest = fingerprint(credential)
+        for person, grant in state.get("worker_access", {}).items():
+            if grant["expires_at"] > now() and compare_digest(grant["digest"], digest):
+                request.state.worker = person
+                request.state.worker_grant = grant
+                break
+        if not request.state.worker:
+            return JSONResponse({"detail": "Invalid or expired invitation"}, 401)
+    elif scheme.lower() == "bearer":
         if not token or not compare_digest(credential.encode(), token.encode()):
             return JSONResponse({"detail": "Invalid field credentials"}, 401)
         request.state.field_view = request.method == "GET" and path == "/dashboard"
+        request.state.field = True
         if not field and not request.state.field_view:
             return JSONResponse({"detail": "Office only"}, 403)
     else:
@@ -115,7 +134,7 @@ async def authorize(request, call_next):
             )
         if field and headers.get("x-demo-call") == "1":
             request.state.simulated = True
-        elif field and not path.startswith("/weather_alert/"):
+        elif field and path != "/calls" and not path.startswith("/weather_alert/"):
             return JSONResponse({"detail": "Field credentials required"}, 401)
     if path.startswith("/resources/") and request.app.state.store.demo:
         return JSONResponse({"detail": "Demo resources are fixed"}, 409)
