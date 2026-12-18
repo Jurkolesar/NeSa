@@ -20,3 +20,6 @@ backend/data/*
 !backend/data/.gitkeep
 data/images/*
 !data/images/.gitkeep
+.vercel
+.env*
+!.env.example
