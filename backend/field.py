@@ -97,6 +97,7 @@ def describe(state, order):
         "parts": log["parts"],
         "weather": log.get("weather"),
         "handoff": log.get("handoff"),
+        **{key: log.get(key) for key in ("dispatch", "outage", "reservation", "purchase_request")},
     }
 
 
@@ -113,11 +114,11 @@ def bind_call(request, state, log):
 
 def receipt(request, state, body):
     key = request.headers.get("idempotency-key")
+    digest = hashlib.sha256((request.url.path + body.model_dump_json()).encode()).hexdigest()
     if not key:
-        return None, None, None
+        return None, digest, None
     if len(key) > 150 or not key.strip():
         raise HTTPException(422, "Invalid Idempotency-Key")
-    digest = hashlib.sha256((request.url.path + body.model_dump_json()).encode()).hexdigest()
     previous = state["receipts"].get(key)
     if previous:
         guard(previous["digest"] == digest, "Idempotency key reused for different action")
@@ -285,6 +286,9 @@ def apply_action(state, order, log, body, tool):
         return change("in_progress", f"Office cleared weather hold · recheck C3: {body.reason}")
 
     guard(log.get("approved_at"), "Approval required")
+    guard(
+        (log.get("dispatch") or {}).get("dispatch") != "declined", "Awaiting technician acceptance"
+    )
     if tool == "close_work_order":
         guard(
             status in {"fixed", "false_alarm"} and not log.get("weather_stop"), "Not ready to close"

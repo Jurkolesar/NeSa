@@ -14,9 +14,9 @@
   "technicians": [{"id":"TECH-01","name":"Martin Horváth"},{"id":"TECH-02","name":"Eva Nováková"}],
   "stock": {"insulator":5,"coating":2,"fastener":0},
   "outages": [
-    {"section":"West","start":"2026-12-19T07:00:00Z","hours":4,"available":true},
-    {"section":"North","start":"2026-12-20T08:00:00Z","hours":3,"available":false},
-    {"section":"East","start":"2026-12-21T06:00:00Z","hours":6,"available":true}
+    {"id":"OUT-1","section":"West","start":"2026-12-19T07:00:00Z","hours":4,"available":true},
+    {"id":"OUT-2","section":"North","start":"2026-12-20T08:00:00Z","hours":3,"available":false},
+    {"id":"OUT-3","section":"East","start":"2026-12-21T06:00:00Z","hours":6,"available":true}
   ],
   "procedures": {
     "P-01":["Verify the affected insulator against the work pack.","Record the authorized crew's replacement.","Record site lead verification."],

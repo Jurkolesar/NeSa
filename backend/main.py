@@ -13,6 +13,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from backend.access import authorize, paid_enabled
+from backend.dispatcher import references
+from backend.dispatcher import router as dispatcher
 from backend.engineering import grid
 from backend.field import (
     Text,
@@ -36,6 +38,7 @@ app = FastAPI(title="Elostirion · Field tools")
 app.state.store = store
 app.middleware("http")(authorize)
 app.include_router(router)
+app.include_router(dispatcher)
 app.get("/grid")(grid)
 app.post("/pipeline", status_code=202)(pipeline)
 
@@ -93,34 +96,29 @@ def dashboard(request: Request):
         and not any(o["status"] == "pending" for o in state["orders"].values())
     ):
         progress["stage"] = "needs_review" if any(r["needs_review"] for r in rows) else "complete"
-    cache = db.folder / "part_notes.json"
-    notes = (
-        state.get("part_notes", {})
-        if db.url or not cache.exists()
-        else json.loads(cache.read_text())
-    )
-    fields = {"supplier", "excerpt", "fetched_at", "url", "datasheet_url", "specifications"}
-    references = {
-        k: {name: v for name, v in note.items() if name in fields}
-        for k, note in notes.items()
-        if k in mock["stock"]
+    shared = {
+        "findings": rows,
+        "orders": [
+            {**describe(state, o), "channel": state["logs"][o["id"]].get("channel")}
+            for o in state["orders"].values()
+        ],
+        "towers": mock["towers"],
     }
+    if request.state.field_view:
+        return shared
     return {
+        **shared,
         "mode": state["mode"],
         "running": bool(state["job"]),
         "progress": state["progress"],
         "grok": bool(os.getenv("XAI_API_KEY", "").strip()),
         "paid_enabled": paid_enabled(),
-        "part_notes": references,
-        "findings": rows,
+        "part_notes": references(db, state),
         "accuracy": accuracy(rows),
-        "orders": [
-            {**describe(state, o), "channel": state["logs"][o["id"]].get("channel")}
-            for o in state["orders"].values()
-        ],
         "reports": [log["report"] for log in state["logs"].values() if "report" in log],
         "events": state["events"],
-        **{k: mock[k] for k in ("towers", "stock", "technicians", "procedures", "checks")},
+        "stock": state.get("stock", mock["stock"]),
+        **{k: mock[k] for k in ("technicians", "procedures", "checks")},
     }
 
 

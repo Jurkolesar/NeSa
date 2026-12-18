@@ -1,6 +1,11 @@
 # P1 status
 
-- Current task: Dispatcher contract ready to wire; implementing transactional handlers and dashboard.
+- Current task: Dispatcher backend ready to wire. Dashboard and merge verification underway.
+- P2: POST /dispatch is ready. Declines advance the roster; exhaustion triggers office handoff.
+- P2: GET /outage_windows/{work_order_id} and POST /book_outage are ready. OUT-1 is West; check fix_by.
+- P2: POST /reserve_part and POST /purchase_request are ready. WO-005 accepts an extra fastener request. No purchase is sent.
+- P2: POST /report_defect is ready. Field reports wait for office review and survive photo reruns.
+- P2: GET /work_order/{id} returns dispatch, outage, part, reservation, purchase_request, steps_done and safety_checks. GET /dashboard with Bearer returns findings, orders, towers.
 - Files you are changing: coord/contracts.md, backend/, vision/, scripts/ (not tunnel.sh), web/, Python dependencies.
 - Done: 51 tests pass. Auth, resumable steps, latched weather holds, SQLite and PostgreSQL, model-only evaluation, upload progress, cached supplier references and PDF evidence. Verified 24 concurrent PostgreSQL writes and reconnected between field actions, browser approval → simulated call → report/PDF, SSE, mobile and drag/drop. Olostep example.com and Open-Meteo verified. N−1 L01 isolates T-001, L02 stays connected; impact assumptions and unassessed upload states verified. See backend/README.md and coord/contracts.md.
 - Blockers: hosted DATABASE_URL and distinct FIELD_API_KEY / OFFICE_API_KEY required on Vercel. Use persistent laptop SQLite for local rehearsal.

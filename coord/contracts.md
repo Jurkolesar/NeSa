@@ -49,7 +49,8 @@ reservation and purchase requests require approved or in-progress work.
   One per order. Shortage → `{"part":"fastener","reserved":false,"stock_left":0,"supplier":null}`
   or cached supplier reference in place of null. No supplier calls.
 - `POST /purchase_request` `{"work_order_id":"WO-005","part":"fastener","quantity":1}`
-  → `{"request_id":"PR-001","status":"requested"}`. Required part only, positive integer;
+  → `{"request_id":"PR-001","status":"requested"}`. Known stock item and positive integer;
+  the technician can request an additional part without changing the planned reservation.
   one request per order. No purchase.
 - `POST /report_defect` `{"tower_id":"T-001","defect":"birds_nest","severity":2,"description":"Nest on the cross-arm above the east string","reported_by":"field_agent"}`
   → `{"finding_id":"F-031","needs_review":true}`. Defect enum as review except `none`,

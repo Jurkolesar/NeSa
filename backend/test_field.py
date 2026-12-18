@@ -243,7 +243,7 @@ class FieldTest(unittest.TestCase):
             self.assertEqual(voice.get("/work_order/WO-001").status_code, 200)
             for endpoint in ("approve", "clear_stop", "review", "pipeline"):
                 self.assertEqual(voice.post("/" + endpoint, json=self.ref).status_code, 403)
-            self.assertEqual(voice.get("/dashboard").status_code, 403)
+            self.assertEqual(set(voice.get("/dashboard").json()), {"orders", "findings", "towers"})
             self.assertEqual(office.post("/approve", json=self.ref).status_code, 200)
             self.assertEqual(voice.get("/work_order/WO-001").json()["status"], "approved")
 

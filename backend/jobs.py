@@ -120,12 +120,18 @@ def inspect_batch(store, key, folder, demo, live, tmp=None):
                 if review:
                     row.update(review)
                     row.update(rank(row, towers[row["tower_id"]], row["weather"]))
-            orders = work_orders(rows)
+            # Camera reports are independent of the drone batch, including
+            # reports received while provider calls were in flight.
+            camera = [r for r in state["findings"] if r["source"] == "field_agent"]
+            orders = work_orders(rows + camera)
             orders.update(
                 {oid: o for oid, o in state["orders"].items() if o["status"] != "pending"}
             )
             state.update(
-                findings=rows, orders=orders, job=None, mode="demo" if demo else "inspection"
+                findings=rows + camera,
+                orders=orders,
+                job=None,
+                mode="demo" if demo else "inspection",
             )
             if any(r["weather"]["source"] == "unavailable" for r in rows):
                 state.emit(

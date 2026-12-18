@@ -8,9 +8,14 @@ from secrets import compare_digest
 from fastapi.responses import JSONResponse
 
 FIELD_GET = re.compile(
-    r"/(?:(?:work_order|tower|safety_checklist|weather_alert)/[^/]+|procedure/[^/]+/step/\d+)"
+    r"/(?:(?:work_order|tower|safety_checklist|weather_alert|outage_windows)/[^/]+|procedure/[^/]+/step/\d+)"
 )
 FIELD_POST = {
+    "/dispatch",
+    "/book_outage",
+    "/reserve_part",
+    "/purchase_request",
+    "/report_defect",
     "/log_check",
     "/log_step",
     "/log_finding",
@@ -44,10 +49,12 @@ async def authorize(request, call_next):
     auth = headers.get("authorization", "")
     scheme, _, credential = auth.partition(" ")
     request.state.simulated = False
+    request.state.field_view = False
     if scheme.lower() == "bearer":
         if not token or not compare_digest(credential.encode(), token.encode()):
             return JSONResponse({"detail": "Invalid field credentials"}, 401)
-        if not field:
+        request.state.field_view = request.method == "GET" and path == "/dashboard"
+        if not field and not request.state.field_view:
             return JSONResponse({"detail": "Office only"}, 403)
     else:
         local_demo = (
