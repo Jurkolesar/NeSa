@@ -1,5 +1,6 @@
 # P1 status
 
+- Current task: integrating the office flow, P2 field agents and latest public walkthrough on main. No manual production deployment.
 - Integration: `main`'s manager proposal, JPEG comparison, voice forecast, watchdog weather request, people, ring and answer formats retained alongside office calls. Dashboard approval is still required. Verified the 13 Mazed checks and 25 focused compatibility tests. The new worker page takes a private invitation instead of the office password.
 - What you need from the other person: Could we verify the live microphone / camera session with `mazed/run_all.py` on the same LiveKit project? The watchdog owns the dispatch into `weather-{work_order_id}` for its own requests.
 
@@ -15,12 +16,13 @@
 
 - Done: /closeup, office evidence gallery and PDF photo appendix. 35 tests including a worker-scoped snapshot → transcript → PDF passed with a stubbed xAI response. Set XAI_API_KEY and ELO_ALLOW_PAID=1 for inference.
 
-- Current task: LiveKit calls, worker page, assignment proposals, close-ups, weather and video. New route contracts published first. Default demo restoration for the hackathon; operational mode isolated via ELO_WORKSPACE=operational. No change to deployed release 9328349 yet.
+- Done: LiveKit calls, worker page, assignment proposals, close-ups, weather and video. New route contracts published first. Default demo restoration for the hackathon; operational mode isolated via ELO_WORKSPACE=operational.
 - Done: POST /propose_assignment (Bearer), /approve_assignment (office only), dashboard decision panel and retryable per-order dispatch. 15 proposal, dispatch and scoped-call checks passed. A proposal cannot accept work on a technician's behalf.
 - Done: Worker invitation page and manager ring event intake. Verified actual room and explicit manager job metadata on isolated local LiveKit server, plus 21 field/call tests. No connected voice worker or cloud call verified.
 - Done: Demo default and append-only uploads, POST /calls and /worker_access, scoped GET /call_token and /events. Tested 34 cases including actual LiveKit SDK token grants, mocked network dispatch, worker isolation, failure handling and field compatibility. Browser clients require LIVEKIT_PUBLIC_URL as their public WSS endpoint.
 - What you need from the other person: Could you confirm availability of LiveKit agents named manager, dispatcher and field and the proposed metadata and closeup fields? This checkout has no configured LiveKit credentials.
 - Done: No successful production field requests in the hour before cutover. Verified Vercel alias, PostgreSQL startup, 16 public responses and 7 protected routes. No authenticated production mutations, paid analysis or live calls during verification.
+- Done (public website): Combined the violet walkthrough with main's dashboard and field updates. The office reuses the compact static landscape without public demo controls. Verified 68 backend and vision tests, motion and browser checks at four sizes, and both canvas layers in an empty operational workspace. Files: web/{index.html,home.css,home.js,assets/grid.svg,landscape.js}, scripts/check_homepage.py. No website blockers or contract changes.
 - Done: 65 tests, desktop/mobile checks and PostgreSQL persistence. Office starts empty. Resources → Towers, Technicians, Windows and Stock register operational data; sample runs and simulated calls cannot write to this workspace. Prior tables preserved separately.
 - P2: use actual registered IDs, never assume WO-001 or TECH-01 exists. Field dashboard still returns orders/findings/towers. Dispatch acceptance required before logging work. A 409 on unknown stock means ask office to enter a count. Coordinate active calls before cutover. Earlier notes below refer to historical rehearsal data.
 - Done: Production verified all 16 public paths, audio range playback support, PostgreSQL startup and authentication challenges on /office.html, /dashboard, /events, /app.js and /work_order/WO-001.
