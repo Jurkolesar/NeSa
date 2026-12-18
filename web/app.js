@@ -469,7 +469,7 @@ function upload(files=[], towerId='') {
     <button type="button" class="secondary sample-photo" id="use-sample">${icon('images',16)} Use our sample photo · rusted shackle</button>
     <div id="resize" hidden><label class="consent"><input type="checkbox" name="resize">
       Resize large photos to fit this batch</label><p class="muted">JPEG compression may hide small defects. For full detail, upload smaller batches.</p></div>
-    <label class="consent"><input type="checkbox" name="live" autocomplete="off" ${data.paid_enabled?'':'disabled'}>
+    <label class="consent"><input type="checkbox" name="live" autocomplete="off" ${data.paid_enabled?'checked':'disabled'}>
       Allow paid Grok inspection for this batch</label>
     <p class="muted" id="cost"></p>
     <p class="muted">Open-Meteo receives the tower coordinates for the forecast.</p>
@@ -494,7 +494,9 @@ function upload(files=[], towerId='') {
     const transfer = new DataTransfer();
     for (const file of selected) transfer.items.add(file);
     photos.files = transfer.files;
-    live.checked = resize.checked = false;
+    // Grok inspection stays on by default when the server allows it.
+    live.checked = !!data.paid_enabled;
+    resize.checked = false;
     update();
   };
   // No drone photo at hand? Load the bundled InsPLAD sample as if it had been chosen.
