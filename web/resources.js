@@ -21,7 +21,7 @@ function towerMap() {
           style="left:clamp(17px,${(t.lon-16.925)/.34*100}%,100% - 17px);top:clamp(17px,${(48.243-t.lat)/.164*100}%,100% - 17px)">${towerIcon}</button>`;
       }).join('')}</div>
     </div>
-    <small class="map-credit"><a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> ·
+    <small class="map-credit"><span class="pan-hint">Drag to pan</span><a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> ·
       <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ·
       <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></small>
   </section>`;

@@ -209,6 +209,7 @@ function callPanel(o) {
     ${dispatchDetails(o)}
     <div class="evidence report-body">
     <div><h3>${esc(tech?.name || o.technician_id || 'Unassigned')}</h3>${esc(o.tower_id)} · ${esc(tower(o.tower_id)?.name || 'Tower unavailable')}
+      ${!o.technician_id && o.status==='approved' ? '<p>Assignment starts when a technician accepts the dispatch.</p>' : ''}
       <p class="muted">Office approval · ${stamp(o.approved_at)}</p>
       <h3>Weather check</h3>${weather(o.weather)}
       ${o.handoff ? `<p class="error">Handoff to ${esc(o.handoff.who)} · ${esc(o.handoff.reason)}</p>`:''}
