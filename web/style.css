@@ -96,6 +96,12 @@ main {min-height:calc(100vh - 175px);padding-top:32px}
 .zoom {right:17px;display:grid;overflow:hidden}
 .zoom .icon-btn {width:33px;height:33px;border-radius:0;color:var(--ink)}
 .zoom .icon-btn+button {border-top:1px solid var(--line)}
+.viewport.zoomed::before {content:"Drag to pan";position:sticky;z-index:1;display:block;top:10px;left:12px;width:max-content;height:0;overflow:visible;font-size:12px;font-weight:600;color:#33465a;text-shadow:0 0 4px white,0 0 4px white;pointer-events:none}
+@media (min-width:651px) {
+  .viewport.zoomed {inset:0 48px 52px 0}
+  .viewport.zoomed~.legend {bottom:6px;left:7px;box-shadow:none;border:0;background:none}
+  .viewport.zoomed~.zoom {right:6px;bottom:55px}
+}
 .attribution {position:absolute;right:0;bottom:0;font-size:9px;line-height:14px;background:#ffffffba;padding:0 4px}
 .link {gap:6px;font-size:13.5px;font-weight:560;color:var(--blue);white-space:nowrap}
 .link:hover,footer a:hover {text-decoration:underline}
