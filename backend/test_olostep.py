@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import httpx
 
@@ -18,6 +18,8 @@ from scripts import fetch_part
 class OlostepTest(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch.dict(os.environ, {"OLOSTEP_API_KEY": "test-only-token"}))
+        os.environ.pop("DATABASE_URL", None)
+        os.environ.pop("ELO_DATA_DIR", None)
         self.enterContext(patch.object(olostep_client, "load_dotenv"))
         folder = self.enterContext(TemporaryDirectory())
         self.cache = Path(folder) / "part_notes.json"
@@ -167,6 +169,40 @@ class OlostepTest(unittest.TestCase):
             self.configure(self.product + "-new")
             fetch_part.fetch("coating")
             self.assertEqual(scrape.call_count, 3)
+
+    def test_data_directory_override(self):
+        folder = self.cache.parent / "custom"
+        os.environ["ELO_DATA_DIR"] = str(folder)
+        with patch.object(fetch_part, "scrape", return_value={
+            "markdown": "Primer", "supplier": "supplier.example"
+        }):
+            note = fetch_part.fetch("coating")
+        self.assertEqual(json.loads((folder / self.cache.name).read_text()), {"coating": note})
+        self.assertFalse(self.cache.exists())
+
+    def test_database_merges_latest_snapshot_and_reuses_cache(self):
+        self.configure(self.product, self.sheet)
+        os.environ["DATABASE_URL"] = "postgresql://offline.invalid"
+        store = MagicMock()
+        latest = {"part_notes": {"fastener": {"excerpt": "Bolt"}}, "sequence": 5}
+        store.read.side_effect = [{}, latest]
+        store.edit.return_value.__enter__.return_value = latest
+        with (
+            patch.dict("sys.modules", {"backend.storage": SimpleNamespace(store=store)}),
+            patch.object(fetch_part, "scrape", side_effect=[
+                {"markdown": "Primer", "supplier": "supplier.example"},
+                {"markdown": "Finish: matte"},
+            ]) as scrape,
+        ):
+            note = fetch_part.fetch("coating")
+            self.assertEqual(fetch_part.fetch("coating"), note)
+        self.assertEqual(scrape.call_count, 2)
+        self.assertEqual(store.edit.call_count, 2)
+        self.assertEqual(latest, {"sequence": 5, "part_notes": {
+            "fastener": {"excerpt": "Bolt"}, "coating": note
+        }})
+        self.assertEqual(note["specifications"], ["Datasheet: Finish: matte"])
+        self.assertFalse(self.cache.exists())
 
     def test_missing_key_fails_before_request(self):
         os.environ["OLOSTEP_API_KEY"] = ""

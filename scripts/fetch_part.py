@@ -3,12 +3,10 @@
 import argparse
 import fcntl
 import json
+import os
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-
-import httpx
-from olostep.errors import Olostep_BaseError
 
 from backend.olostep_client import VERIFY_URL, evidence, scrape, supplier_urls
 from backend.pipeline import DATA, mock, save
@@ -24,35 +22,54 @@ def fresh(note: dict, url: str) -> bool:
 def fetch(part: str) -> dict:
     """Serialize local operators; retain product evidence if the second call fails."""
     product, sheet = supplier_urls(part)
-    cache = Path(DATA, "part_notes.json")
+    if os.getenv("DATABASE_URL"):
+        from backend.storage import store
+
+        def persist_shared(note):
+            # Merge only this part into the latest snapshot, never lock during a scrape.
+            with store.edit() as state:
+                state.setdefault("part_notes", {})[part] = note
+
+        current = store.read().get("part_notes", {}).get(part, {})
+        return refresh(part, product, sheet, current, persist_shared)
+
+    cache = Path(os.getenv("ELO_DATA_DIR") or DATA, "part_notes.json")
     cache.parent.mkdir(parents=True, exist_ok=True)
     # save() replaces the JSON inode, so lock a separate, stable file.
     with cache.with_suffix(".lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         notes = json.loads(cache.read_text()) if cache.exists() else {}
-        note = notes.get(part, {})
-        if fresh(note, product) and note.get("datasheet_url") in (None, sheet):
-            if note.get("datasheet_url") == sheet:
-                return note
-        else:
-            page = scrape(product, part=part)
-            excerpt, specs = evidence(page["markdown"])
-            note = notes[part] = {
-                "supplier": page["supplier"],
-                "url": product,
-                "datasheet_url": None,
-                "specifications": specs,
-                "excerpt": excerpt,
-                "fetched_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            }
+        def persist_local(note):
+            notes[part] = note
             save(cache, notes)
-        if sheet:
-            if sheet != product:
-                _, specs = evidence(scrape(sheet, part=part)["markdown"])
-                note["specifications"].extend(f"Datasheet: {line}" for line in specs)
-            note["datasheet_url"] = sheet
-            save(cache, notes)
-        return note
+
+        return refresh(part, product, sheet, notes.get(part, {}), persist_local)
+
+
+def refresh(part, product, sheet, note, persist):
+    if fresh(note, product) and note.get("datasheet_url") in (None, sheet):
+        if note.get("datasheet_url") == sheet:
+            return note
+    else:
+        page = scrape(product, part=part)
+        excerpt, specs = evidence(page["markdown"])
+        note = {
+            "supplier": page["supplier"],
+            "url": product,
+            "datasheet_url": None,
+            "specifications": specs,
+            "excerpt": excerpt,
+            "fetched_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        }
+        persist(note)
+    if sheet:
+        specs = []
+        if sheet != product:
+            _, specs = evidence(scrape(sheet, part=part)["markdown"])
+        note = {**note, "datasheet_url": sheet,
+                "specifications": note["specifications"] + [f"Datasheet: {line}" for line in specs]}
+        persist(note)
+    return note
 
 
 def main():
@@ -72,9 +89,8 @@ def main():
             return
         note = fetch(args.part)
         print(f"{args.part} reference fetched {note['fetched_at']}. Refresh the dashboard to view it.")
-    except (Olostep_BaseError, httpx.HTTPError, RuntimeError, OSError, ValueError,
-            KeyError, TypeError, AttributeError) as exc:
-        # SDK exceptions may include raw responses or signed hosted URLs.
+    except Exception as exc:
+        # Provider and database exceptions can contain credentials or signed URLs.
         sys.exit(
             f"Olostep lookup failed ({type(exc).__name__}). Check configuration and provider status."
         )
