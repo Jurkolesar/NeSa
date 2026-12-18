@@ -16,6 +16,21 @@ office access rules. No change to field or office API authentication.
 For browser navigation to `/office.html`, the HTTP Basic 401 challenge includes
 an HTML help page if sign-in is cancelled. API errors remain JSON.
 
+## Demo workspace guarantee (agreed for the hackathon)
+
+The Mazed agents, the demo script and the video depend on the demo workspace. Any
+change to storage, modes or seeding must keep it working:
+
+- The demo workspace stays the default for local runs and for the video: towers
+  T-001 to T-010, technicians TECH-01 Martin Horváth and TECH-02 Eva Nováková,
+  outage windows OUT-1 to OUT-3, the current stock, the 30 sample findings and
+  their work orders, including WO-001 on T-001 with procedure P-01.
+- An empty operational workspace is opt-in only, through an explicit setting,
+  never the default. Switching modes never deletes the demo workspace.
+- Field routes, their JSON shapes, the field Bearer key, and the field view of
+  `GET /dashboard` (`findings`, `orders`, `towers`) stay as documented below.
+- Order IDs keep following finding IDs (F-001 → WO-001).
+
 ## Integration update · field and office separation
 
 - Field tools use `Authorization: Bearer <FIELD_API_KEY>` over HTTPS. Configure

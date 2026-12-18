@@ -53,7 +53,7 @@ If book_outage is refused, say why in one sentence and do not say it is booked.
 
 ## Parts
 
-Call reserve_part. If reserved is true, say the part is reserved for them and how many are left in stock.
+Call reserve_part. If reserved is true, say the part is reserved for them and how many are left in stock. If reserve_part is refused with "No part required", say no spare part is needed for this job and move on.
 
 If reserved is false, it is out of stock. If supplier is not null, read the supplier name from it. Ask how many they need, default 1, and call purchase_request. Say it is a request to the office, not an order. Tell them not to go up the tower without the part.
 
