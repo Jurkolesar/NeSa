@@ -39,25 +39,34 @@ class PipelineTests(unittest.TestCase):
         pipeline.save(self.folder / "labels.json", labels)
         events, cache = [], {}
         rows = pipeline.run(
-            self.folder, live=True, progress=lambda *event: events.append(event),
-            cache_get=cache.get, cache_put=cache.__setitem__,
+            self.folder,
+            live=True,
+            progress=lambda *event: events.append(event),
+            cache_get=cache.get,
+            cache_put=cache.__setitem__,
         )
         self.post.assert_called_once()
         self.assertEqual([r["label"] for r in rows], list(labels.values()))
-        self.assertEqual(list(cache.values()), [{**PREDICTION, "source": "grok", "needs_review": False}])
-        self.assertEqual([stage for stage, n, total, _ in events if n == total == 2],
-                         ["inspecting", "ranking", "planning"])
+        self.assertEqual(
+            list(cache.values()), [{**PREDICTION, "source": "grok", "needs_review": False}]
+        )
+        self.assertEqual(
+            [stage for stage, n, total, _ in events if n == total == 2],
+            ["inspecting", "ranking", "planning"],
+        )
         self.assertEqual(pipeline.run(self.folder, cache_get=cache.get), rows)
         os.environ["XAI_MODEL"] = "different-model"
         self.post.return_value = response({}, 403)
-        failed = pipeline.run(self.folder, live=True, cache_get=cache.get, cache_put=cache.__setitem__)
+        failed = pipeline.run(
+            self.folder, live=True, cache_get=cache.get, cache_put=cache.__setitem__
+        )
         self.assertEqual(len(cache), 1)
         self.assertEqual(pipeline.accuracy(failed)["failed"], 2)
         self.assertEqual(self.post.call_count, 2)
 
     def test_evaluation_before_manual_review(self):
         rows = [
-            dict(label=label, prediction=prediction, source=source, defect="missing_part")
+            {"label": label, "prediction": prediction, "source": source, "defect": "missing_part"}
             for label, prediction, source in [
                 ("none", "corrosion", "grok"),
                 ("birds_nest", "none", "grok"),
@@ -75,21 +84,29 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(scores["false_alarms"], 1)
         for metric in ("precision", "recall", "f1"):
             self.assertEqual(scores[metric], 2 / 3)
-        self.assertEqual(scores["per_class"]["corrosion"],
-                         {"support": 1, "precision": 1/3, "recall": 1, "f1": 0.5})
+        self.assertEqual(
+            scores["per_class"]["corrosion"],
+            {"support": 1, "precision": 1 / 3, "recall": 1, "f1": 0.5},
+        )
         self.assertIsNone(scores["per_class"]["missing_part"]["f1"])
         index = scores["classes"].index
         self.assertEqual(scores["matrix"][index("birds_nest")][index("corrosion")], 1)
 
     def test_cli_demo(self):
         output = StringIO()
-        with (patch.object(cli, "DATA", self.folder), patch("sys.argv", ["cli", "--demo"]),
-              redirect_stdout(output), redirect_stderr(StringIO())):
+        with (
+            patch.object(cli, "DATA", self.folder),
+            patch("sys.argv", ["cli", "--demo"]),
+            redirect_stdout(output),
+            redirect_stderr(StringIO()),
+        ):
             self.assertEqual(cli.main(), 0)
         summary = json.loads(output.getvalue())
         self.assertIsNone(summary["accuracy"]["accuracy"])
         self.assertIsNone(summary["accuracy"]["coverage"])
-        self.assertEqual(summary["accuracy"], json.loads((self.folder / "accuracy.json").read_text()))
+        self.assertEqual(
+            summary["accuracy"], json.loads((self.folder / "accuracy.json").read_text())
+        )
         rows = json.loads((self.folder / "findings.json").read_text())
         self.assertEqual(rows[0]["weather"]["next_hour_gusts"], 57)
         self.assertIn("WO-001", pipeline.work_orders(rows))

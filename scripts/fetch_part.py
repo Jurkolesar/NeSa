@@ -89,7 +89,7 @@ def main():
             return
         note = fetch(args.part)
         print(f"{args.part} reference fetched {note['fetched_at']}. Refresh the dashboard to view it.")
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - sanitize all failures at the CLI boundary
         # Provider and database exceptions can contain credentials or signed URLs.
         sys.exit(
             f"Olostep lookup failed ({type(exc).__name__}). Check configuration and provider status."

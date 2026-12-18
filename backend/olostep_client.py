@@ -47,11 +47,11 @@ _PROPERTY = re.compile(
     r"thickness|thread|torque|temperature|coverage|drying|curing|resistance|"
     r"dimensions|capacity|colour|color|IEC|ASTM|ISO|ANSI)\b|"
     r"\d\s*(?:kV|kN|mm|cm|µm|μm|kg|MPa|Nm|°C|Hz)\b",
-    re.I,
+    re.IGNORECASE,
 )
 _NOISE = re.compile(
     r"https?://|<[^>]+>|cookie|privacy policy|sign in|add to cart|skip to|access denied|captcha",
-    re.I,
+    re.IGNORECASE,
 )
 
 

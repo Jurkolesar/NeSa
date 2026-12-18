@@ -15,7 +15,16 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 from backend.access import paid_enabled
 from backend.field import Text, guard
-from backend.pipeline import EXTENSIONS, FOLDER, SAMPLES, photos, run, save, towers, work_orders
+from backend.pipeline import (
+    EXTENSIONS,
+    FOLDER,
+    SAMPLES,
+    photos,
+    run,
+    save,
+    towers,
+    work_orders,
+)
 from vision.rank import rank
 
 
@@ -47,7 +56,7 @@ def store_uploads(images, folder):
                 photo.verify()
         except (ValueError, OSError, SyntaxError, Image.DecompressionBombError):
             raise HTTPException(422, f"Invalid or oversized image {index + 1}") from None
-        prefix = re.match(r"^(T-\d{3})(?:\b|_)", Path(image.name).stem, re.I)
+        prefix = re.match(r"^(T-\d{3})(?:\b|_)", Path(image.name).stem, re.IGNORECASE)
         tower = prefix[1].upper() if prefix else f"T-{index % 10 + 1:03}"
         if not 1 <= int(tower[2:]) <= 10:
             raise HTTPException(422, "Unknown tower prefix")

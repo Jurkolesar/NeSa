@@ -8,7 +8,13 @@ from hashlib import sha256
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from vision.inspect import REVIEW_THRESHOLD, cache_key, cached_prediction, inspect_photo, unavailable
+from vision.inspect import (
+    REVIEW_THRESHOLD,
+    cache_key,
+    cached_prediction,
+    inspect_photo,
+    unavailable,
+)
 from vision.rank import fetch_weather, rank
 
 ROOT = Path(__file__).resolve().parents[1]
