@@ -62,7 +62,7 @@ function resources() {
     outages: () => (data.outages || []).map(w => `<div class="resource-row">
       <span class="row-info"><b>${esc(w.id)} · ${esc(w.section)}</b><small>${stamp(w.start)} · ${esc(w.hours)} h</small></span>
       <span class="state ${w.available?'approved':'pending'}">${w.booked_by ? `Booked · ${esc(w.booked_by)}` : w.available?'Available':'Unavailable'}</span></div>`),
-    stock: () => inventoryParts.map(part => `<div class="resource-row">
+    stock: () => inventoryParts.filter(part => data.stock?.[part] != null).map(part => `<div class="resource-row">
       <span class="row-info"><b>${part}</b><small>${stockLabel(part)}</small></span>
       ${data.demo?'':`<button class="link" data-action="resource" data-id="stock" data-part="${part}">Set stock</button>`}</div>`)
   };
@@ -72,7 +72,8 @@ function resources() {
     ${rows[type]().join('') || empty(`No ${resourceTabs[type].toLowerCase()} yet`,{
       towers:'Register a tower to inspect photos at its location.',
       technicians:'Register a technician before dispatching work.',
-      outages:'Add a future window for a tower section.'
+      outages:'Add a future window for a tower section.',
+      stock:'Set the available quantity for each part you keep in stock.'
     }[type])}</section>`;
 }
 
