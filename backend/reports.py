@@ -141,6 +141,18 @@ pdfmetrics.registerFont(
 _INK, _TEAL, _RUST = "#162F42", "#00675E", "#973B14"
 
 
+def _utc_stamp(value: str | None) -> str:
+    if not value:
+        return "Not recorded"
+    try:
+        stamp = datetime.fromisoformat(value)
+        if stamp.tzinfo is None:
+            return value
+        return stamp.astimezone(UTC).strftime("%d %b %Y, %H:%M:%S UTC")
+    except (ValueError, OverflowError):
+        return value
+
+
 def _text(value, *, color=_INK, size=9, bold=False, heading=False):
     # Keep field text literal, including strings resembling ReportLab tags.
     text = str(value) if value is not None else "Not recorded"
@@ -198,7 +210,8 @@ def report_pdf(report: dict, image: bytes | None) -> bytes:
         canvas.drawRightString(width - 40, height - 28, ref)
         canvas.setFillColor(HexColor(_INK))
         canvas.setFont(_FONT, 8)
-        canvas.drawString(40, 26, f"Generated {report['generated_at']}   ·   Simulated record")
+        generated = _utc_stamp(report["generated_at"])
+        canvas.drawString(40, 26, f"Generated {generated}   ·   Simulated record")
         canvas.drawRightString(width - 40, 26, f"{ref}   /   {doc.page}")
 
     def section(title, color=_TEAL):
@@ -233,7 +246,7 @@ def report_pdf(report: dict, image: bytes | None) -> bytes:
         ),
         _text(f"Assigned: {report['technician']}   /   {report['technician_id']}"),
         _text(report["sign_off"], color=_TEAL if report["approved_at"] else _RUST),
-        _text(f"Approved at: {report['approved_at'] or 'Not recorded'}"),
+        _text(f"Approved at: {_utc_stamp(report['approved_at'])}"),
     ]
     photo = [_photo(image), _text(f"BEFORE   /   {report['finding_id']}", size=8)]
     rows([[details, photo]], [301, 214])
@@ -251,7 +264,7 @@ def report_pdf(report: dict, image: bytes | None) -> bytes:
             [
                 _text(f"{key}   {mock['checks'].get(key, '')}"),
                 _text(state, color=_TEAL if check["passed"] else _RUST),
-                _text(check["timestamp"], size=8),
+                _text(_utc_stamp(check["timestamp"]), size=8),
             ]
         )
     if checks:
@@ -267,7 +280,7 @@ def report_pdf(report: dict, image: bytes | None) -> bytes:
         story.append(
             _text(
                 f"Alert: {alert}   ·   Gusts: {reading}   ·   {weather.get('source', 'Unknown source')}   ·   "
-                f"{weather.get('tower_id', report['tower_id'])}   ·   {weather.get('timestamp', 'No timestamp')}"
+                f"{weather.get('tower_id', report['tower_id'])}   ·   {_utc_stamp(weather.get('timestamp'))}"
             )
         )
         if weather.get("reason"):
@@ -278,7 +291,7 @@ def report_pdf(report: dict, image: bytes | None) -> bytes:
     section("05    FIELD FINDINGS")
     for row in report["finding_log"]:
         label = "False alarm" if row["false_alarm"] else "Finding"
-        story.append(_text(f"{row['timestamp']}   /   {label}: {row['finding']}"))
+        story.append(_text(f"{_utc_stamp(row['timestamp'])}   /   {label}: {row['finding']}"))
     if not report["findings"]:
         story.append(_text("No findings logged."))
     section(f"06    LOGGED STEPS   /   {report['procedure_id']}")
@@ -287,7 +300,7 @@ def report_pdf(report: dict, image: bytes | None) -> bytes:
     if report["steps_done"]:
         rows(
             [
-                [_text(f"{n}   {steps[n - 1]}"), _text(stamps.get(n), size=8)]
+                [_text(f"{n}   {steps[n - 1]}"), _text(_utc_stamp(stamps.get(n)), size=8)]
                 for n in report["steps_done"]
             ],
             [335, 180],

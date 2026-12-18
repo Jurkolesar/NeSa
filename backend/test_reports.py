@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from backend.reports import build_report, report_pdf
+from backend.reports import _utc_stamp, build_report, report_pdf
 
 
 class ReportTest(unittest.TestCase):
@@ -96,6 +96,19 @@ class ReportTest(unittest.TestCase):
         report = build_report(self.order, self.log, "fixed")
         self.assertEqual(report["unresolved"], [])
         self.assertIn("False alarm", report["summary"])
+
+    def test_pdf_utc_timestamps_preserve_api_values(self):
+        self.assertEqual(_utc_stamp("2026-12-18T12:00:00Z"), "18 Dec 2026, 12:00:00 UTC")
+        offset = "2026-12-19T00:12:34.987+01:00"
+        self.assertEqual(_utc_stamp(offset), "18 Dec 2026, 23:12:34 UTC")
+        self.assertEqual(_utc_stamp(None), "Not recorded")
+        self.assertEqual(_utc_stamp("unknown"), "unknown")
+        self.log["approved_at"] = offset
+        report = build_report(self.order, self.log, "")
+        snapshot = deepcopy(report)
+        report_pdf(report, None)
+        self.assertEqual(report, snapshot)
+        self.assertEqual(report["approved_at"], offset)
 
     def test_embedded_photo_and_long_literal_text(self):
         data = BytesIO()
