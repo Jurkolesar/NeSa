@@ -31,7 +31,7 @@ class FieldTest(unittest.TestCase):
             )
         )
         self.enterContext(patch.object(jobs, "FOLDER", directory))
-        self.db = Store(directory, url="")
+        self.db = Store(directory, url="", demo=True)
         self.enterContext(patch.object(main.app.state, "store", self.db))
         self.ref = {"work_order_id": "WO-001"}
 
@@ -275,7 +275,7 @@ class FieldTest(unittest.TestCase):
             first = self.post("log_step", step=1)
             self.assertEqual(self.post("log_step", step=1), first)
             self.post("log_step", 409, step=2)
-        main.app.state.store = Store(self.directory, url="")
+        main.app.state.store = Store(self.directory, url="", demo=True)
         order = self.client.get("/work_order/WO-001").json()
         self.assertEqual(order["next_step"], 2)
         self.assertEqual(order["steps_done"], [1])

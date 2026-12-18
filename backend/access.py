@@ -76,6 +76,8 @@ async def authorize(request, call_next):
     scheme, _, credential = auth.partition(" ")
     request.state.simulated = False
     request.state.field_view = False
+    if field and headers.get("x-demo-call") == "1" and not request.app.state.store.demo:
+        return JSONResponse({"detail": "Simulation is disabled in this workspace"}, 403)
     if scheme.lower() == "bearer":
         if not token or not compare_digest(credential.encode(), token.encode()):
             return JSONResponse({"detail": "Invalid field credentials"}, 401)

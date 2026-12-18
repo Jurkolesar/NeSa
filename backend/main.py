@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from backend.access import authorize, paid_enabled
-from backend.dispatcher import references
+from backend.dispatcher import references, window
 from backend.dispatcher import router as dispatcher
 from backend.engineering import grid
 from backend.field import (
@@ -32,7 +32,9 @@ from backend.field import (
 from backend.jobs import pipeline
 from backend.pipeline import ROOT, accuracy, mock, save, towers, work_orders
 from backend.reports import build_report, report_pdf
+from backend.resources import router as resources
 from backend.storage import now, store
+from backend.workflow import CHECKS, PROCEDURES
 from vision.rank import rank
 
 
@@ -51,8 +53,15 @@ app.state.store = store
 app.middleware("http")(authorize)
 app.include_router(router)
 app.include_router(dispatcher)
-app.get("/grid")(grid)
+app.include_router(resources)
 app.post("/pipeline", status_code=202)(pipeline)
+
+
+@app.get("/grid")
+def simulated_grid(request: Request, section: str | None = None):
+    if not request.app.state.store.demo:
+        raise HTTPException(404, "No network topology configured")
+    return grid(section)
 
 
 class Review(BaseModel):
@@ -114,7 +123,7 @@ def dashboard(request: Request):
             {**describe(state, o), "channel": state["logs"][o["id"]].get("channel")}
             for o in state["orders"].values()
         ],
-        "towers": mock["towers"],
+        "towers": mock["towers"] if db.demo else list(state["towers"].values()),
     }
     if request.state.field_view:
         return shared
@@ -129,8 +138,13 @@ def dashboard(request: Request):
         "accuracy": accuracy(rows),
         "reports": [log["report"] for log in state["logs"].values() if "report" in log],
         "events": state["events"],
-        "stock": state.get("stock", mock["stock"]),
-        **{k: mock[k] for k in ("technicians", "procedures", "checks")},
+        "stock": state.get("stock", mock["stock"]) if db.demo else state["stock"],
+        "technicians": mock["technicians"] if db.demo else state["technicians"],
+        "outages": [
+            {"section": slot["section"], **window(state, slot)} for slot in state.get("outages", [])
+        ],
+        "checks": CHECKS,
+        "procedures": PROCEDURES,
     }
 
 
@@ -160,7 +174,8 @@ def review(body: Review, request: Request):
             severity=1 if body.defect == "none" else body.severity,
             needs_review=False,
         )
-        row.update(rank(row, towers[row["tower_id"]], row["weather"]))
+        catalog = towers if db.demo else state["towers"]
+        row.update(rank(row, catalog[row["tower_id"]], row["weather"]))
         if row["prediction"] != row["defect"]:
             row["bounding_box"] = None
         state["reviews"][row["id"]] = {
@@ -175,10 +190,10 @@ def review(body: Review, request: Request):
                 "bounding_box",
             )
         }
-        for oid, order in work_orders([row]).items():
+        for oid, order in work_orders([row], operational=not db.demo).items():
             state["orders"].setdefault(oid, order)
         state.emit("review", f"{row['tower_id']} reviewed · {body.defect}")
-    if not db.url:
+    if db.demo and not db.url:
         save(db.folder / "findings.json", state["findings"])
     return {"finding_id": row["id"], "needs_review": False}
 
@@ -208,14 +223,14 @@ def report(body: Transcript, request: Request):
         }
         state.emit("transcript_received", "Call transcript received", oid)
     live = paid_enabled() and not request.state.simulated
-    snapshot = build_report(order, log, body.transcript, live=live)
+    snapshot = build_report(order, log, body.transcript, live=live, state=state)
     with db.edit() as current:
         current_log = log_for(current, oid)
         current_order = current["orders"][oid]
         # Never publish stale approval, weather or step facts if a call progressed
         # while Grok was running. Regenerate from authoritative records locally.
         if current_log != log or current_order != order:
-            snapshot = build_report(current_order, current_log, body.transcript)
+            snapshot = build_report(current_order, current_log, body.transcript, state=current)
         if live and snapshot["source"] == "local":
             current.emit("fallback", "Grok unavailable · using recorded evidence", oid)
         current_log["transcripts"][fingerprint]["report"] = snapshot

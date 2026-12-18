@@ -34,9 +34,10 @@ class Workspace(dict):
 
 
 class Store:
-    def __init__(self, folder=DATA, url=None):
+    def __init__(self, folder=DATA, url=None, *, demo=False):
         self.folder = Path(folder)
         self.url = os.getenv("DATABASE_URL") if url is None else url
+        self.demo = demo
         self._ready = False
         self._init_lock = threading.Lock()
 
@@ -57,6 +58,10 @@ class Store:
                     conn.execute("BEGIN IMMEDIATE")
 
                 def query(sql, args=()):
+                    # Pre-cutover records mix real photos with invented tower and crew
+                    # assignments. Keep that namespace intact, including photos and SSE.
+                    if not self.demo:
+                        sql = sql.replace("elo_", "elo_live_")
                     return conn.execute(sql.replace("?", "%s") if self.url else sql, args)
 
                 yield query
@@ -86,6 +91,27 @@ class Store:
             self._ready = True
 
     def seed(self, query):
+        if not self.demo:
+            state = Workspace(
+                operational=True,
+                mode="inspection",
+                towers={},
+                technicians=[],
+                stock={},
+                outages=[],
+                findings=[],
+                orders={},
+                logs={},
+                events=[],
+                sequence=0,
+                receipts={},
+                reviews={},
+                progress=None,
+                job=None,
+            )
+            query("INSERT INTO elo_state VALUES (1, ?)", (json.dumps(state),))
+            return
+
         # Only import local artifacts when creating a local workspace. A hosted
         # deployment must never seed from whichever instance happens to boot first.
         def legacy(file):
