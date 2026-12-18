@@ -8,7 +8,7 @@ const pages = {
   reports: ['file-text', 'Reports']
 };
 const names = {broken_insulator:'Broken insulator', corrosion:'Corrosion', birds_nest:'Bird’s nest',
-  missing_part:'Missing part', none:'No defect', unknown:'Unclassified'};
+  missing_part:'Missing part', none:'No defect', unknown:'Unassessed'};
 const statuses = {pending:'Pending approval', approved:'Approved', in_progress:'In progress',
   closed:'Closed', handoff:'Handoff', fixed:'Fix confirmed', false_alarm:'False alarm'};
 let data, ranked, page, filter, zoom = 1, simulation;
@@ -22,8 +22,12 @@ const tower = id => data.towers.find(t => t.id === id);
 const finding = id => data.findings.find(f => f.id === id);
 const orderFor = f => data.orders.find(o => o.id === f.id.replace('F-', 'WO-'));
 const photo = f => `<img loading="lazy" src="/photo/${f.id}" alt="${names[f.defect]} at ${f.tower_id}">`;
-const risk = f => !f ? 'Uninspected' : f.risk_score >= 75 ? 'Critical' : f.risk_score >= 55 ? 'High' : f.risk_score > 0 ? 'Medium' : 'Normal';
-const badge = f => `<span class="badge ${risk(f)}">${risk(f)}</span>`;
+const needsReview = f => f.defect === 'unknown' || f.needs_review;
+const hasRisk = f => f.defect !== 'unknown' && f.risk_score > 0;
+const risk = f => !f || f.defect === 'unknown' ? 'Uninspected' : f.risk_score >= 75 ? 'Critical' : f.risk_score >= 55 ? 'High' : f.risk_score > 0 ? 'Medium' : 'Normal';
+const reviewBadge = '<span class="badge review">Review</span>';
+const badge = f => f.defect === 'unknown' ? reviewBadge : `<span class="badge ${risk(f)}">${risk(f)}</span>`;
+const mappingNotice = `<p class="muted">Towers are mock locations. A filename prefix like <code>T-001_</code> selects the tower; otherwise photos are assigned by batch position. Uploads query Open-Meteo for tower forecasts even without paid inference. The demo preset is offline.</p>`;
 const link = (to, text='View all') => `<a class="link" href="#${to}">${text} ${icon('arrow-right',16)}</a>`;
 const empty = (title, detail) => `<div class="empty"><strong>${title}</strong><p>${detail}</p></div>`;
 const iconBtn = (action, symbol, label) => `<button data-action="${action}" title="${label}" aria-label="${label}" class="icon-btn">${icon(symbol)}</button>`;
@@ -56,7 +60,8 @@ async function refresh() {
     connection(stream?.readyState === 1 ? 'Live' : 'Polling');
     if (JSON.stringify(state) === JSON.stringify(data)) return;
     data = state;
-    ranked = data.findings.slice().sort((a,b) => b.risk_score - a.risk_score);
+    const score = f => hasRisk(f) ? f.risk_score : 0;
+    ranked = data.findings.slice().sort((a,b) => score(b) - score(a));
     render();
   } catch (error) {
     if (id !== requestId) return;
@@ -70,7 +75,7 @@ function stats() {
   const rows = [
     ['images','Photos inspected',data.findings.length,'blue','inspections'],
     ['triangle-alert','Defects detected',ranked.filter(f => !['unknown','none'].includes(f.defect)).length,'red','inspections/defects'],
-    ['eye','Needs review',ranked.filter(f => f.needs_review).length,'amber','inspections/review'],
+    ['eye','Needs review',ranked.filter(needsReview).length,'amber','inspections/review'],
     ['clipboard-list','Open work orders',data.orders.filter(o => o.status !== 'closed').length,'purple','orders/open']
   ];
   return `<section class="stats">${rows.map(([symbol,label,count,color,to]) =>
@@ -104,12 +109,14 @@ function mapPanel() {
 }
 
 function risks() {
-  const rows = ranked.filter(f => f.risk_score && orderFor(f)?.status !== 'closed');
+  const rows = ranked.filter(f => hasRisk(f) && orderFor(f)?.status !== 'closed');
+  const unassessed = ranked.filter(f => f.defect === 'unknown').length;
   const top = rows.filter((f,i) => rows.findIndex(r => r.tower_id === f.tower_id) === i).slice(0,5);
   return `<section class="panel ranking"><div class="section-head"><h2>Risk ranking</h2>${link('inspections/risk')}</div>
     <div class="risk-list">${top.map(f => `<button class="risk-row" data-action="detail" data-id="${f.id}">
       ${photo(f)}<span class="row-info"><b>${names[f.defect]}</b><small>${f.tower_id} · ${tower(f.tower_id).name}</small></span>
-      ${badge(f)}${icon('chevron-right',16)}</button>`).join('') || empty('No open risks','Check inspections for new findings.')}</div></section>`;
+      ${badge(f)}${icon('chevron-right',16)}</button>`).join('') || (unassessed ? '' : empty('No open risks','Check inspections for new findings.'))}</div>
+      ${unassessed ? `<div class="call-tip">${unassessed} unassessed ${link('inspections/review','Review photos')}</div>`:''}</section>`;
 }
 
 function gallery(rows) {
@@ -117,7 +124,7 @@ function gallery(rows) {
     <button class="photo-card panel" data-action="detail" data-id="${f.id}">
       <div class="picture">${photo(f)}<span class="photo-id">${towerIcon}${f.tower_id}</span></div>
       <div class="caption"><b>${names[f.defect]}</b>
-        ${f.needs_review ? '<span class="badge review">Review</span>' : badge(f)}</div>
+        ${needsReview(f) ? reviewBadge : badge(f)}</div>
     </button>`).join('') || empty('No matching photos','Try another filter.')}</div>`;
 }
 
@@ -152,9 +159,9 @@ function tabs(items) {
 
 function inspections() {
   let rows = data.findings;
-  if (filter === 'risk') rows = ranked.filter(f => f.risk_score);
+  if (filter === 'risk') rows = ranked.filter(hasRisk);
   if (filter === 'defects') rows = rows.filter(f => !['unknown','none'].includes(f.defect));
-  if (filter === 'review') rows = rows.filter(f => f.needs_review);
+  if (filter === 'review') rows = rows.filter(needsReview);
   return tabs({all:'All photos', defects:'Defects', review:'Needs review', risk:'Risk ranking'}) + evaluation() + gallery(rows);
 }
 
@@ -280,7 +287,7 @@ function render() {
     ${data.running?icon('refresh-cw')+' Inspecting…':icon('upload')+' Upload<span> photos</span>'}</button>` : ''}</div>`;
   const p = data.progress;
   const progress = data.running || ['failed','error'].includes(p?.stage) || (page==='inspections' && p) ? `<div class="progress" role="status">
-    <b>${esc((p?.stage || 'Starting').replaceAll('_',' '))}</b> · ${esc(p?.message || 'Inspecting photos…')}
+    <b>${esc((p?.stage || 'Starting').replaceAll('_',' '))}</b> · ${p?.stage==='ranking' ? 'Checking forecasts' : esc(p?.message || 'Inspecting photos…')}
     ${data.running && p?.total ? ` · ${p.completed}/${p.total}<progress aria-label="Photos processed" max="${p.total}" value="${p.completed}"></progress>`:''}</div>` : '';
   const warning = `<aside class="notice">${icon('triangle-alert',16)} Simulation only. Not authorization for field work or electrical switching.</aside>`;
   main.innerHTML = lead + progress + (home ? `${stats()}
@@ -337,18 +344,20 @@ function reference(url,label) {
 
 function detail(f) {
   const t = tower(f.tower_id), o = orderFor(f), w = f.weather;
+  const unknown = f.defect === 'unknown';
   const tech = o && data.technicians.find(a => a.id === o.technician_id);
   const note = data.part_notes?.[o?.part];
   modal(`${f.tower_id} · ${t.name}`,`<div class="detail">
-    ${inspectionPhoto(f)}<div class="detail-body"><div class="detail-title"><h2>${names[f.defect]}</h2>${badge(f)}</div>
+    ${unknown ? photo(f) : inspectionPhoto(f)}<div class="detail-body"><div class="detail-title"><h2>${names[f.defect]}</h2>${badge(f)}</div>
     <p>${esc(f.reason)}</p>
-    <p class="muted">${['demo','grok'].includes(f.source) ? `${f.source === 'demo' ? 'Sample' : 'Grok'} confidence · ${Math.round(f.confidence*100)}%` : 'No model result'} &nbsp; / &nbsp; Severity ${f.severity} of 5</p>
-    ${f.risk_score ? `<h3>${f.needs_review ? 'Review' : 'Fix'} by ${date(f.fix_by)} · Risk ${f.risk_score}/100</h3><p>${esc(f.risk_reason)}. Heuristic only.</p>` : ''}
+    ${unknown ? '' : `<p class="muted">${['demo','grok'].includes(f.source) ? `${f.source === 'demo' ? 'Sample' : 'Grok'} confidence · ${Math.round(f.confidence*100)}%` : 'No model result'} &nbsp; / &nbsp; Severity ${f.severity} of 5</p>`}
+    ${hasRisk(f) ? `<h3>${f.needs_review ? 'Review' : 'Fix'} by ${date(f.fix_by)} · Risk ${f.risk_score}/100</h3><p>${esc(f.risk_reason)}. Heuristic only.</p>` : ''}
     <p>${icon('wind',16)} ${w.gusts == null ? 'Forecast unavailable' : `${w.temperature} °C · ${w.humidity}% humidity · ${w.next_hour_gusts} km/h gusts (${w.source})`}</p>
-    ${f.needs_review ? `<form id="review" data-id="${f.id}"><h3>Human review required</h3>
+    ${mappingNotice}
+    ${needsReview(f) ? `<form id="review" data-id="${f.id}" autocomplete="off"><h3>Human review required</h3>
       <label>Finding<select name="defect" required><option value="">Choose a classification</option>
       ${Object.entries(names).filter(([key])=>key!=='unknown').map(([key,name])=>`<option value="${key}">${name}</option>`).join('')}</select></label>
-      <label>Severity<select name="severity">${[1,2,3,4,5].map(n=>`<option ${n===f.severity?'selected':''}>${n}</option>`).join('')}</select></label>
+      <div id="severity-input"></div>
       <button class="primary">Save review</button></form>` : ''}
     ${o ? `<h3>${o.id} · ${statuses[o.status]}</h3>
     <p>${tech.name} · ${o.part ? `${o.part} (${data.stock[o.part]} in stock)` : 'Specialist review'}</p>
@@ -362,6 +371,17 @@ function detail(f) {
     <ol>${data.procedures[o.procedure_id].map(step=>`<li>${esc(step)}</li>`).join('')}</ol></details>
     <p class="muted">Simulation only · Not authorization for field work or switching.</p>
     ${approval(o) || link(`calls/${o.id}`,'Field calls')}` : ''}</div></div>`);
+  if (needsReview(f)) {
+    const select = $('#review select');
+    const updateSeverity = () => {
+      const show = select.value !== 'none' && (!unknown || select.value);
+      $('#severity-input').innerHTML = show ? `<label>Severity<select name="severity" required>
+        <option value="">Choose severity</option>
+        ${[1,2,3,4,5].map(n=>`<option ${!unknown && n===f.severity?'selected':''}>${n}</option>`).join('')}</select></label>` : '';
+    };
+    select.onchange = updateSeverity;
+    updateSeverity();
+  }
 }
 
 function showTower(id) {
@@ -382,6 +402,7 @@ function upload() {
     <label class="consent"><input type="checkbox" name="live" autocomplete="off" ${data.paid_enabled?'':'disabled'}>
       Allow paid Grok inspection for this batch</label>
     <p class="muted" id="cost"></p>
+    ${mappingNotice}
     <p>A new batch replaces the current photo grid and pending orders. Active field work blocks a batch change.</p>
     <div class="actions"><button class="primary" disabled>Start inspection</button></div>
     <p role="status"></p></form>`);
@@ -391,7 +412,7 @@ function upload() {
     drop.hidden = source.value !== 'files';
     form.querySelector('button').disabled = !drop.hidden && !photos.files.length;
     $('#cost').textContent = live.checked ? 'Photos may be sent to xAI and incur charges. Cached results may be reused.' :
-      `${data.paid_enabled?'Offline mode.':'Paid inspection is disabled on this server.'} ${
+      `${data.paid_enabled?'Paid inspection is off.':'Paid inspection is disabled on this server.'} ${
         source.value === 'folder'?'Uncached photos need manual review. An empty folder loads the demo.':'Cached results may be reused. Uncached photos need manual review.'}`;
   };
   form.onchange = e => {
