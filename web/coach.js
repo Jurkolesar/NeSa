@@ -1,57 +1,94 @@
-// Short next-step hints for first-time users and judges. Reads the dashboard data
-// that app.js keeps in `data`, shows one bubble, and updates as the flow moves on.
+// Click-by-click tour. Starts at step 1, outlines the one thing to click next with a
+// tiny label beside it, and moves on only when that thing is clicked.
 (() => {
   'use strict';
-  const KEY = 'elo-coach-off';
-  let off = false;
-  try { off = localStorage.getItem(KEY) === '1'; } catch {}
+  const STEP = 'elo-tour-step';   // new keys: everyone starts again at step 1
+  const OFF = 'elo-tour-off';
+  const get = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
+  const set = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+  const q = s => document.querySelector(s);
 
-  const bubble = document.createElement('aside');
-  bubble.className = 'coach';
-  bubble.setAttribute('role', 'status');
-  bubble.innerHTML = '<p></p><button type="button" aria-label="Hide hints">✕</button>';
-  bubble.querySelector('button').addEventListener('click', () => {
-    off = true;
-    try { localStorage.setItem(KEY, '1'); } catch {}
-    bubble.hidden = true;
-  });
+  // [label, how to find the target, event that completes the step]
+  const STEPS = [
+    ['1 · Upload a drone photo', () => q('[data-action="upload"]'), 'click'],
+    ['2 · Open a detection', () => pendingDetection() || q('[data-action="detail"]'), 'click'],
+    ['3 · Call me about this', () => q('dialog[open] [data-action="call-manager"]'), 'click'],
+    ['4 · Switch to the technician', () => q('#view-switch'), 'change'],
+    ['5 · Call the agent', () => q('.crew-call'), 'click'],
+    ['6 · Back to Manager', () => q('#view-switch'), 'change'],
+    ['7 · See the report', () => q('nav a[href="#reports"]'), 'click'],
+  ];
+  // Shown on step 5 until the dispatcher call has been accepted.
+  const WAIT = ['Wait here · the dispatcher calls you', () => q('.crew-board h1')];
 
-  function hint() {
-    if (typeof data === 'undefined' || !data) return '';
-    const orders = data.orders || [];
-    const has = s => orders.some(o => s.includes(o.status));
-    if (data.role === 'technician') {
-      const mine = orders.filter(o => o.technician_id === data.person_id);
-      if (!mine.length) return 'Nothing assigned to you yet. The manager assigns a job, then the dispatcher calls you here.';
-      if (mine.some(o => o.status === 'approved' && o.dispatch?.dispatch !== 'accepted'))
-        return 'The dispatcher will call you here. Answer and say “Yes, I’ll take it.”';
-      if (mine.some(o => ['approved', 'in_progress'].includes(o.status)))
-        return 'Tap “Call the agent” and point the back camera at the damaged part. Say “done” after each step.';
-      return 'Job finished. Switch to Manager in the top-right menu and open Reports.';
-    }
-    if (!data.findings?.length) return 'Step 1: click “Upload photos or video”, pick a tower and tick paid inspection.';
-    if (has(['pending'])) return 'Step 2: open a detection and click “Call me about this”. Say “Give it to Eva”, then “Yes”.';
-    if (orders.some(o => o.status === 'approved' && o.dispatch?.dispatch !== 'accepted'))
-      return 'Step 3: in the top-right menu choose the technician. The dispatcher calls them in about 15 seconds.';
-    if (has(['in_progress']) || orders.some(o => o.dispatch?.dispatch === 'accepted' && o.status === 'approved'))
-      return 'Step 4: as the technician, tap “Call the agent” and follow the steps.';
-    if (has(['fixed', 'closed'])) return 'Step 5: open Reports to see the repair report.';
-    return 'Upload a drone photo to start a new job.';
+  function pendingDetection() {
+    if (typeof data === 'undefined' || !data) return null;
+    const pending = new Set((data.orders || []).filter(o => o.status === 'pending')
+      .map(o => o.id.replace('WO-', 'F-')));
+    return [...document.querySelectorAll('[data-action="detail"]')].find(el => pending.has(el.dataset.id));
+  }
+
+  // office.html?tour restarts the tour at step 1.
+  if (new URLSearchParams(location.search).has('tour')) { set(STEP, '0'); set(OFF, ''); }
+  let index = Math.min(Number(get(STEP, '0')) || 0, STEPS.length);
+  let off = get(OFF, '') === '1';
+  let target = null, armed = null;
+
+  const tip = document.createElement('div');
+  tip.className = 'coach-tip';
+  tip.innerHTML = '<span></span><button type="button" aria-label="Hide hints">✕</button>';
+  tip.querySelector('button').addEventListener('click', () => { off = true; set(OFF, '1'); clear(); });
+
+  function clear() {
+    target?.classList.remove('coach-target');
+    if (target && armed) target.removeEventListener(armed, advance, true);
+    target = armed = null;
+    tip.remove();
+  }
+
+  function advance() {
+    index += 1;
+    set(STEP, String(index));
+    if (index >= STEPS.length) { set(OFF, '1'); off = true; }
+    // Let the click do its work first, then point at the next thing.
+    setTimeout(update, 300);
+  }
+
+  function place() {
+    if (!target || !tip.isConnected) return;
+    const r = target.getBoundingClientRect();
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    let top = r.bottom + 10;
+    if (top + h > innerHeight - 8) top = r.top - h - 10;
+    tip.style.top = `${Math.max(8, top)}px`;
+    tip.style.left = `${Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8))}px`;
   }
 
   function update() {
-    if (off) return;
-    const text = hint();
-    if (!bubble.isConnected && document.body) document.body.append(bubble);
-    bubble.hidden = !text;
-    const p = bubble.querySelector('p');
-    if (text && p.textContent !== text) p.textContent = text;
+    if (off || index >= STEPS.length) return clear();
+    let [label, find, event] = STEPS[index];
+    let el = find();
+    if (index === 4 && !el) { [label, find] = WAIT; el = find(); event = null; }
+    if (!el || el.offsetParent === null) return clear();
+    if (el !== target || armed !== event) {
+      clear();
+      target = el;
+      target.classList.add('coach-target');
+      if (event) { target.addEventListener(event, advance, {capture: true, once: true}); armed = event; }
+    }
+    const host = el.closest('dialog') || document.body;
+    if (tip.parentNode !== host) host.append(tip);
+    const span = tip.querySelector('span');
+    if (span.textContent !== label) span.textContent = label;
+    place();
   }
-  setInterval(update, 1500);
+
+  setInterval(update, 800);
+  addEventListener('scroll', place, true);
+  addEventListener('resize', place);
   addEventListener('DOMContentLoaded', () => {
     update();
-    // Re-check whenever the dashboard redraws, so the hint follows the flow at once.
-    const main = document.querySelector('main');
+    const main = q('main');
     if (main) new MutationObserver(() => queueMicrotask(update)).observe(main, {childList: true});
   });
 })();
