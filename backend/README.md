@@ -16,8 +16,14 @@ browser only; it never contacts Mazed or changes a work order. The presentation
 and its exact list of public static files in `backend/access.py` need no login.
 
 Choose **Open dashboard** or visit `http://127.0.0.1:8765/office.html` for Elostirion.
-The office starts empty. **Add tower** with the actual section and coordinates,
-then **Upload photos** for one tower at a time (up to 50 photos, 3 MiB total).
+The default demo seeds 30 InsPLAD photos, WO-001 on T-001, two technicians,
+outages and stock on first use. To rehearse from scratch without deleting
+orders, point `ELO_DATA_DIR` to a new local directory with `DATABASE_URL` unset.
+Set `ELO_WORKSPACE=operational` explicitly for the isolated, initially empty
+live workspace. **Add tower** there with the actual section and coordinates.
+**Upload photos or video** takes one tower per batch: up to 50 photos or
+one MP4, MOV or WebM, 3 MiB total. FFmpeg samples at seconds 0–29, at most
+30 images. Identical frames can reuse the same inference.
 Only enable paid analysis for authorized images. Unclassified photos go to
 **Inspections → Needs review**. Approve pending work in **Work orders**.
 **Resources** registers technicians, future outage windows and actual available
@@ -31,7 +37,7 @@ For Mazed set **distinct** random `OFFICE_API_KEY` and `FIELD_API_KEY` secrets
 server-side. Use HTTPS. Dashboard: Basic username `office`, password the office
 secret. Mazed: Bearer field secret only, injected by the tool host. It cannot
 approve work or clear stops. Field tools request Open-Meteo; simulated calls
-and debug readings are rejected. Unknown or high gusts latch a stop. Follow
+and debug readings are rejected in operational mode. Unknown or high gusts latch a stop. Follow
 [the field contract](../coord/contracts.md) to resume and recheck C3.
 Procedure templates and risk heuristics require qualified human oversight.
 Neither the templates nor an office approval authorize field work or switching.
@@ -40,9 +46,8 @@ Neither the templates nor an office approval authorize field work or switching.
 create tables; every server and CLI must use the same database. Vercel requires
 it and both secrets. Without a URL, local SQLite in `backend/data/office.sqlite3`
 persists across restarts. `ELO_DATA_DIR` selects another local workspace.
-New records use `elo_live_state`, `elo_live_assets` and `elo_live_events`.
-The previous `elo_state`, `elo_assets`, `elo_events` tables and legacy JSON
-are untouched. They mix inspection data and simulated assignments. There is
+Operational records use `elo_live_state`, `elo_live_assets` and `elo_live_events`.
+The demo uses `elo_state`, `elo_assets`, `elo_events`. There is
 no automatic migration: verify the source and location of any genuine photos
 before resubmitting them. Coordinate a cutover with field staff first.
 Back up the DB including photos, logs and transcripts as sensitive records.
@@ -50,6 +55,30 @@ SSE replays by event ID; the browser polls on disconnection. Web jobs run in
 the accepting process, not a durable queue. For long batches or hosted request
 limits split uploads into smaller batches or use `--publish` on a persistent
 worker. A lost job expires after 15 minutes without progress; previous data remains visible.
+
+## Calls and mobile evidence
+
+1. Set `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` on the server.
+   Separately set `LIVEKIT_PUBLIC_URL` to the browser-reachable `wss://` signalling
+   origin for the same project (no path, credentials or query). `ws://` is
+   accepted only for localhost. Keep all secrets out of the browser and Git.
+2. For the actual voice workers install `python -m pip install -r mazed/requirements.txt`
+   and run `python mazed/run_all.py` in a second terminal with the same project,
+   `MAZED_API_KEY`, `FIELD_API_KEY` and `GRIDMIND_API` pointing at the API.
+   Registered names are `manager`, `dispatcher`, `field`.
+3. Open **Field calls** in the office, enable sound, create a private invitation and
+   open the link on the technician's phone over HTTPS. Keep the page in front.
+   Reissuing a link revokes the previous one. The invitation lasts 30 minutes;
+   `?person=TECH-01` alone grants no access. The manager answers in the office.
+4. A batch with new Grok defects rings the manager. For a rehearsal use
+   **Zavolať manažérovi**. Under **Work orders**, **Schváliť a odoslať** approves
+   the proposal and rings the selected technician. Accepting a call is not
+   acceptance of the job: the dispatcher records the decision via `/dispatch`.
+5. A field call publishes microphone and camera on acceptance. **Odoslať detail**
+   submits one image for paid analysis on an approved active job. Reports include
+   recorded evidence. Monitoring in the open office covers accepted work and
+   30 minutes after a fixed/closed report. The separate Mazed watchdog monitors
+   in-progress jobs. An advisory never clears a safety stop.
 
 ## Inputs and results
 

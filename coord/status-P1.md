@@ -1,6 +1,7 @@
 # P1 status
 
-- Current task: final GitHub integration. Demo is the default; ELO_WORKSPACE=operational selects real resources. No manual deployment.
+- Current task: office and field integration complete for GitHub. Demo is the default; ELO_WORKSPACE=operational selects real resources. No manual deployment.
+- Done: the quick call panel no longer floats over mobile proposals, and the merged public walkthrough and office both loaded without HTTP or console errors. Setup and rehearsal steps in backend/README.md. Earlier QA and deployment entries below are historical.
 - Done: 104 backend/vision checks and 13 Mazed checks passed. Manager and technician browser joins verified over private LiveKit RTC with simulated devices. Manager proposal → approval → dispatcher → field video and mute verified. Wrong technician now rejected on both /calls and /dispatch until a decline. Real voice worker and Grok calls not exercised.
 - Integration: `main`'s manager proposal, JPEG comparison, voice forecast, watchdog weather request, people, ring and answer formats retained alongside office calls. Dashboard approval is still required. Verified the 13 Mazed checks and 25 focused compatibility tests. The new worker page takes a private invitation instead of the office password.
 - What you need from the other person: Could we verify the live microphone / camera session with `mazed/run_all.py` on the same LiveKit project? The watchdog owns the dispatch into `weather-{work_order_id}` for its own requests.
