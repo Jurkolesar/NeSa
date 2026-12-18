@@ -36,7 +36,8 @@
     select.setAttribute('aria-label', 'Dashboard view');
     select.innerHTML = '<option value="">Manager</option>';
     try {
-      const r = await plainFetch('/technicians');
+      // The office dashboard carries the roster; /technicians is for the voice agents' key.
+      const r = await plainFetch('/dashboard');
       const { technicians = [] } = await r.json();
       for (const t of technicians) {
         const o = document.createElement('option');
