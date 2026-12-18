@@ -257,7 +257,7 @@ h3 { font-weight: 510; font-size: clamp(23px, 2.1vw, 32px); letter-spacing: -.04
 .steps p, .copy, .note, .console p, details p, #booking p { line-height: 1.6; color: var(--muted); letter-spacing: -.012em }
 .next { display: inline-flex; align-items: center; gap: 10px; margin: 36px 0 0 52px; font-size: 15px }
 .console, dialog { background: #111013; border: 1px solid var(--line); border-radius: 12px; overflow: hidden }
-#demo { scroll-margin-top: calc(100px + clamp(41px, 4vw, 67px) + clamp(50px, 6vw, 84px)) }
+#demo { scroll-margin-top: calc(125px + clamp(41px, 4vw, 67px) + clamp(50px, 6vw, 84px)) }
 .readout { padding: clamp(22px, 2.4vw, 36px) }
 .readout p, #booking p { margin-top: 10px; font-size: 15px }
 .readout > .btn, #booking .btn { margin-top: 24px; font-size: 14px; height: 42px }

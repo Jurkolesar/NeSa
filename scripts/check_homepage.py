@@ -62,7 +62,7 @@ def check(browser, width, height):
     expect(get("#viewer")).not_to_be_visible()
     if width > 740:
         expect(get('nav a[href="#workflow"]')).to_have_attribute("aria-current", "location")
-        assert get("#workflow-title").bounding_box()["y"] >= get("header").bounding_box()["height"]
+        assert get("#workflow > .eyebrow").bounding_box()["y"] >= get("header").bounding_box()["height"]
     expect(get("#speed")).to_have_text("75 km/h")
     expect(get("#wind-alert")).to_contain_text("Weather hold")
     get('[data-gust="42"]').hover()

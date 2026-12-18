@@ -1,6 +1,7 @@
 # P1 status
 
 - Current task: Operational workspace with no seeded data. P2: read updated operational contract; register towers and technicians before use, dispatch acceptance required for live work. Do not assume WO-001 or TECH-01 exists. Same API base.
+- Done (P1 public site): Added the animated current field, rotating workflow stages, interactive grid section and guided timeline in web/{index.html,home.css,home.js,landscape.js}. Independent verification of scripts/check_homepage.py passed for motion, header clearance, inspections, schedules and simulated calls at four viewport sizes. All 58 backend and vision tests passed. No endpoint changes, blockers or requests for the website.
 - Done (P1 website): Integrated the violet redesign with Elostirion branding, gust warnings and sign-in guidance in web/ and scripts/check_homepage.py. Independent browser verification passed at four viewport sizes; 58 backend and vision tests passed. No changes to the operational workspace or contract.
 - Done: Production verified all 16 public paths, audio range playback support, PostgreSQL startup and authentication challenges on /office.html, /dashboard, /events, /app.js and /work_order/WO-001.
 - Done: 58 tests passed. Verified interactive tower inspection, wind scoring, audio transcript seeking, mock work pack, mobile navigation and office handoff. The new / is public; /office.html remains protected with HTTP Basic. Cancelled sign-in shows guidance. No field route changes.
