@@ -7,22 +7,29 @@ The model does not have to remember to poll.
 
 import asyncio
 import os
+from pathlib import Path
 
 import httpx
+from dotenv import load_dotenv
 
-BASE = os.environ.get("GRIDMIND_API", "https://nesa-dusky.vercel.app").rstrip("/")
+load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+BASE = os.environ.get("GRIDMIND_API", "http://127.0.0.1:8765").rstrip("/")
+HEADERS = {"Authorization": f"Bearer {os.environ.get('FIELD_API_KEY', '')}"}
 INTERVAL_S = 60
 GUST_LIMIT_KMH = 50
 
 
 def over_limit(report):
-    """True only for a real alert or a gust number above 50. A missing forecast is not an alert."""
+    """Stop on a real alert, gusts above 50, or no forecast (alert null).
+
+    The office API latches a weather stop on true or null, so the call must stop too.
+    """
     if not isinstance(report, dict):
         return False
     gusts = report.get("gusts_kmh")
     if isinstance(gusts, (int, float)) and gusts > GUST_LIMIT_KMH:
         return True
-    return report.get("alert") is True
+    return report.get("alert") is not False
 
 
 class Watch:
@@ -77,7 +84,7 @@ class Watch:
         if not self.in_repair or not tower_id:
             return
         try:
-            async with httpx.AsyncClient(base_url=BASE, timeout=20) as client:
+            async with httpx.AsyncClient(base_url=BASE, timeout=20, headers=HEADERS) as client:
                 response = await client.get(f"/weather_alert/{tower_id}")
                 response.raise_for_status()
                 report = response.json()
@@ -87,10 +94,12 @@ class Watch:
             return
         self.end()
         gusts = report.get("gusts_kmh")
-        reason = report.get("reason") or "Forecast gusts exceed 50 km/h"
+        reason = report.get("reason") or (
+            "No live wind forecast" if report.get("alert") is None else "Forecast gusts exceed 50 km/h"
+        )
         if work_order_id:
             try:
-                async with httpx.AsyncClient(base_url=BASE, timeout=20) as client:
+                async with httpx.AsyncClient(base_url=BASE, timeout=20, headers=HEADERS) as client:
                     await client.post(
                         "/handoff",
                         json={

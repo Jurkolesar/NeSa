@@ -68,6 +68,27 @@
     drops = Array.from({length: Math.round(width / 4)}, () => [random()*width, random()*height, random()]);
   }
 
+  // Keep the production skyline's striped sun behind the violet ridges.
+  function horizon() {
+    const x = width / 2, y = height * .716;
+    const radius = Math.min(height * .079, width * .105);
+    paper.save();
+    paper.globalAlpha = storm ? .35 : .9;
+    glow(paper, x, y, radius * 2.4, '#bc74ffb0');
+    paper.beginPath();
+    paper.arc(x, y, radius, 0, 2 * PI);
+    paper.clip();
+    const sun = paper.createLinearGradient(0, y-radius, 0, y);
+    sun.addColorStop(0, '#f4dcff');
+    sun.addColorStop(1, '#aa5aff');
+    paper.fillStyle = sun;
+    paper.fillRect(x-radius, y-radius, 2*radius, .42*radius);
+    for (let i = 0; i < 14; i++) {
+      paper.fillRect(x-radius, y-radius*.58 + 5*i, 2*radius, 4.6-i*.18);
+    }
+    paper.restore();
+  }
+
   // Distant ridges and lights, then a silk-like mesh sampled in perspective.
   function terrain() {
     const depth = Math.min(width * .52, height);
@@ -236,6 +257,7 @@
     beacons = [];
     wires = [];
     sky();
+    horizon();
     terrain();
     const steel = paper.createLinearGradient(0, height * .37, 0, height * .89);
     steel.addColorStop(0, '#e2d5ff');

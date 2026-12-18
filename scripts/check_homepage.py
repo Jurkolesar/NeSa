@@ -1,12 +1,10 @@
-"""Offline browser smoke test. Start GridMind on port 8765 before running."""
+"""Offline browser smoke test. Start Elostirion on port 8765 before running."""
 
 from playwright.sync_api import expect, sync_playwright
 
 
 def check(browser, width, height):
-    page = browser.new_page(
-        viewport={"width": width, "height": height}, reduced_motion="reduce"
-    )
+    page = browser.new_page(viewport={"width": width, "height": height}, reduced_motion="reduce")
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.on("response", lambda r: errors.append(r.url) if r.status >= 400 else None)
@@ -14,6 +12,7 @@ def check(browser, width, height):
     page.on("request", lambda r: errors.append(r.url) if r.method == "POST" else None)
     page.goto("http://127.0.0.1:8765/")
     get = page.locator
+    expect(get("#title")).to_have_text("Elostirion")
     assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
     expect(get("#motion")).to_have_attribute("aria-label", "Play animation")
     get("#motion").click()
@@ -38,7 +37,9 @@ def check(browser, width, height):
     get("#explore").click()
     expect(get("#viewer")).not_to_be_visible()
     expect(get("#speed")).to_have_text("75 km/h")
+    expect(get("#wind-alert")).to_contain_text("Weather hold")
     get('[data-gust="42"]').click()
+    expect(get("#wind-alert")).to_contain_text("Site clearance still required")
     expect(get("#score")).to_have_text("72 / 100")
     expect(get("#weather")).to_have_attribute("aria-pressed", "false")
     get("header .brand").click()

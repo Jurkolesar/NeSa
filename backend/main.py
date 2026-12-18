@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import time
+from contextlib import asynccontextmanager
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request, Response
@@ -34,7 +35,18 @@ from backend.reports import build_report, report_pdf
 from backend.storage import now, store
 from vision.rank import rank
 
-app = FastAPI(title="Elostirion · Field tools")
+
+@asynccontextmanager
+async def lifespan(application: FastAPI):
+    # Check the shared workspace once per hosted worker, not on every
+    # unauthenticated request. Never send configuration or records to logs.
+    if os.getenv("VERCEL") and os.getenv("DATABASE_URL"):
+        await asyncio.to_thread(application.state.store.read)
+        print("Elostirion: PostgreSQL workspace ready", flush=True)
+    yield
+
+
+app = FastAPI(title="Elostirion · Field tools", lifespan=lifespan)
 app.state.store = store
 app.middleware("http")(authorize)
 app.include_router(router)

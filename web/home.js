@@ -67,6 +67,8 @@
     $('.meter div').style.width = risk + '%';
     $('#speed').textContent = `${speed} km/h`;
     const storm = speed > 50;
+    $('#wind-alert').textContent = storm ? 'Weather hold · Gusts exceed 50 km/h.' :
+      'Within the gust threshold. Site clearance still required.';
     if (storm !== (weather.getAttribute('aria-pressed') === 'true')) {
       weather.setAttribute('aria-pressed', storm);
       weather.querySelector('use').setAttribute('href', storm ? '#storm' : '#night');
@@ -150,7 +152,7 @@
     pin.setAttribute('aria-label', `Inspect ${sample.tower}: ${sample.title}`);
     pin.setAttribute('aria-haspopup', 'dialog');
     pin.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
-      <span>${sample.tower} · ${sample.title}</span>`;
+      <span><img src="/samples/insplad-${sample.file}.jpg" alt="">${sample.tower} · ${sample.title}</span>`;
     pin.onclick = () => openFinding(sample);
     $('.pins').append(pin);
     const button = document.createElement('button');
@@ -208,6 +210,7 @@
   const timestamps = [0, 6.27, 9.63, 15.18];
   transcript.forEach((line, i) => {
     line.title = 'Play from this line';
+    line.setAttribute('aria-label', `Play from ${Math.floor(timestamps[i])} seconds: ${line.textContent}`);
     line.onclick = () => {
       audio.currentTime = timestamps[i];
       play();
@@ -246,6 +249,10 @@
   audio.onloadedmetadata = audio.ontimeupdate = syncPlayer;
   wave.oninput = () => {
     if (Number.isFinite(audio.duration)) audio.currentTime = wave.valueAsNumber * audio.duration / 100;
+    else {
+      audio.currentTime = wave.valueAsNumber * 18 / 100;
+      play();
+    }
   };
   syncPlayer();
 
@@ -260,7 +267,7 @@
     $('#download').hidden = !approved;
     if (approved) {
       const lines = Array.from(document.querySelectorAll('#plan dt'), dt => `${dt.textContent}: ${dt.nextElementSibling.textContent}`);
-      const pack = ['GridMind · Simulated work pack · West line', ...lines, $('#plan > p').textContent];
+      const pack = ['Elostirion · Simulated work pack · West line', ...lines, $('#plan > p').textContent];
       $('#download').href = 'data:text/plain;charset=utf-8,' + encodeURIComponent(pack.join('\n'));
     } else {
       $('#download').removeAttribute('href');

@@ -1,25 +1,35 @@
 """GridMind office API as LiveKit function tools for the Percept-1 agents.
 
-FIELD_TOOLS mirror mazed/actions.md, plus get_drone_finding for the camera check.
-OFFICE_TOOLS are read-only. Neither list can approve a work order.
+FIELD_TOOLS run the repair call, DISPATCH_TOOLS assign and prepare approved jobs,
+OFFICE_TOOLS are read-only. All use the field key, which cannot approve work.
 """
 
 import os
+import uuid
+from pathlib import Path
+from typing import Literal
 
 import httpx
+from dotenv import load_dotenv
 from livekit.agents import ToolError, function_tool
 
-from watchdog import watch
+load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
-BASE = os.environ.get("GRIDMIND_API", "https://nesa-dusky.vercel.app").rstrip("/")
-client = httpx.AsyncClient(
-    base_url=BASE, timeout=20, headers={"Content-Type": "application/json"}
-)
+from watchdog import watch  # noqa: E402  (reads the same .env)
+
+BASE = os.environ.get("GRIDMIND_API", "http://127.0.0.1:8765").rstrip("/")
+# Field credentials only. They cannot approve, clear stops or reach office routes.
+HEADERS = {
+    "Content-Type": "application/json",
+    "Authorization": f"Bearer {os.environ.get('FIELD_API_KEY', '')}",
+}
+client = httpx.AsyncClient(base_url=BASE, timeout=20, headers=HEADERS)
 
 
 async def call(method, path, body=None):
+    headers = {"Idempotency-Key": uuid.uuid4().hex} if method == "POST" else None
     try:
-        response = await client.request(method, path, json=body)
+        response = await client.request(method, path, json=body, headers=headers)
     except httpx.HTTPError as e:
         raise ToolError(f"The office system did not answer: {type(e).__name__}")
     if response.status_code >= 400:
@@ -173,6 +183,93 @@ async def call_transcript(work_order_id: str, transcript: str):
     )
 
 
+@function_tool
+async def log_step(work_order_id: str, step: int):
+    """Record one repair step as finished, only after the technician clearly says it is done. Steps go in order."""
+    return await call("POST", "/log_step", {"work_order_id": work_order_id, "step": step})
+
+
+@function_tool
+async def report_defect(
+    tower_id: str,
+    defect: Literal["broken_insulator", "corrosion", "birds_nest", "missing_part"],
+    severity: int,
+    description: str,
+):
+    """File a NEW defect seen at the tower that is not this work order's defect. severity 1-5.
+    It goes to the office review queue; it does not create a work order."""
+    return await call(
+        "POST",
+        "/report_defect",
+        {
+            "tower_id": tower_id,
+            "defect": defect,
+            "severity": severity,
+            "description": description,
+            "reported_by": "field_agent",
+        },
+    )
+
+
+# ---- dispatcher ----
+
+
+@function_tool
+async def list_approved_orders():
+    """Approved work orders waiting for dispatch, most urgent first, with tower names."""
+    rows, data = await drone_findings()
+    risk = {r["id"].replace("F-", "WO-"): r.get("risk_score") or 0 for r in rows}
+    towers = {t["id"]: t.get("name") for t in data.get("towers", [])}
+    orders = [
+        o | {"tower_name": towers.get(o["tower_id"]), "risk_score": risk.get(o["id"])}
+        for o in data.get("orders", [])
+        if o.get("status") == "approved"
+    ]
+    return sorted(orders, key=lambda o: -(o.get("risk_score") or 0)) or {
+        "orders": [],
+        "note": "No approved work orders. Approval is done by a person on the dashboard.",
+    }
+
+
+@function_tool
+async def dispatch(work_order_id: str, technician_id: str, accepted: bool, reason: str = ""):
+    """Record the technician's answer to the job offer. On decline, next_technician_id says who to offer it to next."""
+    body = {"work_order_id": work_order_id, "technician_id": technician_id, "accepted": accepted}
+    if reason:
+        body["reason"] = reason
+    return await call("POST", "/dispatch", body)
+
+
+@function_tool
+async def get_outage_windows(work_order_id: str):
+    """Planned outage windows for the tower's grid section, with fix_by. The line must be off for the repair."""
+    return await call("GET", f"/outage_windows/{work_order_id}")
+
+
+@function_tool
+async def book_outage(work_order_id: str, outage_id: str):
+    """Book an available outage window that starts on or before fix_by."""
+    return await call(
+        "POST", "/book_outage", {"work_order_id": work_order_id, "outage_id": outage_id}
+    )
+
+
+@function_tool
+async def reserve_part(work_order_id: str):
+    """Reserve the work order's part from stock. If reserved is false, it is out of stock."""
+    return await call("POST", "/reserve_part", {"work_order_id": work_order_id})
+
+
+@function_tool
+async def purchase_request(work_order_id: str, part: str, quantity: int):
+    """Record a purchase request for a part that is out of stock. It does not buy anything."""
+    return await call(
+        "POST",
+        "/purchase_request",
+        {"work_order_id": work_order_id, "part": part, "quantity": quantity},
+    )
+
+
 # ---- office: read-only ----
 
 
@@ -215,7 +312,9 @@ FIELD_TOOLS = [
     log_check,
     log_finding,
     get_procedure,
+    log_step,
     get_weather_alert,
+    report_defect,
     handoff,
     confirm_fix,
     close_work_order,
@@ -223,3 +322,16 @@ FIELD_TOOLS = [
 ]
 
 OFFICE_TOOLS = [get_risk_overview, get_work_order, get_tower, get_weather_alert]
+
+DISPATCH_TOOLS = [
+    list_approved_orders,
+    get_work_order,
+    get_tower,
+    get_weather_alert,
+    dispatch,
+    get_outage_windows,
+    book_outage,
+    reserve_part,
+    purchase_request,
+    handoff,
+]
