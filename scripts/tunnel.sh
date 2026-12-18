@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Public tunnel from Mazed (cloud) to P1's local FastAPI. No Cloudflare account.
 # Contract port: uvicorn backend.main:app --port 8765
+# Needs outbound UDP and TCP port 7844. If QUIC fails, rerun with PROTOCOL=http2.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -16,8 +17,15 @@ echo "Opening a quick tunnel to http://127.0.0.1:${PORT}"
 echo "Start P1's API first: uvicorn backend.main:app --port ${PORT}"
 echo "Leave this window open. Ctrl-C closes the tunnel."
 
+cmd=(cloudflared tunnel --no-autoupdate)
+if [[ -n "${PROTOCOL:-}" ]]; then
+  cmd+=(--protocol "$PROTOCOL")
+  echo "Using protocol ${PROTOCOL}"
+fi
+cmd+=(--url "http://127.0.0.1:${PORT}")
+
 wrote=0
-cloudflared tunnel --no-autoupdate --url "http://127.0.0.1:${PORT}" 2>&1 | while IFS= read -r line; do
+"${cmd[@]}" 2>&1 | while IFS= read -r line; do
   printf '%s\n' "$line"
   if [[ "$wrote" -eq 0 ]]; then
     url="$(printf '%s\n' "$line" | grep -Eo 'https://[-a-zA-Z0-9]+\.trycloudflare\.com' | head -1 || true)"
