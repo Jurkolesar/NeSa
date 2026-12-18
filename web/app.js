@@ -466,6 +466,7 @@ function upload(files=[], towerId='') {
       Up to 50 photos (JPEG, PNG, WebP) or one video (MP4, MOV, WebM) · 3 MiB total
       <input name="photos" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm,.mov" multiple required>
       <span id="size" class="muted"></span></label>
+    <button type="button" class="secondary sample-photo" id="use-sample">${icon('images',16)} Use our sample photo · rusted shackle</button>
     <div id="resize" hidden><label class="consent"><input type="checkbox" name="resize">
       Resize large photos to fit this batch</label><p class="muted">JPEG compression may hide small defects. For full detail, upload smaller batches.</p></div>
     <label class="consent"><input type="checkbox" name="live" autocomplete="off" ${data.paid_enabled?'':'disabled'}>
@@ -494,6 +495,14 @@ function upload(files=[], towerId='') {
     for (const file of selected) transfer.items.add(file);
     photos.files = transfer.files;
     live.checked = resize.checked = false;
+    update();
+  };
+  // No drone photo at hand? Load the bundled InsPLAD sample as if it had been chosen.
+  $('#use-sample').onclick = async () => {
+    const res = await fetch('/samples/sample-rust-shackle.jpg', {cache: 'force-cache'});
+    if (!res.ok) return notify('Sample photo unavailable');
+    setFiles([new File([await res.blob()], 'sample-rust-shackle.jpg', {type: 'image/jpeg'})]);
+    live.checked = !!data.paid_enabled;
     update();
   };
   form.onchange = e => {

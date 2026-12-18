@@ -100,3 +100,5 @@ https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c
 insplad-grip-bird-nest-twigs.jpg — Scattered twigs beside a sunlit grip against a blue backdrop. vari-grip: bird_nest.
 https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_15/10-06-2021_DJI_0245_651.jpg
 
+sample-rust-shackle.jpg — Rust on the upper shackle of a polymer insulator. polymer-insulator-upper-shackle: rust. Offered as the one-click sample in the upload dialog.
+https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_14/02-06-2021_DJI_0335_256.jpg
