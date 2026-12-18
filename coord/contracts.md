@@ -1,10 +1,10 @@
 # Elostirion · P1 HTTP contract for Mazed
 
-Single demo workspace, JSON in/out, timestamps ISO 8601 UTC. Run
+Single operational workspace, JSON in/out, timestamps ISO 8601 UTC. Run
 `uvicorn backend.main:app --port 8765` from the repo root. Examples below
-are complete successful bodies (values vary). Start with `WO-001`, `T-001`.
-Office must approve before field operations. These are simulated work records,
-not authority to perform work or switch equipment.
+illustrate response shapes. Use actual IDs from `/dashboard`, never assume
+`WO-001` or `T-001` exists. Office must approve before dispatch, and a registered
+technician must accept before recording work. No record authorizes field work or switching.
 
 ## Project website
 
@@ -23,9 +23,8 @@ an HTML help page if sign-in is cancelled. API errors remain JSON.
   Missing/wrong credentials: 401. Field credentials cannot use office routes
   (403), including `/approve`, `/clear_stop`, `/pipeline`, `/events`,
   `/review`, `/photo`, `/reports` and `/grid`. Office uses HTTP Basic user
-  `office` with `OFFICE_API_KEY` as password. Use distinct values. The isolated
-  unconfigured loopback demo only accepts simulated field requests with
-  `X-Demo-Call: 1` in demo mode; never forward that interface through a tunnel.
+  `office` with `OFFICE_API_KEY` as password. Use distinct values. The unconfigured
+  office is loopback-only. Never tunnel it. `X-Demo-Call: 1` is refused in live mode.
 - Include `Idempotency-Key: <unique action ID>` on field writes if supported.
   Reuse the same ID and payload only on retry (409 if payload differs). Duplicate
   checks, step logs, findings and transcripts also deduplicate by content.
@@ -57,7 +56,8 @@ reservation and purchase requests require approved or in-progress work.
   Wrong section, unavailable, already booked or starting after fix_by (UTC date): 409.
 - `POST /reserve_part` `{"work_order_id":"WO-001"}` → `{"part":"insulator","reserved":true,"stock_left":4}`.
   One per order. Shortage → `{"part":"fastener","reserved":false,"stock_left":0,"supplier":null}`
-  or cached supplier reference in place of null. No supplier calls.
+  or cached supplier reference in place of null. No supplier calls. A missing
+  stock count returns 409; do not infer a shortage.
 - `POST /purchase_request` `{"work_order_id":"WO-005","part":"fastener","quantity":1}`
   → `{"request_id":"PR-001","status":"requested"}`. Known stock item and positive integer;
   the technician can request an additional part without changing the planned reservation.
@@ -99,11 +99,11 @@ part name or null; `parts` remains the list actually used. `steps_done` and
 {"procedure_id":"P-01","step":1,"total":3,"text":"Verify the affected insulator against the work pack."}
 ```
 
-`GET /weather_alert/T-001` (add `?debug=true` to force an alert)
+`GET /weather_alert/T-001` (`?debug=true` is refused with 403 in live mode)
 ```json
 {"tower_id":"T-001","alert":true,"gusts_kmh":57.0,"reason":"Forecast gusts exceed 50 km/h","source":"open-meteo"}
 ```
-Next-hour gusts > 50 km/h or debug triggers an alert. If unavailable,
+Next-hour gusts > 50 km/h trigger an alert. If unavailable,
 `gusts_kmh` and `alert` are null; escalate, never infer safe conditions.
 
 ## POST bodies → responses
@@ -235,8 +235,8 @@ Names and sections are plain text. Use the returned IDs, not fixture IDs.
 The sample responses below illustrate shapes only. Demo-only behaviors are
 available for isolated local tests, not in the operational dashboard.
 
-- `GET /dashboard` → `{"mode":"demo","running":false,"grok":false,"towers":[],"findings":[],"orders":[],"reports":[],"events":[],"stock":{},"part_notes":{},"technicians":[],"procedures":{},"checks":{},"accuracy":{"labeled":0,"correct":0,"defects":0,"caught":0,"false_alarms":0}}`. Arrays contain the records above and below. `mode` is `demo` or `inspection`. Optional cached Olostep entries in `part_notes` are keyed by part, e.g. `{"insulator":{"supplier":"example.com","excerpt":"Public catalog description","fetched_at":"2026-12-18T12:00:00Z"}}`. Render as text only; these are references, not verified stock or repair instructions.
-- `POST /pipeline` with `{}` scans the local folder (or loads the sample batch when empty). Alternatively send `{"images":[{"name":"T-001.jpg","data":"<base64 JPEG bytes>"}]}` for a new inspection batch. Returns 202 `{"running":true}`. A second concurrent run returns 409. Existing field records are preserved for the same photo. Changing batches with active field work is refused.
+- `GET /dashboard` → `{"mode":"inspection","running":false,"grok":false,"towers":[],"findings":[],"orders":[],"reports":[],"events":[],"stock":{},"outages":[],"part_notes":{},"technicians":[],"procedures":{},"checks":{},"accuracy":{"labeled":0,"correct":0,"defects":0,"caught":0,"false_alarms":0}}`. Optional cached Olostep entries in `part_notes` are keyed by part. Render as text only; these are references, not verified stock or repair instructions.
+- `POST /pipeline` takes `{"tower_id":"T-001","images":[{"name":"frame.jpg","data":"<base64 JPEG bytes>"}],"live":false}` for a registered tower. Returns 202 `{"running":true}`. A second concurrent run returns 409. Repeated photo bytes at the same tower preserve reviewed findings and orders.
 - `POST /review` with `{"finding_id":"F-004","defect":"corrosion","severity":3}` → `{"finding_id":"F-004","needs_review":false}`. `none` dismisses; all other classifications create a pending order. The original model prediction remains the basis for evaluation.
 - `GET /photo/{finding_id}` returns the inspection image. Example finding:
 ```json
@@ -252,13 +252,8 @@ New optional office fields:
   are null. `orders` use the extended work-order shape.
 - Dashboard `progress` contains `stage`, `completed`, `total`, `message`;
   final stage is `awaiting_approval`, `needs_review` or `complete` based on current work.
-  `paid_enabled` indicates opt-in. `POST /pipeline` also accepts `{"sample":true}`
-  for the labeled subset; add `"live":true` to explicitly authorize paid inspection.
+  `paid_enabled` indicates server opt-in. Set `"live":true` to explicitly authorize paid inspection.
   Cached results may be reused. Offline uploads go to review, not inference.
 - Optional supplier references may also include `url`, `specifications` (list of
   strings) and `datasheet_url` (nullable); only trusted operator-configured URLs.
-- `GET /grid?section=L01` (office only) removes one link from a simulated
-  ten-node network. Omit `section` for the intact topology. Example fields:
-  `{"sources":["T-003"],"links":[{"id":"L01","ends":["T-001","T-007"]}],"removed":"L01","isolated":["T-001"],"connected":false}`.
-  `links` lists all modeled links including the removed one. This is connectivity
-  only; not a load-flow study or authorization for switching.
+- `GET /grid` returns 404 in live mode: no topology is assumed from tower locations.

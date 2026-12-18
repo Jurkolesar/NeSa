@@ -1,6 +1,8 @@
 # P1 status
 
-- Current task: Operational workspace with no seeded data. P2: read updated operational contract; register towers and technicians before use, dispatch acceptance required for live work. Do not assume WO-001 or TECH-01 exists. Same API base.
+- Current task: Office cutover ready on the feature branch. Production still on previous release pending approval.
+- Done: 65 tests, desktop/mobile checks and PostgreSQL persistence. Office starts empty. Resources → Towers, Technicians, Windows and Stock register operational data; sample runs and simulated calls cannot write to this workspace. Prior tables preserved separately.
+- P2: use actual registered IDs, never assume WO-001 or TECH-01 exists. Field dashboard still returns orders/findings/towers. Dispatch acceptance required before logging work. A 409 on unknown stock means ask office to enter a count. Coordinate active calls before cutover. Earlier notes below refer to historical rehearsal data.
 - Done: Production verified all 16 public paths, audio range playback support, PostgreSQL startup and authentication challenges on /office.html, /dashboard, /events, /app.js and /work_order/WO-001.
 - Done: 58 tests passed. Verified interactive tower inspection, wind scoring, audio transcript seeking, mock work pack, mobile navigation and office handoff. The new / is public; /office.html remains protected with HTTP Basic. Cancelled sign-in shows guidance. No field route changes.
 - Done: Vercel production startup verified PostgreSQL. Public presentation contract and access tests imported from the website branch; all operational routes remain authenticated on Vercel.
