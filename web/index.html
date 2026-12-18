@@ -4,11 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#060508">
+  <script src="/theme.js"></script>
   <title>Elostirion — Power grid intelligence</title>
   <meta name="description" content="Explore how Elostirion inspects power lines, prioritizes repairs and negotiates an outage window by phone.">
   <link rel="icon" href="/assets/grid.svg">
   <link rel="preload" href="/assets/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/home.css">
+  <link rel="stylesheet" href="/theme.css">
   <script src="/home.js" defer></script>
   <script src="/landscape.js" defer></script>
 </head>
@@ -37,6 +39,7 @@
       <a href="#faq">FAQ</a>
     </nav>
     <a id="listen" href="#voice"><svg><use href="#audio"/></svg>Hear a call</a>
+    <button class="theme-toggle" type="button" hidden></button>
     <a class="btn office" href="/office.html"><span><span class="verb">Open </span>Dashboard</span> <svg><use href="#out"/></svg></a>
     <button id="menu" aria-label="Toggle navigation" aria-controls="navigation" aria-expanded="false"><span></span><span></span></button>
   </header>

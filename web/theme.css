@@ -1,0 +1,47 @@
+/* Shared palette and control. Page styles own the illustration and UI details. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --surface: #f9f8fe;
+  --text: #1d172d;
+  --panel: #fff;
+  --subtle: #f5f3fc;
+  --accent: #6534c5;
+  --highlight: #5023aa;
+  --muted: #60596e;
+  --line: #33205224;
+  --tint: #7240d310;
+  --hover: #7144cb1c;
+}
+.theme-toggle:not([hidden]) {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  border: 1px solid var(--line, #ffffff26);
+  border-radius: 7px;
+  cursor: pointer;
+}
+.theme-toggle svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.theme-toggle:not([hidden]):hover { color: var(--accent, #ceb4ff); background: var(--hover, #ffffff12) }
+.theme-toggle:focus-visible { outline: 2px solid var(--accent, #ceb4ff); outline-offset: 3px }
+[data-theme="dark"] .theme-toggle .moon,
+[data-theme="light"] .theme-toggle .sun { display: none }
+[data-theme="light"] .primary { color: white }
+[data-theme="light"] .secondary { background: var(--tint); color: var(--text) }
+[data-theme="light"] .secondary:hover { background: var(--hover); color: var(--highlight) }
+[data-theme="light"] dialog::backdrop { background: #261d4759 }
+[data-theme="light"] dialog { box-shadow: 0 20px 70px #2e1b5c24 }
+/* Restrict the daylight treatment to the violet canvas art, never inspection photos. */
+[data-theme="light"] :is(#scene, office-landscape) { filter: invert(1) hue-rotate(180deg) saturate(.8) }

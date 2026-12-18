@@ -105,6 +105,8 @@ explicitly listed static presentation assets (including three public InsPLAD
 examples) are available without office credentials. The demo never calls an
 API. `GET /office.html` serves the Elostirion dashboard under the existing
 office access rules. No change to field or office API authentication.
+`/theme.js` and `/theme.css` are public presentation assets. The color preference
+is stored in the browser only and does not change a workspace or user record.
 For browser navigation to `/office.html`, the HTTP Basic 401 challenge includes
 an HTML help page if sign-in is cancelled. API errors remain JSON.
 
