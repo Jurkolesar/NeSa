@@ -19,6 +19,17 @@ class OlostepTest(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch.dict(os.environ, {"OLOSTEP_API_KEY": "test-only-token"}))
         self.enterContext(patch.object(olostep_client, "load_dotenv"))
+        folder = self.enterContext(TemporaryDirectory())
+        self.cache = Path(folder) / "part_notes.json"
+        self.enterContext(patch.object(fetch_part, "DATA", Path(folder)))
+        self.product = "https://supplier.example/coating"
+        self.sheet = "https://supplier.example/technical"
+        self.configure(self.product)
+
+    def configure(self, url, sheet=None):
+        os.environ["OLOSTEP_SUPPLIERS_JSON"] = json.dumps(
+            {"coating": {"url": url, "datasheet_url": sheet}}
+        )
 
     def test_verify_sends_one_authenticated_scrape(self):
         requests = []
@@ -82,23 +93,80 @@ class OlostepTest(unittest.TestCase):
 
     def test_cache_only_exports_public_excerpt(self):
         with (
-            TemporaryDirectory() as folder,
-            patch.object(fetch_part, "DATA", Path(folder)),
-            patch("sys.argv", ["fetch_part", "--part", "coating", "--url", "https://example.com"]),
+            patch("sys.argv", ["fetch_part", "--part", "coating"]),
             patch.object(
                 fetch_part,
                 "scrape",
                 return_value={
-                    "supplier": "example.com",
+                    "supplier": "supplier.example",
                     "markdown": "Coating\ncatalog",
                     "json": {"internal": True},
                 },
             ),
         ):
             fetch_part.main()
-            entry = json.loads((Path(folder) / "part_notes.json").read_text())["coating"]
-        self.assertEqual(set(entry), {"supplier", "excerpt", "fetched_at"})
+            entry = json.loads(self.cache.read_text())["coating"]
+        self.assertEqual(set(entry), {"supplier", "excerpt", "fetched_at", "url",
+                                      "datasheet_url", "specifications"})
         self.assertEqual(entry["excerpt"], "Coating catalog")
+        self.assertEqual(entry["specifications"], [])
+        self.assertIsNone(entry["datasheet_url"])
+
+    def test_only_approved_urls_before_spending(self):
+        with patch.object(olostep_client, "Olostep") as sdk:
+            with self.assertRaises(ValueError):
+                olostep_client.scrape(self.sheet, part="coating")
+            with self.assertRaises(ValueError):
+                fetch_part.fetch("fastener")
+            for bad in ("http://supplier.example", "https://user@host.example",
+                        "https://localhost", "https://127.0.0.1", "https://[::1]",
+                        "https://supplier.example/?token=x", "https://foo.internal"):
+                self.configure(self.product, bad)
+                with self.subTest(url=bad), self.assertRaises(ValueError):
+                    fetch_part.fetch("coating")
+            sdk.assert_not_called()
+
+    def test_source_evidence_and_cache(self):
+        self.configure(self.product, self.sheet)
+        with patch.object(olostep_client, "Olostep") as sdk:
+            create = sdk.return_value.scrapes.create
+            create.side_effect = [
+                SimpleNamespace(markdown_content="# Coating\nMaterial: zinc\n[Details](https://other.example)"),
+                SimpleNamespace(markdown_content="| Thickness | 80 µm |\n| Thickness | 80 µm |"),
+            ]
+            note = fetch_part.fetch("coating")
+            self.assertEqual(fetch_part.fetch("coating"), note)
+            self.assertEqual([call.kwargs["url_to_scrape"] for call in create.call_args_list],
+                             [self.product, self.sheet])
+        self.assertEqual(note["specifications"], ["Material: zinc", "Datasheet: Thickness | 80 µm"])
+        self.assertEqual(note["datasheet_url"], self.sheet)
+        self.assertNotIn("other.example", self.cache.read_text())
+
+    def test_failed_sheet_does_not_repeat_paid_product(self):
+        self.configure(self.product, self.sheet)
+        with patch.object(fetch_part, "scrape", side_effect=[
+            {"markdown": "Primer", "supplier": "supplier.example"},
+            RuntimeError(), {"markdown": "Finish: matte"}
+        ]) as scrape:
+            with self.assertRaises(RuntimeError):
+                fetch_part.fetch("coating")
+            self.assertIsNone(json.loads(self.cache.read_text())["coating"]["datasheet_url"])
+            self.assertEqual(fetch_part.fetch("coating")["specifications"], ["Datasheet: Finish: matte"])
+            self.assertEqual([c.args[0] for c in scrape.call_args_list],
+                             [self.product, self.sheet, self.sheet])
+
+    def test_expiry_and_config_change(self):
+        with patch.object(fetch_part, "scrape", return_value={
+            "markdown": "Primer", "supplier": "supplier.example"
+        }) as scrape:
+            self.configure(self.product, self.product)
+            note = fetch_part.fetch("coating")
+            note["fetched_at"] = "2000-01-01T00:00:00Z"
+            self.cache.write_text(json.dumps({"coating": note}))
+            fetch_part.fetch("coating")
+            self.configure(self.product + "-new")
+            fetch_part.fetch("coating")
+            self.assertEqual(scrape.call_count, 3)
 
     def test_missing_key_fails_before_request(self):
         os.environ["OLOSTEP_API_KEY"] = ""

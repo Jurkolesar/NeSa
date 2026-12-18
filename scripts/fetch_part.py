@@ -1,46 +1,79 @@
 """Verify Olostep or add a public supplier excerpt to matching work packs."""
 
 import argparse
+import fcntl
 import json
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import httpx
 from olostep.errors import Olostep_BaseError
 
-from backend.olostep_client import scrape
+from backend.olostep_client import VERIFY_URL, evidence, scrape, supplier_urls
 from backend.pipeline import DATA, mock, save
+
+
+def fresh(note: dict, url: str) -> bool:
+    if note.get("url") != url or not note.get("excerpt"):
+        return False
+    timestamp = datetime.fromisoformat(note["fetched_at"])
+    return timedelta() <= datetime.now(UTC) - timestamp < timedelta(days=1)
+
+
+def fetch(part: str) -> dict:
+    """Serialize local operators; retain product evidence if the second call fails."""
+    product, sheet = supplier_urls(part)
+    cache = Path(DATA, "part_notes.json")
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    # save() replaces the JSON inode, so lock a separate, stable file.
+    with cache.with_suffix(".lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        notes = json.loads(cache.read_text()) if cache.exists() else {}
+        note = notes.get(part, {})
+        if fresh(note, product) and note.get("datasheet_url") in (None, sheet):
+            if note.get("datasheet_url") == sheet:
+                return note
+        else:
+            page = scrape(product, part=part)
+            excerpt, specs = evidence(page["markdown"])
+            note = notes[part] = {
+                "supplier": page["supplier"],
+                "url": product,
+                "datasheet_url": None,
+                "specifications": specs,
+                "excerpt": excerpt,
+                "fetched_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            }
+            save(cache, notes)
+        if sheet:
+            if sheet != product:
+                _, specs = evidence(scrape(sheet, part=part)["markdown"])
+                note["specifications"].extend(f"Datasheet: {line}" for line in specs)
+            note["datasheet_url"] = sheet
+            save(cache, notes)
+        return note
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--verify", action="store_true", help="Make one example.com scrape")
-    parser.add_argument("--part", choices=mock["stock"])
-    parser.add_argument("--url", help="Public HTTPS product page (no account or private links)")
+    action = parser.add_mutually_exclusive_group(required=True)
+    action.add_argument("--verify", action="store_true", help="Make one billable example.com scrape")
+    action.add_argument("--part", choices=mock["stock"],
+                        help="Fetch approved pages (up to two billable scrapes; cached for 24h)")
     args = parser.parse_args()
-    if (args.verify and (args.part or args.url)) or (
-        not args.verify and not (args.part and args.url)
-    ):
-        parser.error("Use --verify or supply both --part and --url")
     try:
-        result = scrape("https://example.com" if args.verify else args.url)
         if args.verify:
+            result = scrape(VERIFY_URL)
             # The HTML title isn't necessarily included in the Markdown body.
             print(
                 f"Verified POST /v1/scrapes: example.com returned {len(result['markdown'])} Markdown characters."
             )
             return
-        cache = Path(DATA, "part_notes.json")
-        notes = json.loads(cache.read_text()) if cache.exists() else {}
-        notes[args.part] = {
-            "supplier": result["supplier"],
-            "excerpt": " ".join(result["markdown"].split())[:650],
-            "fetched_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        }
-        save(cache, notes)
-        print(f"Updated {args.part} reference. Refresh the dashboard to view it.")
-    except (Olostep_BaseError, httpx.HTTPError, RuntimeError, OSError, ValueError) as exc:
+        note = fetch(args.part)
+        print(f"{args.part} reference fetched {note['fetched_at']}. Refresh the dashboard to view it.")
+    except (Olostep_BaseError, httpx.HTTPError, RuntimeError, OSError, ValueError,
+            KeyError, TypeError, AttributeError) as exc:
         # SDK exceptions may include raw responses or signed hosted URLs.
         sys.exit(
             f"Olostep lookup failed ({type(exc).__name__}). Check configuration and provider status."
