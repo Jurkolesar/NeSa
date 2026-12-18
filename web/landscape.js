@@ -1,8 +1,7 @@
 // The landscape stays on one canvas. Only the drone, signals and pointer light repaint.
-(() => {
-  const scene = document.querySelector('#scene');
-  const paper = document.querySelector('#landscape').getContext('2d');
-  const lights = document.querySelector('#signals').getContext('2d');
+function mountLandscape(scene, compact = false) {
+  const paper = scene.querySelector('canvas:first-child').getContext('2d');
+  const lights = scene.querySelector('canvas:last-child').getContext('2d');
   const motion = document.querySelector('#motion');
   const probes = document.querySelectorAll('.probe');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -251,6 +250,7 @@
   function draw() {
     width = scene.clientWidth;
     height = scene.clientHeight;
+    if (!width || !height) return;
     mobile = width <= 740;
     const scale = Math.min(devicePixelRatio, 2);
     for (const ctx of [paper, lights]) {
@@ -270,7 +270,11 @@
     steel.addColorStop(1, '#ebebed00');
     paper.strokeStyle = steel;
     const factor = Math.min(1, width / height * .72);
-    if (mobile) {
+    if (compact) {
+      span(1, .785, .912, .77, 2);
+      span(-1, .285, .85, .36, 1);
+      drone = [.56 * width, .31 * height, Math.min(.94, width / 830)];
+    } else if (mobile) {
       span(-1, .16, .91, .265, 1);
       span(1, .845, .89, .20, 1);
       drone = [.58 * width, .594 * height, .57];
@@ -370,10 +374,15 @@
     if (visible && !paused) frame = requestAnimationFrame(tick);
   }
 
+  const observer = new ResizeObserver(draw);
+  observer.observe(scene);
+  // The office reuses the artwork, without demo interactions or a running animation.
+  if (compact) return observer;
   motion.onclick = () => { paused = !paused; update(); };
   reduced.onchange = () => { paused = reduced.matches; update(); };
   scene.parentElement.onpointermove = e => { pointer = [e.clientX, e.clientY + scrollY]; };
   scene.parentElement.onpointerleave = () => { pointer = null; };
-  new ResizeObserver(draw).observe(scene);
   new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; update(); }).observe(scene);
-})();
+}
+
+if (document.querySelector('#scene')) mountLandscape(document.querySelector('#scene'));

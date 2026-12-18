@@ -1,0 +1,28 @@
+.resource-row {display:flex;align-items:center;gap:20px;padding:19px 23px;overflow-wrap:anywhere}
+.resource-row+.resource-row {border-top:1px solid var(--line)}
+.resource-row .order-main {flex:1}
+.resource-row>.order-main svg,.activity .section-head svg {color:var(--link)}
+.resource-row .muted {margin-left:auto}
+.resource-row .link {flex:none}
+.resource-row .state {white-space:normal}
+.form-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.resource-form>label:first-child,#upload>label:first-child {margin-top:0}
+.resource-form label,.form-pair label {min-width:0}
+.resource-form .muted {margin-top:4px}
+main {padding-bottom:40px}
+.activity-list {margin:0}
+.activity li {min-height:52px}
+.activity li time {white-space:nowrap}
+.intake .secondary {box-shadow:0 2px 12px #0002}
+.call-panel h2,.reports h2,.event code {overflow-wrap:anywhere;min-width:0}
+.detail-title h2 {min-width:0}
+#size:empty {display:none}
+.drop {cursor:pointer}
+@media (max-width:740px) {
+  .resource-row {gap:9px;padding:15px;flex-wrap:wrap}
+  .resource-row .order-main {flex-basis:100%}
+  .resource-row .muted {margin-left:0;margin-right:auto}
+  .resource-row .link {font-size:13px}
+  .resources .section-head {flex-wrap:wrap}
+  .resource-form {padding-top:18px}
+}
