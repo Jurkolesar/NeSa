@@ -156,7 +156,7 @@ function inspections() {
 
 function approval(o) {
   if (o.status==='pending' && data.proposals.some(p=>p.work_order_id===o.id && p.status==='pending')) {
-    return link('orders/pending','Návrh agenta');
+    return link('orders/pending','Agent proposal');
   }
   return o.status === 'pending' ? `<button class="primary compact" data-action="approve" data-id="${esc(o.id)}" ${data.running?'disabled':''}>${icon('check',16)} Approve</button>` : '';
 }
@@ -235,12 +235,12 @@ setInterval(watchWeather, 10000);
 
 function closeupEvidence(items) {
   if (!items?.length) return '';
-  return `<section class="closeup-list"><h3>Detailné zábery z hovoru</h3>${items.map(item=>
+  return `<section class="closeup-list"><h3>Call close-ups</h3>${items.map(item=>
     `<figure><a href="/closeups/${encodeURIComponent(item.closeup_id)}" target="_blank" rel="noopener">
-      <img alt="Detail zo stožiara" loading="lazy" src="/closeups/${encodeURIComponent(item.closeup_id)}"></a>
+      <img alt="Tower close-up" loading="lazy" src="/closeups/${encodeURIComponent(item.closeup_id)}"></a>
       <figcaption><b>${esc(item.observation)}</b>
-        <p>${item.needs_review ? 'Vyžaduje kontrolu' : 'Grok'} · ${Math.round(item.confidence*100)} %${item.recommended_step ? ` · Súvisiaci krok ${esc(item.recommended_step)}` : ''}</p>
-        <small>${stamp(item.timestamp)} · Nenahrádza bezpečnostnú kontrolu</small></figcaption>
+        <p>${item.needs_review ? 'Needs review' : 'Grok'} · ${Math.round(item.confidence*100)}%${item.recommended_step ? ` · Related step ${esc(item.recommended_step)}` : ''}</p>
+        <small>${stamp(item.timestamp)} · Does not replace a safety check</small></figcaption>
     </figure>`).join('')}</section>`;
 }
 
@@ -324,7 +324,9 @@ function reports() {
 
 function render() {
   if (!data) return;
-  $('[data-action="ring"]').disabled = false;
+  const ring = $('[data-action="ring"]');
+  ring.disabled = !data.calls_enabled;
+  ring.title = data.calls_enabled ? 'New call' : 'Calling is not configured on this server';
   const [key,selected] = location.hash.slice(1).split('/');
   page = Object.hasOwn(pages,key) ? key : 'overview';
   filter = page==='resources' ? (Object.hasOwn(resourceTabs,selected) ? selected : 'towers') : selected || 'all';
@@ -334,7 +336,7 @@ function render() {
   $('nav').innerHTML = Object.entries(pages).map(([id,[symbol,name]]) =>
     `<a href="#${id}" aria-label="${name}" ${id === page?'aria-current="page"':''}>${icon(symbol,17)}<span>${name}</span><small>${({orders:'Orders',calls:'Calls'})[id] || name}</small></a>`).join('');
   const lead = `<div class="lead"><div><div class="meta">
-    <span>${data.demo ? 'Demo · InsPLAD' : 'Office'}</span><i></i>
+    <span>${data.workspace === 'demo' ? 'Demo · InsPLAD' : 'Office'}</span><i></i>
     ${new Date().toLocaleDateString('en-GB',{month:'short',day:'numeric',year:'numeric'})}</div>
     <h1>${title}</h1></div>
     ${(home && (data.findings.length || data.running)) || page === 'inspections' ? `<button class="primary" data-action="upload" ${data.running?'disabled':''}>
@@ -343,7 +345,7 @@ function render() {
   const progress = data.running || ['failed','error'].includes(p?.stage) || (page==='inspections' && p) ? `<div class="progress" role="status">
     <b>${esc((p?.stage || 'Starting').replaceAll('_',' ').replace(/^./,c=>c.toUpperCase()))}</b> · ${p?.stage==='ranking' ? 'Checking forecasts' : esc(p?.message || 'Inspecting photos…')}
     ${data.running && p?.total ? ` · ${esc(p.completed)}/${esc(p.total)}<progress aria-label="Photos processed" max="${esc(p.total)}" value="${esc(p.completed)}"></progress>`:''}</div>` : '';
-  const proposals = (page==='orders' || home) && data.proposals.length ? assignmentPanel() : '';
+  const proposals = (page==='orders' || home) && data.proposals?.length ? assignmentPanel() : '';
   main.innerHTML = lead + progress + proposals + (home ? overview() : {inspections,orders,calls,reports,resources}[page]());
 }
 
@@ -645,7 +647,8 @@ stream?.addEventListener('message',event => {
   const update = JSON.parse(event.data);
   window.phoneEvent(update);
   if (update.id <= (data?.events.at(-1)?.id || 0)) return;
-  if (update.type === 'pipeline' || update.type === 'fallback') notify(update.message);
+  // The stream replays history on page load, before the first snapshot can arrive.
+  if (data && (update.type === 'pipeline' || update.type === 'fallback')) notify(update.message);
   clearTimeout(pending);
   pending = setTimeout(refresh,80);
 });

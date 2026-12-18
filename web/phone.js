@@ -7,7 +7,8 @@
 
   const panel = document.createElement('dialog');
   panel.className = 'phone-panel';
-  panel.lang = 'sk';
+  panel.lang = worker ? 'sk' : 'en';
+  const label = (office, field) => worker ? field : office;
   panel.setAttribute('aria-labelledby','phone-title');
   document.body.append(panel);
   const get = id => document.getElementById('phone-' + id);
@@ -31,9 +32,9 @@
       credentials:worker?'omit':'same-origin', redirect:'error', cache:'no-store',
       body:body && JSON.stringify(body)});
     if (!res.ok) {
-      const error = new Error(res.status===503 ? 'Služba hovorov nie je dostupná.' :
-        res.status===401 || res.status===403 ? 'Prístup bol zamietnutý. Vyžiadajte si novú pozvánku.' :
-        `Požiadavka zlyhala (${res.status}). Skontrolujte stav zákazky.`);
+      const error = new Error(res.status===503 ? label('Calling is unavailable.','Služba hovorov nie je dostupná.') :
+        res.status===401 || res.status===403 ? label('Access denied. Sign in again.','Prístup bol zamietnutý. Vyžiadajte si novú pozvánku.') :
+        label(`Request failed (${res.status}). Check the work order.`,`Požiadavka zlyhala (${res.status}). Skontrolujte stav zákazky.`));
       error.status = res.status;
       throw error;
     }
@@ -52,7 +53,7 @@
       script.onload = () => resolve(window.LivekitClient);
       script.onerror = () => {
         sdk = null;
-        reject(Error('Nepodarilo sa načítať LiveKit.'));
+        reject(Error(label('Could not load LiveKit.','Nepodarilo sa načítať LiveKit.')));
       };
       document.head.append(script);
     });
@@ -90,16 +91,16 @@
       const remaining = Date.parse(event.expires_at) - Date.now();
       if (!(remaining>0)) continue;
       const call = active = {event, audio:new Map(), abort:new AbortController()};
-      show(event.caller_name || 'Elostirion',`<div class="phone-label phone-ring">Prichádzajúci hovor</div>
+      show(event.caller_name || 'Elostirion',`<div class="phone-label phone-ring">${label('Incoming call','Prichádzajúci hovor')}</div>
         <p id="phone-topic"></p>
-        <p>${worker?'Prijatím zapnete mikrofón a zadnú kameru.':'Prijatím zapnete mikrofón.'}</p>
-        <div class="phone-actions">${button('dismiss','Odmietnuť')}${button('accept','Prijať','phone-accept')}</div>`);
-      const topics = {manager:'Manažér',dispatch:'Dispečing',field:'Terénny asistent',weather:'Upozornenie na počasie'};
+        <p>${label('Answering turns on your microphone.','Prijatím zapnete mikrofón a zadnú kameru.')}</p>
+        <div class="phone-actions">${button('dismiss',label('Decline','Odmietnuť'))}${button('accept',label('Answer','Prijať'),'phone-accept')}</div>`);
+      const topics = {manager:'Manager',dispatch:'Dispečing',field:'Terénny asistent',weather:'Upozornenie na počasie'};
       set('topic',[topics[event.kind],event.work_order_id].filter(Boolean).join(' · '));
       const ring = () => { tone(); navigator.vibrate?.([240,150,240]); };
       ring();
       ringtone = setInterval(ring,2400);
-      call.timeout = setTimeout(()=>finish(call,'Zmeškaný hovor'),remaining);
+      call.timeout = setTimeout(()=>finish(call,label('Missed call','Zmeškaný hovor')),remaining);
       break;
     }
   }
@@ -134,8 +135,8 @@
     panel.close();
     panel.replaceChildren();
     if (failed && !pending.length) {
-      show('Spojenie zlyhalo',`<p role="alert" id="phone-failure"></p>
-        <div class="phone-actions">${button('dismiss','Zavrieť')}</div>`);
+      show(label('Connection failed','Spojenie zlyhalo'),`<p role="alert" id="phone-failure"></p>
+        <div class="phone-actions">${button('dismiss',label('Close','Zavrieť'))}</div>`);
       set('failure',message);
       return;
     }
@@ -150,21 +151,21 @@
     clearTimeout(call.timeout);
     stopRing();
     const e = call.event;
-    if (!(Date.parse(e.expires_at)>Date.now())) return finish(call,'Platnosť hovoru vypršala.');
-    show(e.caller_name,`<p id="phone-status" role="status">Pripájam…</p>
+    if (!(Date.parse(e.expires_at)>Date.now())) return finish(call,label('Call expired.','Platnosť hovoru vypršala.'));
+    show(e.caller_name,`<p id="phone-status" role="status">${label('Connecting…','Pripájam…')}</p>
       <video id="phone-camera" muted autoplay playsinline hidden></video>
-      <div class="phone-actions" id="phone-actions">${button('end','Ukončiť','phone-end')}</div>
+      <div class="phone-actions" id="phone-actions">${button('end',label('End call','Ukončiť'),'phone-end')}</div>
       <p id="phone-result" role="status"></p>`);
     try {
       const [LK,access] = await Promise.all([livekit(),
         request(`/call_token?call_id=${encodeURIComponent(e.call_id)}`,null,{signal:call.abort.signal})]);
       if (active!==call) return;
-      if (access.room!==e.room || access.person_id!==person) throw Error('Nesprávna miestnosť hovoru.');
+      if (access.room!==e.room || access.person_id!==person) throw Error(label('Incorrect room.','Nesprávna miestnosť hovoru.'));
       const room = call.room = new LK.Room();
       const playback = (allowed=room.canPlaybackAudio) => {
         if (active!==call) return;
         const play = panel.querySelector('[data-phone="play"]');
-        if (!allowed && !play) get('actions').insertAdjacentHTML('afterbegin',button('play','Zapnúť zvuk'));
+        if (!allowed && !play) get('actions').insertAdjacentHTML('afterbegin',button('play',label('Enable audio','Zapnúť zvuk')));
         if (allowed) play?.remove();
       };
       room.on(LK.RoomEvent.TrackSubscribed,track=>{
@@ -177,11 +178,11 @@
       room.on(LK.RoomEvent.TrackUnsubscribed,track=>detach(call,track));
       room.on(LK.RoomEvent.AudioPlaybackStatusChanged,playback);
       room.on(LK.RoomEvent.Disconnected,()=>{
-        if (call.connected) finish(call,'Hovor sa skončil.');
-        else finish(call,'Médiá sa nepripojili. Skontrolujte sieť a prístup k LiveKit.',true);
+        if (call.connected) finish(call,label('Call ended.','Hovor sa skončil.'));
+        else finish(call,label('Check your network and LiveKit access.','Médiá sa nepripojili. Skontrolujte sieť a prístup k LiveKit.'),true);
       });
-      room.on(LK.RoomEvent.Reconnecting,()=>{ if (active===call) set('status','Obnovujem spojenie…'); });
-      room.on(LK.RoomEvent.Reconnected,()=>{ if (active===call) set('status','Hovor prebieha'); });
+      room.on(LK.RoomEvent.Reconnecting,()=>{ if (active===call) set('status',label('Reconnecting…','Obnovujem spojenie…')); });
+      room.on(LK.RoomEvent.Reconnected,()=>{ if (active===call) set('status',label('In call','Hovor prebieha')); });
       await room.connect(access.url,access.token);
       if (active!==call) return room.disconnect(true);
       const microphone = await room.localParticipant.setMicrophoneEnabled(true);
@@ -189,9 +190,9 @@
         microphone?.track?.stop();
         return room.disconnect(true);
       }
-      get('actions').insertAdjacentHTML('afterbegin',button('mute','Stíšiť mikrofón'));
+      get('actions').insertAdjacentHTML('afterbegin',button('mute',label('Mute','Stíšiť mikrofón')));
       call.connected = true;
-      set('status','Hovor prebieha');
+      set('status',label('In call','Hovor prebieha'));
       playback();
       if (worker) {
         try {
@@ -209,7 +210,7 @@
         }
       }
     } catch (err) {
-      finish(call,err.status ? err.message : 'Hovor sa nepodarilo spojiť. Skontrolujte sieť a povolenie mikrofónu.',true);
+      finish(call,err.status ? err.message : label('Check your network and microphone permissions.','Hovor sa nepodarilo spojiť. Skontrolujte sieť a povolenie mikrofónu.'),true);
     }
   }
 
@@ -240,19 +241,21 @@
   function technicians(selected) {
     return data.technicians.map(t=>`<option value="${esc(t.id)}" ${selected===t.id?'selected':''}>${esc(t.name)} · ${esc(t.id)}</option>`).join('');
   }
-  window.phoneControls = () => `<section class="phone-tools panel" lang="sk">
-    ${data.calls_enabled ? button('manager','Zavolať manažérovi','phone-accept') : '<span>Hovory nie sú nakonfigurované.</span>'}
-    ${context?.state==='running'?'':button('sound','Zapnúť zvonenie')}
-    ${data.technicians.length ? `<select aria-label="Technik pre pozvánku">${technicians(selectedPeople.get(undefined))}</select>${button('invite','Vytvoriť pozvánku')}`:''}
+  window.phoneControls = () => !data.calls_enabled ?
+    '<section class="phone-tools panel muted">Calling is not configured on this server.</section>' :
+    `<section class="phone-tools panel">
+    ${button('manager','Call manager','phone-accept')}
+    ${context?.state==='running'?'':button('sound','Enable ringtone')}
+    ${data.technicians.length ? `<select aria-label="Technician to invite">${technicians(selectedPeople.get(undefined))}</select>${button('invite','Create invitation')}`:''}
     </section>`;
   window.phoneOrder = o => {
     if (!data.calls_enabled || !['approved','in_progress'].includes(o.status) || o.weather_stop) return '';
     const dispatch = o.status==='approved' && o.dispatch?.dispatch!=='accepted' && data.technicians.length;
     const field = o.technician_id && (data.demo || o.dispatch?.dispatch==='accepted');
     if (!dispatch && !field) return '';
-    return `<div class="phone-tools" data-order="${esc(o.id)}" lang="sk">
-      ${dispatch ? `<select aria-label="Technik pre dispečing">${technicians(o.dispatch?.next_technician_id || selectedPeople.get(o.id) || o.technician_id)}</select>${button('dispatch','Volať dispečing')}`:''}
-      ${field ? button('field',`Terénny hovor · ${esc(o.technician_id)}`):''}
+    return `<div class="phone-tools" data-order="${esc(o.id)}">
+      ${dispatch ? `<select aria-label="Technician to dispatch">${technicians(o.dispatch?.next_technician_id || selectedPeople.get(o.id) || o.technician_id)}</select>${button('dispatch','Dispatch call')}`:''}
+      ${field ? button('field',`Field call · ${esc(o.technician_id)}`):''}
     </div>`;
   };
 
@@ -261,37 +264,37 @@
     inviting = true;
     try {
       const access = await request('/worker_access',{person_id});
-      if (active) return notify('Zopakujte pozvanie po skončení hovoru.');
+      if (active) return notify('Try inviting again after the call.');
       const url = new URL('/worker.html',location.origin);
       url.searchParams.set('person',person_id);
       url.hash = new URLSearchParams({token:access.token}).toString();
-      show('Súkromná pozvánka',`<p id="phone-expiry"></p>
-        <input readonly aria-label="Odkaz pre technika" id="phone-link">
-        <div class="phone-actions">${button('dismiss','Zavrieť')}${button('copy','Kopírovať odkaz','phone-accept')}</div>`);
+      show('Private invitation',`<p id="phone-expiry"></p>
+        <input readonly aria-label="Technician link" id="phone-link">
+        <div class="phone-actions">${button('dismiss','Close')}${button('copy','Copy link','phone-accept')}</div>`);
       get('link').value = url.href;
-      set('expiry',`Iba pre ${person_id} · Platnosť do ${new Date(access.expires_at).toLocaleTimeString('sk-SK')}`);
+      set('expiry',`For ${person_id} only · Expires at ${new Date(access.expires_at).toLocaleTimeString()}`);
     } finally { inviting = false; }
   }
   async function start(kind,group) {
-    if (starting || active) return notify('Najprv ukončite aktuálny hovor.');
+    if (starting || active) return notify('End the current call first.');
     const work_order_id = group.dataset.order || null;
     const person_id = kind==='manager' ? 'MANAGER' : kind==='field' ?
       data.orders.find(o=>o.id===work_order_id)?.technician_id : group.querySelector('select').value;
-    if (!person_id) return notify('Vyberte technika.');
+    if (!person_id) return notify('Select a technician.');
     starting = true;
     try {
       const event = await request('/calls',{kind,person_id,work_order_id},
         {headers:{'Idempotency-Key':crypto.randomUUID()}});
       if (kind==='manager') {
-        if (!active && seen.has(event.call_id)) notify('Hovor už bol vybavený. Počkajte na vypršanie pozvánky.');
+        if (!active && seen.has(event.call_id)) notify('Call already handled. Wait for the invitation to expire.');
         window.phoneEvent({...event,type:'incoming_call'});
       }
-      else notify(`Volám · ${person_id}`);
+      else notify(`Calling · ${person_id}`);
     } finally { starting = false; }
   }
 
   function dismiss() {
-    if (active) finish(active,'Hovor sa skončil.');
+    if (active) finish(active,label('Call ended.','Hovor sa skončil.'));
     else { panel.close(); panel.replaceChildren(); }
   }
   panel.addEventListener('cancel',event=>{ event.preventDefault(); dismiss(); });
@@ -314,7 +317,7 @@
       if (action==='mute') {
         const local = call.room.localParticipant;
         await local.setMicrophoneEnabled(!local.isMicrophoneEnabled);
-        target.textContent = local.isMicrophoneEnabled ? 'Stíšiť mikrofón' : 'Zapnúť mikrofón';
+        target.textContent = local.isMicrophoneEnabled ? label('Mute','Stíšiť mikrofón') : label('Unmute','Zapnúť mikrofón');
       }
       if (action==='photo' && call?.event.kind==='field') await snapshot(call);
       if (!worker && action==='invite') await invite(group.querySelector('select').value);
@@ -322,13 +325,13 @@
       if (!worker && action==='copy') {
         get('link').select();
         await navigator.clipboard.writeText(get('link').value);
-        target.textContent = 'Skopírované';
+        target.textContent = 'Copied';
       }
     } catch (err) {
       if (err.name==='AbortError') return;
       if (call && active===call && get('result')) set('result',err.message);
       else if (worker) set('state',err.message);
-      else if (get('link')) set('expiry','Skopírujte označený odkaz ručne.');
+      else if (get('link')) set('expiry','Copy the selected link manually.');
       else notify(err.message);
     } finally { target.disabled = false; }
   });

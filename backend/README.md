@@ -74,7 +74,7 @@ worker. A lost job expires after 15 minutes without progress; previous data rema
    Reissuing a link revokes the previous one. The invitation lasts 30 minutes;
    `?person=TECH-01` alone grants no access. The manager answers in the office.
 4. A batch with new Grok defects rings the manager. For a rehearsal use
-   **Zavolať manažérovi**. Under **Work orders**, **Schváliť a odoslať** approves
+   **Call manager**. Under **Work orders**, **Approve and call** approves
    the proposal and rings the selected technician. Accepting a call is not
    acceptance of the job: the dispatcher records the decision via `/dispatch`.
 5. A field call publishes microphone and camera on acceptance. **Odoslať detail**
@@ -135,7 +135,10 @@ open a matching order to see **Supplier reference**. This does not change
 stock, purchase parts or send grid data to Olostep. No browser route triggers
 a scrape. Do not supply private URLs or secrets.
 
-Offline tests: `python -m unittest backend.test_field backend.test_dispatch backend.test_live backend.test_reports backend.test_olostep vision.test_vision vision.test_pipeline vision.test_operational`.
+Offline tests: `python -m unittest discover -s backend` and
+`python -m unittest vision.test_vision vision.test_pipeline vision.test_operational`.
+With a fresh operational server running locally and Playwright Chromium installed,
+run `python scripts/check_homepage.py` (set `ELO_TEST_PORT` if not using 8765).
 
 Optional homepage check: with the local server running, install Playwright in
 your development environment (`python -m pip install playwright`, then

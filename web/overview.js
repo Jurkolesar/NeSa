@@ -15,9 +15,9 @@ function intake() {
     <div class="intake-copy">
       <h2>${first ? 'Add your first tower' : 'Start your first inspection'}</h2>
       <p>${first ? 'Enter the tower location to pair inspection photos with local weather and plan repairs.'
-        : 'Drop drone photos here or choose files to inspect. Select the tower before starting analysis.'}</p>
+        : 'Drop drone photos or a video here, then select the tower before starting the inspection.'}</p>
       <button class="primary" data-action="${first ? 'add-tower' : 'upload'}">
-        ${icon(first ? 'plus' : 'upload',17)} ${first ? 'Add tower' : 'Upload photos'}
+        ${icon(first ? 'plus' : 'upload',17)} ${first ? 'Add tower' : 'Upload photos or video'}
       </button>
     </div>
   </section>`;
