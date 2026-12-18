@@ -131,6 +131,11 @@ dialog.wide .scenario+.network .map {min-height:clamp(310px,50vh,560px)}
 .photo-card {display:block;min-width:0}
 .picture {position:relative;background:#dce4ed;overflow:hidden;aspect-ratio:1.56}
 .picture img {width:100%;height:100%;display:block;object-fit:cover;transition:transform .25s ease}
+.field-mark,.field-source {color:#345ab4;font-size:13px;font-weight:560}
+.field-mark {display:flex;flex:none;align-items:center;justify-content:center;gap:5px;background:#e9f0ff}
+.picture .field-mark {height:100%;flex-direction:column;padding-top:25px}
+.order-main .field-mark,.risk-row .field-mark {width:46px;height:46px;border-radius:9px}
+.order-main .field-mark span,.risk-row .field-mark span {display:none}
 .photo-card:hover img {transform:scale(1.04)}
 .photo-id {position:absolute;left:12px;top:12px;gap:5px;background:#0f1a30bf;backdrop-filter:blur(5px);color:white;padding:5px 8px;font-size:11.5px;font-weight:550;line-height:1.2;border-radius:6px}
 .photo-id svg {width:14px;height:14px}
@@ -160,6 +165,16 @@ footer {padding:27px 0 32px;font-size:12px;flex-wrap:wrap}
 .empty strong {display:block;color:var(--ink);font-size:16px;margin-bottom:6px}
 .order-row,.event {display:grid;grid-template-columns:minmax(0,1fr) 180px 155px 115px;gap:12px;align-items:center;padding:16px 23px}
 .order-row+.order-row,.event {border-top:1px solid var(--line)}
+.dispatch {grid-column:1/-1;display:flex;flex-wrap:wrap;gap:7px 20px;color:#53637b;font-size:12px;overflow-wrap:anywhere}
+.dispatch b {color:var(--ink);margin-right:4px}
+.dispatch .exhausted {color:#b72d35;font-weight:600}
+.call-panel .dispatch {background:var(--subtle);padding:13px 23px}
+@media (max-width:650px) {
+  .dispatch {flex-direction:column}
+  .call-panel .dispatch {padding:12px 15px}
+  .picture .field-mark {font-size:11px;gap:2px}
+  .picture .field-mark svg {width:16px;height:16px}
+}
 .order-main {min-width:0;gap:14px}
 .deadline,.event time,.event b,.call-tip {font-size:13px;color:var(--muted)}
 .state {width:fit-content}

@@ -21,12 +21,16 @@ const time = value => new Date(value).toLocaleTimeString('en-GB');
 const tower = id => data.towers.find(t => t.id === id);
 const finding = id => data.findings.find(f => f.id === id);
 const orderFor = f => data.orders.find(o => o.id === f.id.replace('F-', 'WO-'));
-const photo = f => `<img loading="lazy" src="/photo/${f.id}" alt="${names[f.defect]} at ${f.tower_id}">`;
+const fieldFinding = f => f?.source === 'field_agent';
+const hasPhoto = f => !fieldFinding(f) && Boolean(f.image);
+const photo = f => hasPhoto(f) ? `<img loading="lazy" src="/photo/${f.id}" alt="${names[f.defect]} at ${f.tower_id}">`
+  : `<span class="field-mark" title="Field report">${icon('file-text',22)}<span>Field report</span></span>`;
 const needsReview = f => f.defect === 'unknown' || f.needs_review;
-const hasRisk = f => f.defect !== 'unknown' && f.risk_score > 0;
-const risk = f => !f || f.defect === 'unknown' ? 'Uninspected' : f.risk_score >= 75 ? 'Critical' : f.risk_score >= 55 ? 'High' : f.risk_score > 0 ? 'Medium' : 'Normal';
+const unassessed = f => f.defect === 'unknown' || (fieldFinding(f) && needsReview(f));
+const hasRisk = f => !unassessed(f) && f.risk_score > 0;
+const risk = f => !f || unassessed(f) ? 'Uninspected' : f.risk_score >= 75 ? 'Critical' : f.risk_score >= 55 ? 'High' : f.risk_score > 0 ? 'Medium' : 'Normal';
 const reviewBadge = '<span class="badge review">Review</span>';
-const badge = f => f.defect === 'unknown' ? reviewBadge : `<span class="badge ${risk(f)}">${risk(f)}</span>`;
+const badge = f => unassessed(f) ? reviewBadge : `<span class="badge ${risk(f)}">${risk(f)}</span>`;
 const mappingNotice = `<p class="muted">Towers are mock locations. A filename prefix like <code>T-001_</code> selects the tower; otherwise photos are assigned by batch position. Uploads query Open-Meteo for tower forecasts even without paid inference. The demo preset is offline.</p>`;
 const link = (to, text='View all') => `<a class="link" href="#${to}">${text} ${icon('arrow-right',16)}</a>`;
 const empty = (title, detail) => `<div class="empty"><strong>${title}</strong><p>${detail}</p></div>`;
@@ -73,7 +77,7 @@ async function refresh() {
 
 function stats() {
   const rows = [
-    ['images','Photos inspected',data.findings.length,'blue','inspections'],
+    ['images','Photos inspected',data.findings.filter(hasPhoto).length,'blue','inspections'],
     ['triangle-alert','Defects detected',ranked.filter(f => !['unknown','none'].includes(f.defect)).length,'red','inspections/defects'],
     ['eye','Needs review',ranked.filter(needsReview).length,'amber','inspections/review'],
     ['clipboard-list','Open work orders',data.orders.filter(o => o.status !== 'closed').length,'purple','orders/open']
@@ -85,13 +89,13 @@ function stats() {
 
 function impact() {
   const defects = ranked.filter(f => !['unknown','none'].includes(f.defect));
-  const triaged = ranked.filter(f => ['demo','grok'].includes(f.source) && f.confidence >= .6);
+  const triaged = ranked.filter(f => hasPhoto(f) && ['demo','grok'].includes(f.source) && f.confidence >= .6);
   const work = ranked.map(orderFor).filter(o => o && !['closed','false_alarm'].includes(o.status));
   const sections = new Set(work.map(o => tower(o.tower_id).section));
   const combined = work.length - sections.size;
   const total = work.reduce((sum,o)=>sum + 180 + (o.part ? 75 : 0),0);
   return `<details class="panel impact"><summary>Operational impact · ${data.mode==='demo'?'demo scenario':'current batch'} estimates</summary>
-    <p>${defects.filter(f=>risk(f)==='Critical').length} critical defects · ${ranked.filter(f=>f.needs_review).length} photos awaiting manual review</p>
+    <p>${defects.filter(f=>risk(f)==='Critical').length} critical defects · ${ranked.filter(f=>hasPhoto(f) && needsReview(f)).length} photos and ${ranked.filter(f=>fieldFinding(f) && needsReview(f)).length} field reports awaiting manual review</p>
     <p><b>${triaged.length*2} min</b> potential inspection time saved at 2 minutes per first-pass result ≥60% confidence. Excludes manual review and failed inspections.</p>
     <p><b>€${total.toLocaleString('en-GB')}</b> estimated repairs · ${work.length} open orders at 2 people × 2 hours × €45, plus €75 for each order with a listed part.</p>
     <p><b>${combined} potential outage consolidations · ${combined} crew-hours saved</b> if all open jobs in each of ${sections.size} line sections can share a visit, avoiding 30 minutes per person for a two-person crew. Scheduling and electrical feasibility are not checked.</p></details>`;
@@ -141,13 +145,13 @@ function mapPanel(test) {
 
 function risks() {
   const rows = ranked.filter(f => hasRisk(f) && orderFor(f)?.status !== 'closed');
-  const unassessed = ranked.filter(f => f.defect === 'unknown').length;
+  const awaiting = ranked.filter(unassessed).length;
   const top = rows.filter((f,i) => rows.findIndex(r => r.tower_id === f.tower_id) === i).slice(0,5);
   return `<section class="panel ranking"><div class="section-head"><h2>Risk ranking</h2>${link('inspections/risk')}</div>
     <div class="risk-list">${top.map(f => `<button class="risk-row" data-action="detail" data-id="${f.id}">
       ${photo(f)}<span class="row-info"><b>${names[f.defect]}</b><small>${f.tower_id} · ${tower(f.tower_id).name}</small></span>
-      ${badge(f)}${icon('chevron-right',16)}</button>`).join('') || (unassessed ? empty('Awaiting classification','Review unassessed photos before ranking risk.') : empty('No open risks','Check inspections for new findings.'))}</div>
-      ${unassessed ? `<div class="call-tip">${unassessed} unassessed ${link('inspections/review','Review photos')}</div>`:''}</section>`;
+      ${badge(f)}${icon('chevron-right',16)}</button>`).join('') || (awaiting ? empty('Awaiting classification','Review outstanding findings before ranking risk.') : empty('No open risks','Check inspections for new findings.'))}</div>
+      ${awaiting ? `<div class="call-tip">${awaiting} unassessed ${link('inspections/review','Review findings')}</div>`:''}</section>`;
 }
 
 function gallery(rows) {
@@ -156,7 +160,7 @@ function gallery(rows) {
       <div class="picture">${photo(f)}<span class="photo-id">${towerIcon}${f.tower_id}</span></div>
       <div class="caption"><b>${names[f.defect]}</b>
         ${needsReview(f) ? reviewBadge : badge(f)}</div>
-    </button>`).join('') || empty('No matching photos','Try another filter.')}</div>`;
+    </button>`).join('') || empty('No matching findings','Try another filter.')}</div>`;
 }
 
 function evaluation() {
@@ -190,14 +194,32 @@ function tabs(items) {
 
 function inspections() {
   let rows = data.findings;
+  if (filter === 'all') rows = rows.filter(hasPhoto);
+  if (filter === 'field') rows = rows.filter(fieldFinding);
   if (filter === 'risk') rows = ranked.filter(hasRisk);
   if (filter === 'defects') rows = rows.filter(f => !['unknown','none'].includes(f.defect));
-  if (filter === 'review') rows = rows.filter(needsReview);
-  return tabs({all:'All photos', defects:'Defects', review:'Needs review', risk:'Risk ranking'}) + evaluation() + gallery(rows);
+  if (filter === 'review') rows = rows.filter(needsReview).sort((a,b)=>fieldFinding(b)-fieldFinding(a));
+  return tabs({all:'All photos', field:'Field reports', defects:'Defects', review:'Needs review', risk:'Risk ranking'})
+    + (filter==='all' ? evaluation() : '') + gallery(rows);
 }
 
 function approval(o) {
   return o.status === 'pending' ? `<button class="primary compact" data-action="approve" data-id="${o.id}" ${data.running?'disabled':''}>${icon('check',16)} Approve</button>` : '';
+}
+
+function dispatchDetails(o) {
+  const {dispatch:d, outage, reservation, purchase_request:request} = o;
+  if (!d && !outage && !reservation && !request && o.status === 'pending') return '';
+  const exhausted = d && (d.dispatch === 'exhausted' || (d.dispatch === 'declined' && !d.next_technician_id));
+  const status = !d ? 'Not recorded' : exhausted ? 'Exhausted · Office handoff'
+    : d.dispatch === 'accepted' ? `Accepted · ${esc(d.technician_id)}`
+    : `${esc(d.technician_id)} declined · Next: ${esc(d.next_technician_id)}`;
+  return `<div class="dispatch">
+    <span><b>Dispatch</b> <span class="${exhausted?'exhausted':''}">${status}</span></span>
+    ${outage ? `<span><b>Outage booked</b> ${esc(outage.outage_id)} · ${stamp(outage.start)} · ${esc(outage.hours)} h</span>` : ''}
+    ${reservation ? `<span><b>${reservation.reserved?'Reserved':'Out of stock'}</b> ${esc(reservation.part)} · ${esc(reservation.stock_left)} left at request</span>` : ''}
+    ${request ? `<span><b>Purchase request</b> ${esc(request.request_id)} · ${esc(request.status)} · Not purchased</span>` : ''}
+  </div>`;
 }
 
 function orders() {
@@ -211,7 +233,8 @@ function orders() {
         <button class="order-main" data-action="${f?'detail':'tower'}" data-id="${f?.id || o.tower_id}">
         ${f ? photo(f) : towerIcon}<span class="row-info"><b>${names[o.defect]}</b><small>${o.id} · ${o.tower_id} · ${tower(o.tower_id).name}</small></span></button>
         <span class="deadline">Fix by ${date(o.fix_by)}</span><span class="state ${o.status}">${statuses[o.status]}</span>
-        <div>${approval(o) || link(`calls/${o.id}`,o.weather_stop?'Weather stop':'Call details')}</div></div>`;
+        <div>${approval(o) || link(`calls/${o.id}`,o.weather_stop?'Weather stop':'Call details')}</div>
+        ${dispatchDetails(o)}</div>`;
     }).join('') || empty('No work orders here','Reviewed defects create pending orders.')}</section>`;
 }
 
@@ -236,6 +259,7 @@ function callPanel(o) {
   });
   return `<article class="panel call-panel"><div class="section-head">
     <h2>${icon('phone-call')} ${o.id} · ${names[o.defect]}</h2><span class="state ${o.status}">${statuses[o.status]}</span></div>
+    ${dispatchDetails(o)}
     <div class="evidence report-body">
     <div><h3>${esc(tech?.name || o.technician_id)}${o.channel ? ` · ${o.channel==='field'?'Mazed':'Simulation'}`:''}</h3>${o.tower_id} · ${esc(tower(o.tower_id).name)}
       <p class="muted">Office approval · ${stamp(o.approved_at)}</p>
@@ -282,7 +306,7 @@ function reports() {
     <div class="report-body">
     <b>${esc(r.technician)} · ${esc(r.tower_id)} · ${esc(r.tower_name)}</b>
     <p>${esc(r.finding_id)} · ${names[r.defect]} · Severity ${esc(r.severity)}/5</p>
-    <p class="muted">${stamp(r.generated_at)} · ${r.source==='grok'?'Grok summary':'Local summary'} · Verify against the tool log</p>
+    <p class="muted">${stamp(r.generated_at)} · ${fieldFinding(finding(r.finding_id))?'Field-reported finding':r.source==='grok'?'Grok summary':'Local summary'} · Verify against the tool log</p>
     <p>${esc(r.summary)}</p>
     <div class="evidence"><div>
     <h3>Office approval</h3>${stamp(r.approved_at)}
@@ -298,7 +322,7 @@ function reports() {
     <h3>Unresolved</h3>${recorded(r.unresolved || [])}
     <div class="actions"><button class="secondary compact" data-action="print">Print report</button>
     <a class="primary compact" href="/reports/${encodeURIComponent(r.work_order_id)}.pdf" download>Download PDF</a></div></div></article>`).join('')
-    || `<div class="panel">${empty('No repair reports yet','A technician’s call transcript generates a report here.')}</div>`}</div>${evaluation()}`;
+    || `<div class="panel">${empty('No repair reports yet','A technician’s call transcript generates a report here.')}</div>`}</div>${filter==='all' && !rows.some(r=>fieldFinding(finding(r.finding_id))) ? evaluation() : ''}`;
 }
 
 function render() {
@@ -321,10 +345,11 @@ function render() {
     <b>${esc((p?.stage || 'Starting').replaceAll('_',' '))}</b> · ${p?.stage==='ranking' ? 'Checking forecasts' : esc(p?.message || 'Inspecting photos…')}
     ${data.running && p?.total ? ` · ${p.completed}/${p.total}<progress aria-label="Photos processed" max="${p.total}" value="${p.completed}"></progress>`:''}</div>` : '';
   const warning = `<aside class="notice">${icon('triangle-alert',16)} Simulation only. Not authorization for field work or electrical switching.</aside>`;
+  const photos = data.findings.filter(hasPhoto);
   main.innerHTML = lead + progress + (home ? `${stats()}
     <div class="overview">${mapPanel()}${risks()}</div>
-    <div class="photos-head"><h2>Inspection photos</h2>${link('inspections',`View all ${data.findings.length}`)}</div>
-    ${gallery(data.findings.slice(0,5))}${evaluation()}${impact()}` : warning + {inspections,orders,calls,reports}[page]());
+    <div class="photos-head"><h2>Inspection photos</h2>${link('inspections',`View all ${photos.length}`)}</div>
+    ${gallery(photos.slice(0,5))}${evaluation()}${impact()}` : warning + {inspections,orders,calls,reports}[page]());
   centerMap(main);
 }
 
@@ -379,12 +404,13 @@ function detail(f) {
   const tech = o && data.technicians.find(a => a.id === o.technician_id);
   const note = data.part_notes?.[o?.part];
   modal(`${f.tower_id} · ${t.name}`,`<div class="detail">
-    ${unknown ? photo(f) : inspectionPhoto(f)}<div class="detail-body"><div class="detail-title"><h2>${names[f.defect]}</h2>${badge(f)}</div>
+    ${fieldFinding(f) ? '' : unknown ? photo(f) : inspectionPhoto(f)}<div class="detail-body"><div class="detail-title"><h2>${names[f.defect]}</h2>${badge(f)}</div>
+    ${fieldFinding(f) ? `<p class="field-source">${icon('file-text',16)} Field report · ${esc(f.id)} · Severity ${esc(f.severity)} of 5</p>`:''}
     <p>${esc(f.reason)}</p>
-    ${unknown ? '' : `<p class="muted">${['demo','grok'].includes(f.source) ? `${f.source === 'demo' ? 'Sample' : 'Grok'} confidence · ${Math.round(f.confidence*100)}%` : 'No model result'} &nbsp; / &nbsp; Severity ${f.severity} of 5</p>`}
+    ${unknown || fieldFinding(f) ? '' : `<p class="muted">${['demo','grok'].includes(f.source) ? `${f.source === 'demo' ? 'Sample' : 'Grok'} confidence · ${Math.round(f.confidence*100)}%` : 'No model result'} &nbsp; / &nbsp; Severity ${f.severity} of 5</p>`}
     ${hasRisk(f) ? `<h3>${f.needs_review ? 'Review' : 'Fix'} by ${date(f.fix_by)} · Risk ${f.risk_score}/100</h3><p>${esc(f.risk_reason)}. Heuristic only.</p>` : ''}
-    <p>${icon('wind',16)} ${w.gusts == null ? 'Forecast unavailable' : `${w.temperature} °C · ${w.humidity}% humidity · ${w.next_hour_gusts} km/h gusts (${w.source})`}</p>
-    ${mappingNotice}
+    <p>${icon('wind',16)} ${w?.gusts == null ? 'Forecast unavailable' : `${w.temperature} °C · ${w.humidity}% humidity · ${w.next_hour_gusts} km/h gusts (${w.source})`}</p>
+    ${fieldFinding(f) ? '' : mappingNotice}
     ${needsReview(f) ? `<form id="review" data-id="${f.id}" autocomplete="off"><h3>Human review required</h3>
       <label>Finding<select name="defect" required><option value="">Choose a classification</option>
       ${Object.entries(names).filter(([key])=>key!=='unknown').map(([key,name])=>`<option value="${key}">${name}</option>`).join('')}</select></label>
@@ -419,7 +445,7 @@ function showTower(id) {
   const t = tower(id);
   modal(`${t.id} · ${t.name}`,`<div class="detail-body"><p>${t.section} section · ${t.age} years old · ${t.lat}° N, ${t.lon}° E</p>
     <h3>Repair history</h3>${t.history.map(h=>`<p>${date(h.date)} · ${esc(h.repair)}</p>`).join('')}
-    <h3>Inspection photos</h3>${gallery(ranked.filter(f => f.tower_id === id))}</div>`);
+    <h3>Inspection findings</h3>${gallery(ranked.filter(f => f.tower_id === id))}</div>`);
 }
 
 function upload() {
