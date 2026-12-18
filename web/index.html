@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b0b0c">
-  <title>GridMind — From drone inspections to scheduled repairs</title>
-  <meta name="description" content="Explore how GridMind inspects power lines, prioritizes repairs and negotiates an outage window by phone. Interactive GridMind hackathon demo.">
+  <meta name="theme-color" content="#080c12">
+  <title>Elostirion — Power grid intelligence</title>
+  <meta name="description" content="Explore how Elostirion inspects power lines, prioritizes repairs and negotiates an outage window by phone.">
   <link rel="icon" href="/assets/grid.svg">
   <link rel="preload" href="/assets/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/home.css">
@@ -22,14 +22,13 @@
     <symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/></symbol>
   </svg>
   <header>
-    <a class="brand" href="#top"><img src="/assets/grid.svg" alt="">GridMind</a>
+    <a class="brand" href="#top"><img src="/assets/grid.svg" alt="">Elostirion</a>
     <nav aria-label="Main" id="navigation">
       <a href="#workflow">How it works</a>
       <a href="#voice">Voice agent</a>
       <a href="#faq">FAQ</a>
-      <a href="https://github.com/Jurkolesar/NeSa" target="_blank" rel="noopener">GitHub <svg><use href="#out"/></svg></a>
     </nav>
-    <a class="btn office" href="/office.html">Open dashboard <svg><use href="#out"/></svg></a>
+    <a class="btn office" href="/office.html"><span><span class="verb">Open </span>Dashboard</span> <svg><use href="#out"/></svg></a>
     <button id="menu" aria-label="Toggle navigation" aria-controls="navigation" aria-expanded="false"><span></span><span></span></button>
   </header>
   <main>
@@ -39,15 +38,22 @@
         <canvas id="signals"></canvas>
       </div>
       <div class="intro">
-        <p class="eyebrow"><span class="dot"></span>Grok Build Hackathon <span class="slash">/</span> Vienna</p>
-        <h1 id="title">GridMind</h1>
-        <p class="tagline">Drone photos in, repairs scheduled out.</p>
-        <p class="description">An AI agent that inspects power lines, ranks risk, and negotiates outage windows by phone.</p>
+        <p class="eyebrow">Power grid intelligence</p>
+        <h1 id="title">Elostirion</h1>
+        <p class="description">From drone imagery to scheduled repairs.<br>AI spots defects, ranks risk and calls crews.</p>
         <div class="actions">
-          <a class="btn primary" href="#demo"><svg><use href="#play"/></svg>Run demo</a>
+          <a class="btn primary" href="#workflow"><svg><use href="#play"/></svg>Run demo</a>
           <a class="btn secondary" href="#voice" id="listen"><svg><use href="#audio"/></svg>Hear a call</a>
         </div>
       </div>
+      <a class="probe" data-sample="0" href="#workflow" aria-label="Inspect T-001, broken insulator">
+        <span>T-001 <svg><use href="#out"/></svg></span>
+        <small><img src="/samples/insplad-glass-missing-cap.jpg" alt="">Broken insulator</small>
+      </a>
+      <a class="probe" data-sample="1" href="#workflow" aria-label="Inspect T-004, shackle corrosion">
+        <span>T-004 <svg><use href="#out"/></svg></span>
+        <small><img src="/samples/insplad-shackle-rust.jpg" alt="">Shackle corrosion</small>
+      </a>
       <div class="horizon">
         <button id="motion" aria-label="Pause animation"><svg><use href="#pause"/></svg><span>Pause animation</span></button>
         <a href="#workflow" aria-label="Scroll to how it works"><svg><use href="#down"/></svg></a>
@@ -57,7 +63,7 @@
 
     <section class="block" id="workflow" aria-labelledby="workflow-title">
       <p class="eyebrow">01 &nbsp;/&nbsp; Interactive demo</p>
-      <h2 id="workflow-title">How it works</h2>
+      <h2 id="workflow-title">How it works<span>.</span></h2>
       <div class="columns">
         <div class="steps">
           <button aria-expanded="true" aria-controls="inspect"><span>01</span>Inspect the photo</button>
@@ -65,7 +71,7 @@
           <button aria-expanded="false" aria-controls="rank"><span>02</span>Rank the risk</button>
           <p>Tower age, repair history and weather change the priority. Adjust the gust forecast to see the effect.</p>
           <button aria-expanded="false" aria-controls="plan"><span>03</span>Plan the repair</button>
-          <p>GridMind groups nearby jobs into a single outage and prepares the crew, parts list and work pack.</p>
+          <p>See how two West line jobs can share an outage window, a crew and a work pack.</p>
           <a class="next" href="#voice">Continue to the dispatcher call <svg><use href="#down"/></svg></a>
         </div>
         <div class="console" id="demo">
@@ -90,6 +96,7 @@
             <p id="breakdown"></p>
             <label for="gust">Peak wind gust <b id="speed"></b></label>
             <input type="range" min="10" max="100" value="57" id="gust">
+            <p id="wind-alert" role="status"></p>
             <button class="btn primary" id="to-plan">View repair plan →</button>
           </div>
           <div class="readout" id="plan" hidden>
@@ -115,24 +122,24 @@
       <div class="columns">
         <div>
           <h2 id="voice-title">When Tuesday doesn’t work.</h2>
-          <p class="copy">Listen as the dispatcher turns down the first slot. GridMind asks for an alternative and brings it back to you for approval.</p>
-          <p class="note">Scripted audio simulation for the Mazed challenge. No live call or real booking.</p>
+          <p class="copy">The dispatcher turns down the first slot. Hear the voice agent negotiate another window and bring it back for approval.</p>
+          <p class="note">Scripted demo using the original GridMind call sign. No live call or real booking.</p>
           <div id="booking" aria-live="polite">
             <h3>Thursday · 07:00–11:00</h3>
             <p>West line · T-001 and T-004 · Crew West 01</p>
             <button id="approve" class="btn primary">Approve demo booking</button>
-            <a class="btn primary" id="download" download="GridMind-West-demo.txt" hidden>Save work pack ↓</a>
+            <a class="btn primary" id="download" download="Elostirion-West-demo.txt" hidden>Save work pack ↓</a>
             <button id="reset" class="btn secondary" hidden>Reset demo</button>
           </div>
         </div>
         <div class="console readout">
-          <audio id="recording" preload="metadata" src="/assets/dispatcher.mp3"></audio>
+          <audio id="recording" preload="none" src="/assets/dispatcher.mp3"></audio>
           <div class="player">
             <button class="btn primary" id="toggle" aria-label="Play call"><svg><use href="#play"/></svg></button>
             <div class="waveform">
               <input id="wave" type="range" min="0" max="100" value="0" step=".1" aria-label="Call playback position">
             </div>
-            <span id="duration"></span>
+            <span id="duration">0:18</span>
           </div>
           <p id="audio-error" role="status" hidden>Audio unavailable. Read the call transcript below.</p>
           <div class="transcript">
@@ -147,7 +154,7 @@
     <section class="block" id="faq" aria-labelledby="faq-title">
       <p class="eyebrow">03 &nbsp;/&nbsp; Project FAQ</p>
       <h2 id="faq-title">Questions</h2>
-      <details><summary>What happens after detection?</summary><p>GridMind turns a list of defects into work orders. In the <a href="/office.html">Elostirion operations dashboard</a>, office staff can inspect each finding, approve an order and follow a simulated field call through to its repair report. Hosted dashboards require office sign-in.</p></details>
+      <details><summary>What happens after detection?</summary><p>In the <a href="/office.html">Elostirion operations dashboard</a>, office staff can inspect each finding, approve an order and follow a field call through to its repair report. Hosted dashboards require office sign-in.</p></details>
       <details><summary>Where does a person step in?</summary><p>Predictions below 60% confidence go to human review. The office must approve work orders before a technician can log work. In this scheduling demo, only you can approve the proposed outage.</p></details>
       <details><summary>Which parts are live?</summary><p>With the services configured, the dashboard uses Grok for vision, Open-Meteo for forecasts and Mazed for technician calls. Mazed can log checks and findings during a call. Dispatcher negotiation and scheduling on this page are a simulation, separate from dashboard data.</p></details>
       <details><summary>How is accuracy measured?</summary><p>Of the 30 <a href="/samples/CREDITS.txt">InsPLAD images</a>, 25 have component condition labels. After a model run, the dashboard compares original predictions with labels and counts detected defects and false alarms. Offline examples don’t count as measured results.</p></details>
@@ -155,8 +162,9 @@
     </section>
   </main>
   <footer>
-    <a class="brand" href="#top"><img src="/assets/grid.svg" alt="">GridMind</a>
+    <a class="brand" href="#top"><img src="/assets/grid.svg" alt="">Elostirion</a>
     <span>Chemistry &amp; Engineering · Grok Build Hackathon Vienna</span>
+    <a href="https://github.com/Jurkolesar/NeSa" target="_blank" rel="noopener">GitHub ↗</a>
     <a href="/assets/credits.txt">Credits</a>
     <a href="#top">Back to top ↑</a>
   </footer>

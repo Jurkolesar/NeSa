@@ -20,24 +20,24 @@ h3 {font-size:15px;letter-spacing:-.015em}
 small,.muted,.meta,footer {color:var(--muted);font-size:13px}
 .icon {flex:none;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
 .wrap {width:min(1392px,92%);margin:auto}
-header {background:white;border-bottom:1px solid var(--line)}
+header {background:#080c12;color:#faf9f6;border-bottom:1px solid #232932}
 .bar,.brand,nav,nav a,.account,#connection,.lead,.meta,.primary,.secondary,.link,.section-head,.stat,.photos-head,.caption,.photo-id,.detail-title,.actions,.order-main,.evaluation,.call-tip,footer {display:flex;align-items:center}
 .bar {height:74px;justify-content:space-between;gap:22px}
-.brand {font-size:23px;font-weight:750;letter-spacing:-1px;gap:8px}
-.brand img {width:35px;height:35px}
+.brand {font-size:23px;font-weight:620;letter-spacing:-.055em;gap:11px}
+.brand img {width:30px;height:30px}
 nav {height:100%;gap:clamp(20px,2.55vw,42px)}
 nav small {display:none;color:inherit;font:inherit}
 .lead .primary span {margin-left:-5px}
 .running svg {animation:spin 1s linear infinite}
 @keyframes spin {to {transform:rotate(360deg)}}
-nav a {position:relative;height:100%;gap:8px;white-space:nowrap;color:#59677d;font-weight:530;letter-spacing:-.012em}
-nav a[aria-current],nav a:hover {color:var(--blue)}
-nav a[aria-current]::after {content:"";position:absolute;bottom:-1px;left:-2px;right:-2px;height:3px;background:var(--blue);border-radius:4px 4px 0 0}
+nav a {position:relative;height:100%;gap:8px;white-space:nowrap;color:#bac4d0;font-weight:530;letter-spacing:-.012em}
+nav a[aria-current],nav a:hover {color:white}
+nav a[aria-current]::after {content:"";position:absolute;bottom:-1px;left:-2px;right:-2px;height:3px;background:#ff783e;border-radius:4px 4px 0 0}
 .account {gap:22px}
-#connection {gap:9px;font-weight:550;font-size:13px;padding-right:22px;border-right:1px solid var(--line);height:25px}
-#connection::before {content:"";width:8px;height:8px;background:#faa833;box-shadow:0 0 0 4px #fff6df;border-radius:50%}
-#connection.online::before {background:#13b67d;box-shadow:0 0 0 4px #e1f8ef}
-.avatar {background:#e5edff;color:#2d56ba;display:grid;place-items:center;width:36px;height:36px;font-weight:650;border-radius:50%;font-size:13px}
+#connection {gap:9px;font-weight:550;font-size:13px;padding-right:22px;border-right:1px solid #ffffff30;height:25px}
+#connection::before {content:"";width:8px;height:8px;background:#faa833;box-shadow:0 0 0 4px #faa83324;border-radius:50%}
+#connection.online::before {background:#38dba4;box-shadow:0 0 0 4px #38dba429}
+.avatar {background:#30353d;color:white;display:grid;place-items:center;width:36px;height:36px;font-weight:650;border-radius:50%;font-size:13px}
 main {min-height:calc(100vh - 175px);padding-top:32px}
 .lead,.photos-head,footer,.caption,.detail-title,.call-tip {justify-content:space-between;gap:14px}
 .lead {margin-bottom:25px}
@@ -48,6 +48,8 @@ main {min-height:calc(100vh - 175px);padding-top:32px}
 .primary,.secondary {min-height:42px;padding:0 17px;white-space:nowrap}
 .primary {background:var(--blue);color:white;box-shadow:0 2px 3px #063b9b1a,inset 0 0 0 1px #1549c04d}
 .primary:hover {background:#114bd9}
+.lead .primary {background:#ff783e;color:#160d08;box-shadow:none;border-radius:32px}
+.lead .primary:hover {background:#ff915e}
 .secondary {border:1px solid var(--line);background:white}
 .compact {min-height:34px;font-size:13px;padding:0 13px;gap:6px}
 .panel {border:1px solid var(--line);border-radius:15px;background:white;box-shadow:0 2px 4px #20304a04,0 1px 2px #20304a03;overflow:hidden}
