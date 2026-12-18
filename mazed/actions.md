@@ -14,7 +14,7 @@ Path parameters go in the URL, not the JSON body.
 
 - Method: GET
 - URL: `{BASE}/work_order/{id}`
-- Parameters: `id` (string). Demo value `WO-001`.
+- Parameters: `id` (string). Use the work order id from the call metadata.
 - Waiting line: "Checking that now."
 - Returns id, tower_id, defect, severity, procedure_id, technician_id, part, fix_by, status.
 
@@ -22,7 +22,7 @@ Path parameters go in the URL, not the JSON body.
 
 - Method: GET
 - URL: `{BASE}/tower/{id}`
-- Parameters: `id` (string). Demo value `T-001`.
+- Parameters: `id` (string). Use the tower id returned on the work order.
 - Waiting line: "Checking that now."
 - Returns name, lat, lon, age, section, and history.
 
