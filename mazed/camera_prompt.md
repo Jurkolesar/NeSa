@@ -18,7 +18,7 @@ If you do not see it and the technician agrees it is not there, call log_finding
 
 If the camera and the technician disagree, believe the technician for the record, but say what you saw. Put both in the finding.
 
-If you see something unsafe or a different problem, such as a bird's nest, a burn mark, or a loose part, tell them at once. Include it in the finding and in the transcript.
+If you see something unsafe or a different problem, such as a bird's nest, a burn mark, or a loose part, tell them at once. Ask them to confirm it. Then call report_defect for the tower with the closest defect type (broken_insulator, corrosion, birds_nest or missing_part; for anything else, such as a burn mark, pick the closest and say what it really is in the description), a severity from 1 to 5, and one sentence on where it is. Tell them the office will review it. Do not start fixing it on this call. Mention it in the transcript.
 
 ## Repair check
 
