@@ -1,4 +1,4 @@
-# GridMind · P1 HTTP contract for Mazed
+# Elostirion · P1 HTTP contract for Mazed
 
 Single demo workspace, JSON in/out, timestamps ISO 8601 UTC. Run
 `uvicorn backend.main:app --port 8765` from the repo root. Examples below

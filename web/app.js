@@ -187,7 +187,7 @@ function render() {
   filter = selected || 'all';
   const home = page === 'overview';
   const title = home ? 'Operations overview' : pages[page][1];
-  document.title = `${title} · GridMind`;
+  document.title = `${title} · Elostirion`;
   $('nav').innerHTML = Object.entries(pages).map(([id,[symbol,name]]) =>
     `<a href="#${id}" aria-label="${name}" ${id === page?'aria-current="page"':''}>${icon(symbol,17)}<span>${name}</span><small>${({orders:'Orders',calls:'Calls'})[id] || name}</small></a>`).join('');
   const lead = `<div class="lead"><div><h1>${title}</h1>

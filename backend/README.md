@@ -1,4 +1,4 @@
-# GridMind office demo
+# Elostirion office demo
 
 Run from the repository root, Python 3.11:
 

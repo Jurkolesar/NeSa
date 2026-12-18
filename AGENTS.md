@@ -1,4 +1,4 @@
-# GridMind agent rules
+# Elostirion agent rules
 
 Hackathon ends 18:00. Two Grok Build agents work in this repo at the same time.
 

@@ -1,4 +1,4 @@
-"""Single-worker FastAPI service for the GridMind demo."""
+"""Single-worker FastAPI service for the Elostirion demo."""
 
 import asyncio
 import base64
@@ -43,7 +43,7 @@ orders = work_orders(batch["findings"])
 logs = session.get("logs", {})
 events = session.get("events", [])
 running = False
-app = FastAPI(title="GridMind · Field tools")
+app = FastAPI(title="Elostirion · Field tools")
 
 
 def restore():

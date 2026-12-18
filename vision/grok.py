@@ -55,7 +55,7 @@ def complete_json(
         "messages": [{"role": "system", "content": _GUARD}, {"role": "user", "content": content}],
         "response_format": {
             "type": "json_schema",
-            "json_schema": {"name": "gridmind_result", "strict": True, "schema": schema},
+            "json_schema": {"name": "elostirion_result", "strict": True, "schema": schema},
         },
     }
     for attempt in range(2):

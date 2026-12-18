@@ -1,4 +1,4 @@
-"""Run from the NeSa root: python scripts/run_pipeline.py [--demo | --sample]."""
+"""Run from the Elostirion project root: python scripts/run_pipeline.py [--demo | --sample]."""
 
 import argparse
 import json

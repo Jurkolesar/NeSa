@@ -1,1 +1,1 @@
-"""GridMind photo inspection and weather-aware triage."""
+"""Elostirion photo inspection and weather-aware triage."""
