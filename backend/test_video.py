@@ -60,7 +60,7 @@ class VideoTest(unittest.TestCase):
 
     def test_short_operational_webm_without_paid_opt_in(self):
         app.state.store = Store(self.folder, url="", demo=False)
-        tower = dict(id="Hill", lat=45, lon=15, name="Hill", section="South")
+        tower = {"id": "Hill", "lat": 45, "lon": 15, "name": "Hill", "section": "South"}
         self.client.post("/resources/towers", json=tower).raise_for_status()
         body = {"tower_id": "Hill", "video": self.clip(2.25, "webm")}
         self.client.post("/pipeline", json=body).raise_for_status()

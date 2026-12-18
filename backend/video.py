@@ -50,8 +50,8 @@ def extract_frames(video, folder, limit):
         "-threads", "1", "-filter_threads", "1", "-max_streams", "16",
         "-protocol_whitelist", "fd", "-f", demuxer, "-i", "fd:",
         "-map", "0:V:0", "-an", "-sn", "-dn", "-map_metadata", "-1",
-        "-vf", "setpts=PTS-STARTPTS,fps=1:start_time=0:round=up,"
-        "scale='min(1280,iw)':'min(1280,ih)':force_original_aspect_ratio=decrease",
+        "-vf", ("setpts=PTS-STARTPTS,fps=1:start_time=0:round=up,"
+        "scale='min(1280,iw)':'min(1280,ih)':force_original_aspect_ratio=decrease"),
         "-frames:v", "30", "-threads", "1", "-q:v", "3", "-start_number", "0", "%02d.jpg",
     ]
     if not _decoder.acquire(blocking=False):
