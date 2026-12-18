@@ -1,0 +1,102 @@
+InsPLAD inspection photographs
+
+André Luiz Vieira-e-Silva, Heitor Felix, Francisco Simões and Veronica Teichrieb (2023), “InsPLAD: A Dataset and Benchmark for Power Line Asset Inspection in UAV Images”, Mendeley Data, v1. https://doi.org/10.17632/5n3fjgvfyz.1
+Dataset: https://data.mendeley.com/datasets/5n3fjgvfyz/1 — CC BY-NC 3.0 Unported https://creativecommons.org/licenses/by-nc/3.0/
+Project: https://andreluizbvs.github.io/InsPLAD/ — the authors’ project page lists CC BY-NC-SA 4.0 https://creativecommons.org/licenses/by-nc-sa/4.0/
+Images and labels via Voxel51’s conversion of InsPLAD: https://huggingface.co/datasets/Voxel51/InsPLAD
+Labels: https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/samples.json
+
+For noncommercial use only. These excerpts are resized where necessary and JPEG-recompressed; no new markings or reconstruction. Preserve credit and notices; share adaptations under CC BY-NC-SA 4.0 per the project page. Seek the authors’ permission for commercial or uncertain use. No endorsement implied.
+
+Fault labels are for the cropped component only, from InsPLAD-fault validation samples via the mirror. Detection images have asset labels and boxes only; their condition is unknown. Neither provides risk, location or severity. The following URLs identify the exact source files.
+
+insplad-glass-missing-cap.jpg — Gaps in the right-hand string of blue-green glass discs. glass-insulator: missing_cap.
+https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_11/Fotos%2021-10-2020_DJI_0537_cadeia_isolador_vidro_1615.jpg
+
+insplad-shackle-rust.jpg — Rust on a Y-shaped upper fitting against soft green foliage. polymer-insulator-upper-shackle: rust.
+https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_14/01-06-2021_DJI_0335_100.jpg
+
+insplad-grip-bird-nest.jpg — Twigs clustered at the top left of a cable grip against blue sky. vari-grip: bird_nest.
+https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_15/11-06-2021_DJI_0096_3.jpg
+
+insplad-suspension-rust.jpg — Corroded link above a wire clamp with fields behind it. lightning-rod-suspension: rust.
+https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_12/08-06-2021_DJI_0320_396.jpg
+
+insplad-grip-rust.jpg — Oxidized U-shaped grip above a distant hillside. vari-grip: rust.
+https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_15/15-06-2021_DJI_0118_741.jpg
+
+insplad-yoke-rust.jpg — Long rusted vertical link and bundled conductor above forest. yoke-suspension: rust.
+https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_22/01-06-2021_DJI_0352_107.jpg
+
+insplad-glass-good.jpg — Vertical stack of translucent glass insulator discs. glass-insulator: good.
+https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_11/Fotos%2025-11-2020_DJI_0363_cadeia_isolador_vidro_1703.jpg
+
+insplad-suspension-good.jpg — Dark suspension fitting and cable below steelwork. lightning-rod-suspension: good.
+https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_12/Fotos%2009-12-2020_DJI_0193_suspensao_para_raio_140.jpg
+
+insplad-grip-good.jpg — Slanted cable grip against a pale blue background. vari-grip: good.
+https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_15/Fotos%2023-11-2020_DJI_0143_vari_grip_784.jpg
+
+insplad-yoke-good.jpg — Silver suspension linkage above twisted conductor strands. yoke-suspension: good.
+https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_18/Fotos%2003-12-2020_DJI_0453_amarra_balancim_741.jpg
+
+insplad-glass-missing-cap-wide.jpg — Glass string crossing above a forest and multiple power lines. glass-insulator: missing_cap.
+https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_11/Fotos%2003-12-2020_DJI_0326_cadeia_isolador_vidro_878.jpg
+
+insplad-tower-water.jpg — Lattice tower and bundled conductors beside water. polymer insulator: condition unknown.
+https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_0/327-2_DJI_0018.jpg
+
+insplad-yoke-water.jpg — View down over a triangular yoke, power lines and shoreline. yoke: condition unknown.
+https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_0/327-2_DJI_0006.jpg
+
+insplad-glass-forest.jpg — Insulator hardware and protective ring above forest. glass insulator big shackle: condition unknown.
+https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_8/267-2_DJI_0411.jpg
+
+insplad-tower-peak.jpg — Steel tower peak and shield-wire hardware over grass. lightning rod shackle: condition unknown.
+https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_1/266-2_DJI_0480.jpg
+
+insplad-conductors.jpg — Paired conductor suspension fittings above scrubland. yoke suspension: condition unknown.
+https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_0/282-3_DJI_0129.jpg
+
+insplad-glass-good-water.jpg — Long insulator string against a distant body of water and hills. glass-insulator: good.
+https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_11/Fotos%2030-11-2020_DJI_0370_cadeia_isolador_vidro_2711.jpg
+
+insplad-glass-good-brush.jpg — Reflective glass discs over green and brown scrub. glass-insulator: good.
+https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_11/Fotos%2027-11-2020_DJI_0151_cadeia_isolador_vidro_2545.jpg
+
+insplad-glass-good-link.jpg — Pale glass discs above a metal connection against green foliage. glass-insulator: good.
+https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_11/Fotos%2003-12-2020_DJI_0035_cadeia_isolador_vidro_1048.jpg
+
+insplad-suspension-good-side.jpg — Side view of a suspension clamp under a steel plate. lightning-rod-suspension: good.
+https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_12/Fotos%2004-12-2020_DJI_0837_suspensao_para_raio_83.jpg
+
+insplad-suspension-good-frame.jpg — Front view of a suspension link and conductor inside a steel frame. lightning-rod-suspension: good.
+https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_12/Fotos%2023-11-2020_DJI_0020_suspensao_para_raio_612.jpg
+
+insplad-shackle-good-sky.jpg — Insulator connection silhouetted against cloudy sky. polymer-insulator-upper-shackle: good.
+https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_14/Fotos%2020-10-2020_DJI_0229_manilha_isolador_superior_1296.jpg
+
+insplad-shackle-good-green.jpg — Upper shackle and insulator cap over low vegetation. polymer-insulator-upper-shackle: good.
+https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_14/Fotos%2027-11-2020_DJI_0545_manilha_isolador_superior_1563.jpg
+
+insplad-shackle-good-angle.jpg — Oblique view of a shackle and insulator over dry ground. polymer-insulator-upper-shackle: good.
+https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_14/Fotos%2014-12-2020_DJI_0571_manilha_isolador_superior_957.jpg
+
+insplad-grip-good-sky.jpg — Diagonal cable grip in silhouette against blue sky. vari-grip: good.
+https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_15/Fotos%2023-11-2020_DJI_0242_vari_grip_772.jpg
+
+insplad-grip-good-hillside.jpg — Vertical grip and paired threaded ends over a hillside. vari-grip: good.
+https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_15/Fotos%2020-11-2020_DJI_0144_vari_grip_696.jpg
+
+insplad-yoke-good-lines.jpg — Vertical suspension link crossing parallel conductors. yoke-suspension: good.
+https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_18/Fotos%2014-12-2020_DJI_0291_amarra_balancim_2621.jpg
+
+insplad-yoke-good-side.jpg — Side view of a linkage on a sloping steel yoke. yoke-suspension: good.
+https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_17/Fotos%2002-12-2020_DJI_0072_amarra_balancim_617.jpg
+
+insplad-grip-bird-nest-beam.jpg — Nest material above a cable grip under a steel beam. vari-grip: bird_nest.
+https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_15/08-06-2021_DJI_0067_315.jpg
+
+insplad-grip-bird-nest-twigs.jpg — Scattered twigs beside a sunlit grip against a blue backdrop. vari-grip: bird_nest.
+https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_15/10-06-2021_DJI_0245_651.jpg
+

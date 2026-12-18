@@ -1,0 +1,744 @@
+[
+  {
+    "file": "insplad-glass-missing-cap.jpg",
+    "description": "Gaps in the right-hand string of blue-green glass discs.",
+    "width": 686,
+    "height": 686,
+    "task": "fault_classification",
+    "split": "val",
+    "asset": "glass-insulator",
+    "fault": "missing_cap",
+    "source": "https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_11/Fotos%2021-10-2020_DJI_0537_cadeia_isolador_vidro_1615.jpg",
+    "sample_id": "6a7e0a616203f25277b89b0d",
+    "sha256": "23ce1c6559c78abae9d7df5d95b44d3f8119b761fd81474e3e19eb2b6e0ee355"
+  },
+  {
+    "file": "insplad-shackle-rust.jpg",
+    "description": "Rust on a Y-shaped upper fitting against soft green foliage.",
+    "width": 770,
+    "height": 770,
+    "task": "fault_classification",
+    "split": "val",
+    "asset": "polymer-insulator-upper-shackle",
+    "fault": "rust",
+    "source": "https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_14/01-06-2021_DJI_0335_100.jpg",
+    "sample_id": "6a7e0a616203f25277b8a4b1",
+    "sha256": "03c23828c73f1fd327837738b26671810f215fa50e2e348272d34f8480470a8f"
+  },
+  {
+    "file": "insplad-grip-bird-nest.jpg",
+    "description": "Twigs clustered at the top left of a cable grip against blue sky.",
+    "width": 630,
+    "height": 629,
+    "task": "fault_classification",
+    "split": "val",
+    "asset": "vari-grip",
+    "fault": "bird_nest",
+    "source": "https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_15/11-06-2021_DJI_0096_3.jpg",
+    "sample_id": "6a7e0a616203f25277b8a8a3",
+    "sha256": "b12e113b02b2f69e7660f920a39ac4371dbf2116349b0d6f3b7bbe8b96a4d011"
+  },
+  {
+    "file": "insplad-suspension-rust.jpg",
+    "description": "Corroded link above a wire clamp with fields behind it.",
+    "width": 801,
+    "height": 800,
+    "task": "fault_classification",
+    "split": "val",
+    "asset": "lightning-rod-suspension",
+    "fault": "rust",
+    "source": "https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_12/08-06-2021_DJI_0320_396.jpg",
+    "sample_id": "6a7e0a616203f25277b89ea6",
+    "sha256": "3717e8fab763d1eab3b664867a9b642a064d8134bf0da9822712d01591748769"
+  },
+  {
+    "file": "insplad-grip-rust.jpg",
+    "description": "Oxidized U-shaped grip above a distant hillside.",
+    "width": 682,
+    "height": 681,
+    "task": "fault_classification",
+    "split": "val",
+    "asset": "vari-grip",
+    "fault": "rust",
+    "source": "https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_15/15-06-2021_DJI_0118_741.jpg",
+    "sample_id": "6a7e0a616203f25277b8a9a7",
+    "sha256": "e61792a9048c4ca911267e3767a83577d8adb5ae7574dc70e5e49906a60da1f2"
+  },
+  {
+    "file": "insplad-yoke-rust.jpg",
+    "description": "Long rusted vertical link and bundled conductor above forest.",
+    "width": 800,
+    "height": 800,
+    "task": "fault_classification",
+    "split": "val",
+    "asset": "yoke-suspension",
+    "fault": "rust",
+    "source": "https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_22/01-06-2021_DJI_0352_107.jpg",
+    "sample_id": "6a7e0a626203f25277b8c282",
+    "sha256": "1fa8adcaf9d48abd37c54e8ff37b771b5ef67ac136097ede62a60ba551aaf069"
+  },
+  {
+    "file": "insplad-glass-good.jpg",
+    "description": "Vertical stack of translucent glass insulator discs.",
+    "width": 800,
+    "height": 800,
+    "task": "fault_classification",
+    "split": "val",
+    "asset": "glass-insulator",
+    "fault": "good",
+    "source": "https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_11/Fotos%2025-11-2020_DJI_0363_cadeia_isolador_vidro_1703.jpg",
+    "sample_id": "6a7e0a616203f25277b89af7",
+    "sha256": "5144a0ae332cde183a45747476b42651d200fb7d34666edf53aece0c7546ce48"
+  },
+  {
+    "file": "insplad-suspension-good.jpg",
+    "description": "Dark suspension fitting and cable below steelwork.",
+    "width": 799,
+    "height": 800,
+    "task": "fault_classification",
+    "split": "val",
+    "asset": "lightning-rod-suspension",
+    "fault": "good",
+    "source": "https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_12/Fotos%2009-12-2020_DJI_0193_suspensao_para_raio_140.jpg",
+    "sample_id": "6a7e0a616203f25277b89dea",
+    "sha256": "8cb7f3ca3e57b3eb2c311f3c4c3e1ac0733e020ebcfaa64dc5f1c3fe89e47a97"
+  },
+  {
+    "file": "insplad-grip-good.jpg",
+    "description": "Slanted cable grip against a pale blue background.",
+    "width": 650,
+    "height": 651,
+    "task": "fault_classification",
+    "split": "val",
+    "asset": "vari-grip",
+    "fault": "good",
+    "source": "https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_15/Fotos%2023-11-2020_DJI_0143_vari_grip_784.jpg",
+    "sample_id": "6a7e0a616203f25277b8a8b5",
+    "sha256": "8c703997d70e204578d0d3c583ec865a1282897349ea06c88e544eba2537a07d"
+  },
+  {
+    "file": "insplad-yoke-good.jpg",
+    "description": "Silver suspension linkage above twisted conductor strands.",
+    "width": 457,
+    "height": 458,
+    "task": "fault_classification",
+    "split": "val",
+    "asset": "yoke-suspension",
+    "fault": "good",
+    "source": "https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_18/Fotos%2003-12-2020_DJI_0453_amarra_balancim_741.jpg",
+    "sample_id": "6a7e0a626203f25277b8b5df",
+    "sha256": "a64e9d526ce2e7046c437928851294a70b7f7a1f1d97d9f4c3aa804165d816f1"
+  },
+  {
+    "file": "insplad-glass-missing-cap-wide.jpg",
+    "description": "Glass string crossing above a forest and multiple power lines.",
+    "width": 960,
+    "height": 540,
+    "task": "fault_classification",
+    "split": "val",
+    "asset": "glass-insulator",
+    "fault": "missing_cap",
+    "source": "https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_11/Fotos%2003-12-2020_DJI_0326_cadeia_isolador_vidro_878.jpg",
+    "sample_id": "6a7e0a616203f25277b89b0f",
+    "sha256": "1bc7e44c58c699cbc5076d7997e7184d25a224b502712a7bd3820851b903f9c9"
+  },
+  {
+    "file": "insplad-tower-water.jpg",
+    "description": "Lattice tower and bundled conductors beside water.",
+    "width": 960,
+    "height": 540,
+    "task": "detection",
+    "split": "train",
+    "asset": "polymer insulator",
+    "fault": null,
+    "source": "https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_0/327-2_DJI_0018.jpg",
+    "sample_id": "6a7e0a5d6203f25277b83f4b",
+    "sha256": "64423e0c6fac9eccc275f25f4d4552cd6b01aed7601ccb77738eb9eaeef48e7e",
+    "detections": [
+      {
+        "label": "stockbridge damper",
+        "normalized_xywh": [
+          0.3380208333333333,
+          0.08981481481481482,
+          0.06614583333333333,
+          0.040740740740740744
+        ]
+      },
+      {
+        "label": "stockbridge damper",
+        "normalized_xywh": [
+          0.340625,
+          0.11666666666666667,
+          0.06354166666666666,
+          0.05092592592592592
+        ]
+      },
+      {
+        "label": "stockbridge damper",
+        "normalized_xywh": [
+          0.2609375,
+          0.3712962962962963,
+          0.09791666666666667,
+          0.07314814814814814
+        ]
+      },
+      {
+        "label": "stockbridge damper",
+        "normalized_xywh": [
+          0.2390625,
+          0.47685185185185186,
+          0.1,
+          0.06759259259259259
+        ]
+      },
+      {
+        "label": "stockbridge damper",
+        "normalized_xywh": [
+          0.2453125,
+          0.6722222222222223,
+          0.09375,
+          0.06296296296296296
+        ]
+      },
+      {
+        "label": "stockbridge damper",
+        "normalized_xywh": [
+          0.225,
+          0.8555555555555555,
+          0.09635416666666667,
+          0.06111111111111111
+        ]
+      },
+      {
+        "label": "stockbridge damper",
+        "normalized_xywh": [
+          0.6213541666666667,
+          0.8666666666666667,
+          0.10364583333333334,
+          0.06111111111111111
+        ]
+      },
+      {
+        "label": "stockbridge damper",
+        "normalized_xywh": [
+          0.6302083333333334,
+          0.6814814814814815,
+          0.09479166666666666,
+          0.06018518518518518
+        ]
+      },
+      {
+        "label": "stockbridge damper",
+        "normalized_xywh": [
+          0.6255208333333333,
+          0.4861111111111111,
+          0.09791666666666667,
+          0.07685185185185185
+        ]
+      },
+      {
+        "label": "stockbridge damper",
+        "normalized_xywh": [
+          0.6390625,
+          0.38796296296296295,
+          0.09375,
+          0.07222222222222222
+        ]
+      },
+      {
+        "label": "stockbridge damper",
+        "normalized_xywh": [
+          0.6567708333333333,
+          0.11944444444444445,
+          0.07552083333333333,
+          0.05277777777777778
+        ]
+      },
+      {
+        "label": "stockbridge damper",
+        "normalized_xywh": [
+          0.6520833333333333,
+          0.08055555555555556,
+          0.07708333333333334,
+          0.05
+        ]
+      },
+      {
+        "label": "yoke suspension",
+        "normalized_xywh": [
+          0.4630208333333333,
+          0.6574074074074074,
+          0.03125,
+          0.21481481481481482
+        ]
+      },
+      {
+        "label": "yoke suspension",
+        "normalized_xywh": [
+          0.4609375,
+          0.3333333333333333,
+          0.03229166666666667,
+          0.12314814814814815
+        ]
+      },
+      {
+        "label": "polymer insulator",
+        "normalized_xywh": [
+          0.4505208333333333,
+          0.000925925925925926,
+          0.07135416666666666,
+          0.28055555555555556
+        ]
+      }
+    ]
+  },
+  {
+    "file": "insplad-yoke-water.jpg",
+    "description": "View down over a triangular yoke, power lines and shoreline.",
+    "width": 960,
+    "height": 540,
+    "task": "detection",
+    "split": "train",
+    "asset": "yoke",
+    "fault": null,
+    "source": "https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_0/327-2_DJI_0006.jpg",
+    "sample_id": "6a7e0a5d6203f25277b83f3f",
+    "sha256": "5e9cb074a50410fd67baba0f3d93cc66c3b6a2ae882dbbaceaef1841ffe94f66",
+    "detections": [
+      {
+        "label": "yoke",
+        "normalized_xywh": [
+          0.4401041666666667,
+          0.17037037037037037,
+          0.2947916666666667,
+          0.46574074074074073
+        ]
+      },
+      {
+        "label": "yoke suspension",
+        "normalized_xywh": [
+          0.4473958333333333,
+          0.1675925925925926,
+          0.035416666666666666,
+          0.13240740740740742
+        ]
+      },
+      {
+        "label": "yoke suspension",
+        "normalized_xywh": [
+          0.7,
+          0.23796296296296296,
+          0.0359375,
+          0.13055555555555556
+        ]
+      },
+      {
+        "label": "yoke suspension",
+        "normalized_xywh": [
+          0.43072916666666666,
+          0.5685185185185185,
+          0.034375,
+          0.13148148148148148
+        ]
+      },
+      {
+        "label": "yoke suspension",
+        "normalized_xywh": [
+          0.6338541666666667,
+          0.6148148148148148,
+          0.035416666666666666,
+          0.26481481481481484
+        ]
+      },
+      {
+        "label": "stockbridge damper",
+        "normalized_xywh": [
+          0.265625,
+          0.7407407407407407,
+          0.07552083333333333,
+          0.10277777777777777
+        ]
+      },
+      {
+        "label": "stockbridge damper",
+        "normalized_xywh": [
+          0.2921875,
+          0.39351851851851855,
+          0.0796875,
+          0.0824074074074074
+        ]
+      },
+      {
+        "label": "stockbridge damper",
+        "normalized_xywh": [
+          0.5354166666666667,
+          0.6287037037037037,
+          0.071875,
+          0.058333333333333334
+        ]
+      },
+      {
+        "label": "stockbridge damper",
+        "normalized_xywh": [
+          0.47708333333333336,
+          0.9194444444444444,
+          0.07291666666666667,
+          0.08055555555555556
+        ]
+      },
+      {
+        "label": "stockbridge damper",
+        "normalized_xywh": [
+          0.7401041666666667,
+          0.8,
+          0.0734375,
+          0.06018518518518518
+        ]
+      },
+      {
+        "label": "stockbridge damper",
+        "normalized_xywh": [
+          0.8098958333333334,
+          0.34814814814814815,
+          0.06822916666666666,
+          0.06666666666666667
+        ]
+      },
+      {
+        "label": "stockbridge damper",
+        "normalized_xywh": [
+          0.5473958333333333,
+          0.4648148148148148,
+          0.07708333333333334,
+          0.09166666666666666
+        ]
+      },
+      {
+        "label": "polymer insulator",
+        "normalized_xywh": [
+          0.5291666666666667,
+          0.000925925925925926,
+          0.0859375,
+          0.19814814814814816
+        ]
+      },
+      {
+        "label": "polymer insulator lower shackle",
+        "normalized_xywh": [
+          0.5515625,
+          0.19907407407407407,
+          0.040625,
+          0.0824074074074074
+        ]
+      }
+    ]
+  },
+  {
+    "file": "insplad-glass-forest.jpg",
+    "description": "Insulator hardware and protective ring above forest.",
+    "width": 960,
+    "height": 540,
+    "task": "detection",
+    "split": "val",
+    "asset": "glass insulator big shackle",
+    "fault": null,
+    "source": "https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_8/267-2_DJI_0411.jpg",
+    "sample_id": "6a7e0a606203f25277b861b2",
+    "sha256": "5e75882faaafc85398421a7f3cc82fc5d571d70d41bac53c23adca68eac46c00",
+    "detections": [
+      {
+        "label": "polymer insulator lower shackle",
+        "normalized_xywh": [
+          0.2786458333333333,
+          0.5259259259259259,
+          0.08958333333333333,
+          0.18611111111111112
+        ]
+      },
+      {
+        "label": "glass insulator",
+        "normalized_xywh": [
+          0.0005208333333333333,
+          0.04722222222222222,
+          0.340625,
+          0.7351851851851852
+        ]
+      },
+      {
+        "label": "glass insulator big shackle",
+        "normalized_xywh": [
+          0.2526041666666667,
+          0.7638888888888888,
+          0.29375,
+          0.2361111111111111
+        ]
+      },
+      {
+        "label": "glass insulator big shackle",
+        "normalized_xywh": [
+          0.49166666666666664,
+          0.12037037037037036,
+          0.5083333333333333,
+          0.7296296296296296
+        ]
+      }
+    ]
+  },
+  {
+    "file": "insplad-tower-peak.jpg",
+    "description": "Steel tower peak and shield-wire hardware over grass.",
+    "width": 960,
+    "height": 540,
+    "task": "detection",
+    "split": "train",
+    "asset": "lightning rod shackle",
+    "fault": null,
+    "source": "https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_1/266-2_DJI_0480.jpg",
+    "sample_id": "6a7e0a5d6203f25277b8462d",
+    "sha256": "cfe71fb3e475aa5f89f6fdf32c186d7d14cd25220b3be2d21adbeabf7663777e",
+    "detections": [
+      {
+        "label": "lightning rod shackle",
+        "normalized_xywh": [
+          0.434375,
+          0.3287037037037037,
+          0.3854166666666667,
+          0.125
+        ]
+      },
+      {
+        "label": "lightning rod shackle",
+        "normalized_xywh": [
+          0.0005208333333333333,
+          0.39166666666666666,
+          0.259375,
+          0.3296296296296296
+        ]
+      }
+    ]
+  },
+  {
+    "file": "insplad-conductors.jpg",
+    "description": "Paired conductor suspension fittings above scrubland.",
+    "width": 960,
+    "height": 540,
+    "task": "detection",
+    "split": "train",
+    "asset": "yoke suspension",
+    "fault": null,
+    "source": "https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_0/282-3_DJI_0129.jpg",
+    "sample_id": "6a7e0a5d6203f25277b84249",
+    "sha256": "dd0bb9baf20b87937511ae0465ebfeb392dfb0530d3d39c0c24ca45668f9a847",
+    "detections": [
+      {
+        "label": "yoke suspension",
+        "normalized_xywh": [
+          0.18125,
+          0.17592592592592593,
+          0.10208333333333333,
+          0.3574074074074074
+        ]
+      },
+      {
+        "label": "yoke suspension",
+        "normalized_xywh": [
+          0.7395833333333334,
+          0.15648148148148147,
+          0.10625,
+          0.7787037037037037
+        ]
+      },
+      {
+        "label": "stockbridge damper",
+        "normalized_xywh": [
+          0.4822916666666667,
+          0.425,
+          0.19895833333333332,
+          0.16944444444444445
+        ]
+      }
+    ]
+  },
+  {
+    "file": "insplad-glass-good-water.jpg",
+    "description": "Long insulator string against a distant body of water and hills.",
+    "width": 800,
+    "height": 800,
+    "task": "fault_classification",
+    "split": "val",
+    "asset": "glass-insulator",
+    "fault": "good",
+    "source": "https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_11/Fotos%2030-11-2020_DJI_0370_cadeia_isolador_vidro_2711.jpg",
+    "sample_id": "6a7e0a616203f25277b89b00",
+    "sha256": "e7d1ab5fd38e72a7bfc4b89d751127f403b7a435f5fe49e1b484f6cdb24aeac0"
+  },
+  {
+    "file": "insplad-glass-good-brush.jpg",
+    "description": "Reflective glass discs over green and brown scrub.",
+    "width": 800,
+    "height": 800,
+    "task": "fault_classification",
+    "split": "val",
+    "asset": "glass-insulator",
+    "fault": "good",
+    "source": "https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_11/Fotos%2027-11-2020_DJI_0151_cadeia_isolador_vidro_2545.jpg",
+    "sample_id": "6a7e0a616203f25277b89aeb",
+    "sha256": "f87ab97008d05beab15965123969aec63e8e6e0ff1ba989f96682c938e38e964"
+  },
+  {
+    "file": "insplad-glass-good-link.jpg",
+    "description": "Pale glass discs above a metal connection against green foliage.",
+    "width": 638,
+    "height": 638,
+    "task": "fault_classification",
+    "split": "val",
+    "asset": "glass-insulator",
+    "fault": "good",
+    "source": "https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_11/Fotos%2003-12-2020_DJI_0035_cadeia_isolador_vidro_1048.jpg",
+    "sample_id": "6a7e0a616203f25277b89afa",
+    "sha256": "1b228bae0420ac68373ae1394482936e650025fe8b7b312160be07b34715665f"
+  },
+  {
+    "file": "insplad-suspension-good-side.jpg",
+    "description": "Side view of a suspension clamp under a steel plate.",
+    "width": 800,
+    "height": 800,
+    "task": "fault_classification",
+    "split": "val",
+    "asset": "lightning-rod-suspension",
+    "fault": "good",
+    "source": "https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_12/Fotos%2004-12-2020_DJI_0837_suspensao_para_raio_83.jpg",
+    "sample_id": "6a7e0a616203f25277b89e2c",
+    "sha256": "1c8b15d7ec151d77d38d6210cc14ba5d2d7481e0a32c29d8678cbfa070baffcf"
+  },
+  {
+    "file": "insplad-suspension-good-frame.jpg",
+    "description": "Front view of a suspension link and conductor inside a steel frame.",
+    "width": 367,
+    "height": 366,
+    "task": "fault_classification",
+    "split": "val",
+    "asset": "lightning-rod-suspension",
+    "fault": "good",
+    "source": "https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_12/Fotos%2023-11-2020_DJI_0020_suspensao_para_raio_612.jpg",
+    "sample_id": "6a7e0a616203f25277b89e00",
+    "sha256": "9fb2fabe9e8c32993fc23834e887701436b1b68761c80dbe89f9c59201478999"
+  },
+  {
+    "file": "insplad-shackle-good-sky.jpg",
+    "description": "Insulator connection silhouetted against cloudy sky.",
+    "width": 800,
+    "height": 800,
+    "task": "fault_classification",
+    "split": "val",
+    "asset": "polymer-insulator-upper-shackle",
+    "fault": "good",
+    "source": "https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_14/Fotos%2020-10-2020_DJI_0229_manilha_isolador_superior_1296.jpg",
+    "sample_id": "6a7e0a616203f25277b8a47b",
+    "sha256": "71fb036406f688246db5c94e4f66c9af2c34dc7fed2b3a2c3c7dc360da4074d0"
+  },
+  {
+    "file": "insplad-shackle-good-green.jpg",
+    "description": "Upper shackle and insulator cap over low vegetation.",
+    "width": 567,
+    "height": 566,
+    "task": "fault_classification",
+    "split": "val",
+    "asset": "polymer-insulator-upper-shackle",
+    "fault": "good",
+    "source": "https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_14/Fotos%2027-11-2020_DJI_0545_manilha_isolador_superior_1563.jpg",
+    "sample_id": "6a7e0a616203f25277b8a481",
+    "sha256": "6c9a94f253df416474e2752af63c271d37398ef17102564384dcb811a37f60bd"
+  },
+  {
+    "file": "insplad-shackle-good-angle.jpg",
+    "description": "Oblique view of a shackle and insulator over dry ground.",
+    "width": 792,
+    "height": 791,
+    "task": "fault_classification",
+    "split": "val",
+    "asset": "polymer-insulator-upper-shackle",
+    "fault": "good",
+    "source": "https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_14/Fotos%2014-12-2020_DJI_0571_manilha_isolador_superior_957.jpg",
+    "sample_id": "6a7e0a616203f25277b8a493",
+    "sha256": "d6ff3e7e6166a8d6ab3369c7a506bcde9858852cbda8d0957a1be6931e831887"
+  },
+  {
+    "file": "insplad-grip-good-sky.jpg",
+    "description": "Diagonal cable grip in silhouette against blue sky.",
+    "width": 793,
+    "height": 793,
+    "task": "fault_classification",
+    "split": "val",
+    "asset": "vari-grip",
+    "fault": "good",
+    "source": "https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_15/Fotos%2023-11-2020_DJI_0242_vari_grip_772.jpg",
+    "sample_id": "6a7e0a616203f25277b8a8cb",
+    "sha256": "1720a8d74a3bd63c2f956a7b8c68ce7450f34fa600da13cf1a130bf8c65af495"
+  },
+  {
+    "file": "insplad-grip-good-hillside.jpg",
+    "description": "Vertical grip and paired threaded ends over a hillside.",
+    "width": 724,
+    "height": 724,
+    "task": "fault_classification",
+    "split": "val",
+    "asset": "vari-grip",
+    "fault": "good",
+    "source": "https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_15/Fotos%2020-11-2020_DJI_0144_vari_grip_696.jpg",
+    "sample_id": "6a7e0a616203f25277b8a95e",
+    "sha256": "77add6587eba07fdd17b4a9f820dd8b543836712066d95dfb76c299a4de5fc03"
+  },
+  {
+    "file": "insplad-yoke-good-lines.jpg",
+    "description": "Vertical suspension link crossing parallel conductors.",
+    "width": 799,
+    "height": 800,
+    "task": "fault_classification",
+    "split": "val",
+    "asset": "yoke-suspension",
+    "fault": "good",
+    "source": "https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_18/Fotos%2014-12-2020_DJI_0291_amarra_balancim_2621.jpg",
+    "sample_id": "6a7e0a616203f25277b8b2bb",
+    "sha256": "8808706646eb727b131959ba372f2feea9bdcfeebb42ca0b9b88dee1ee228b40"
+  },
+  {
+    "file": "insplad-yoke-good-side.jpg",
+    "description": "Side view of a linkage on a sloping steel yoke.",
+    "width": 428,
+    "height": 429,
+    "task": "fault_classification",
+    "split": "val",
+    "asset": "yoke-suspension",
+    "fault": "good",
+    "source": "https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_17/Fotos%2002-12-2020_DJI_0072_amarra_balancim_617.jpg",
+    "sample_id": "6a7e0a616203f25277b8aef4",
+    "sha256": "bc456d4d57ba9e33310d3accef3c104618990c2f79aa65aae825802696304b6c"
+  },
+  {
+    "file": "insplad-grip-bird-nest-beam.jpg",
+    "description": "Nest material above a cable grip under a steel beam.",
+    "width": 800,
+    "height": 800,
+    "task": "fault_classification",
+    "split": "val",
+    "asset": "vari-grip",
+    "fault": "bird_nest",
+    "source": "https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_15/08-06-2021_DJI_0067_315.jpg",
+    "sample_id": "6a7e0a616203f25277b8a89e",
+    "sha256": "0cb9df7aee0f7c99bf229ecc412ae55cdd4f357a3b48d9d0ef97e475c80cb092"
+  },
+  {
+    "file": "insplad-grip-bird-nest-twigs.jpg",
+    "description": "Scattered twigs beside a sunlit grip against a blue backdrop.",
+    "width": 660,
+    "height": 659,
+    "task": "fault_classification",
+    "split": "val",
+    "asset": "vari-grip",
+    "fault": "bird_nest",
+    "source": "https://huggingface.co/datasets/Voxel51/InsPLAD/resolve/a68d69d8afaebe32afd2707c88e6d71114986f44/data/data_15/10-06-2021_DJI_0245_651.jpg",
+    "sample_id": "6a7e0a616203f25277b8a8a1",
+    "sha256": "123ca4b1957b219334adceaae06eca460e5140d5918a1fc5c818e969ce200921"
+  }
+]
