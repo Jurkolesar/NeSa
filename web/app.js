@@ -75,7 +75,7 @@ function mapPanel() {
   const xy = t => [(t.lon - 16.925) / .34 * 100, (48.243 - t.lat) / .164 * 100];
   const lines = [[1,7,4,5,10,9,3,6,2,8,7],[8,3]].map(route =>
     `<polyline points="${route.map(id => xy(data.towers[id-1]).join(',')).join(' ')}"/>`).join('');
-  const labels = [['Bratislava',49,56],['Deví­n',15,43],['Dúbravka',30,21],['Rača',62,11],['Svätý Jur',85,7],
+  const labels = [['Bratislava',49,56],['Devín',15,43],['Dúbravka',30,21],['Rača',62,11],['Svätý Jur',85,7],
     ['Petržalka',44,78],['Vrakuňa',91,63],['Ružinov',68,48],['Danube',26,64],['Vajnory',81,17]];
   const pins = data.towers.map(t => {
     const row = ranked.find(f => f.tower_id === t.id && orderFor(f)?.status !== 'closed')
@@ -86,13 +86,13 @@ function mapPanel() {
   }).join('');
   return `<section class="panel network"><div class="section-head"><h2>Tower network</h2>
     <span class="muted">${data.towers.length} towers</span>${iconBtn('expand','maximize-2','Expand map')}</div>
-    <div class="map"><div class="terrain" style="--zoom:${zoom}">
+    <div class="map"><div class="viewport" tabindex="0" aria-label="Tower map, drag or scroll to pan when zoomed"><div class="terrain" style="--zoom:${zoom}">
       <svg class="lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>
       ${labels.map(([name,x,y],i) => `<span class="place p${i}" style="left:${x}%;top:${y}%">${name}</span>`).join('')}
-      ${pins}</div>
+      ${pins}</div></div>
       <div class="zoom">${iconBtn('zoom-in','plus','Zoom in')}${iconBtn('zoom-out','minus','Zoom out')}</div>
       <div class="legend">${['Critical','High','Medium','Normal'].map(s => `<span class="${s}"><i></i>${s}</span>`).join('')}</div>
-      <small class="attribution"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> · OpenFreeMap · OpenMapTiles</small>
+      <small class="attribution"><a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> · <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> · Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></small>
     </div></section>`;
 }
 
@@ -116,9 +116,10 @@ function gallery(rows) {
 
 function evaluation() {
   const a = data.accuracy;
+  const available = data.findings.filter(f => f.label !== null).length;
   return `<section class="panel evaluation">${icon('chart-no-axes-column',22)}<div><h3>Detection accuracy</h3>
     ${a.labeled ? `Matched ${a.correct} of ${a.labeled} labels (${Math.round(a.correct*100/a.labeled)}%) · Caught ${a.caught} of ${a.defects} defects · ${a.false_alarms} false alarms`
-    : 'Not measured yet. Only Grok predictions with ground-truth labels count.'}</div></section>`;
+    : `0 of ${available} labeled photos evaluated · ${data.mode === 'demo' ? 'Demo predictions are excluded.' : 'Only Grok predictions with ground-truth labels count.'}`}</div></section>`;
 }
 
 function tabs(items) {
@@ -140,6 +141,8 @@ function approval(o) {
 
 function orders() {
   const rows = data.orders.filter(o => filter === 'all' || (filter === 'open' ? o.status !== 'closed' : o.status === filter));
+  const score = o => finding(o.id.replace('WO-', 'F-'))?.risk_score || 0;
+  rows.sort((a,b) => score(b)-score(a) || a.id.localeCompare(b.id));
   return tabs({all:'All orders',open:'Open',pending:'Pending approval',closed:'Closed'}) +
     `<section class="panel orders">${rows.map(o => {
       const f = finding(o.id.replace('WO-', 'F-'));
@@ -154,7 +157,8 @@ function orders() {
 function calls() {
   const approved = data.orders.find(o => o.status === 'approved');
   return `<section class="panel"><div class="section-head"><h2>${icon('activity')} Live activity</h2>
-    ${data.mode === 'demo' && approved ? `<button class="primary compact" data-action="simulate" data-id="${approved.id}" ${simulation?'disabled':''}>${icon('play',15)} Simulate ${approved.id}</button>` : ''}
+    ${simulation ? `<span class="link running">${icon('loader-circle')} Simulating call</span>` :
+      data.mode === 'demo' && approved ? `<button class="primary compact" data-action="simulate" data-id="${approved.id}">${icon('play',15)} Simulate ${approved.id}</button>` : ''}
     </div>
     <div class="call-tip">${simulation ? 'Simulating a technician call through the field endpoints…' :
       'Mazed tool calls and office updates appear here as they happen.'}
@@ -168,7 +172,7 @@ function reports() {
   return `<div class="reports">${data.reports.slice().reverse().map(r =>
     `<article class="panel"><div class="section-head"><h2>${r.work_order_id} · Repair report</h2><span class="state ${r.result}">${statuses[r.result]}</span></div>
     <div class="report-body"><p>${esc(r.summary)}</p>
-    <h3>Safety checks</h3>${r.safety_checks.map(c => `<p>${esc(data.checks[c.check_id])} · ${c.passed?'Passed':'Failed'} · ${esc(c.timestamp)}</p>`).join('') || 'No checks logged'}
+    <h3>Safety checks</h3>${r.safety_checks.map(c => `<p>${esc(data.checks[c.check_id])} · ${c.passed?'Passed':'Failed'}<br><time class="muted" datetime="${esc(c.timestamp)}">${date(c.timestamp)} · ${new Date(c.timestamp).toLocaleTimeString('en-GB',{timeZone:'UTC'})} UTC</time></p>`).join('') || 'No checks logged'}
     <h3>Findings</h3>${esc(r.findings.join(' · ') || 'None recorded')}
     <h3>Steps completed</h3>${esc(r.steps_done.join(', ') || 'None recorded')}
     <h3>Parts used</h3>${esc(r.parts.join(', ') || 'None recorded')}
@@ -185,18 +189,39 @@ function render() {
   const title = home ? 'Operations overview' : pages[page][1];
   document.title = `${title} · GridMind`;
   $('nav').innerHTML = Object.entries(pages).map(([id,[symbol,name]]) =>
-    `<a href="#${id}" ${id === page?'aria-current="page"':''}>${icon(symbol,17)}${name}</a>`).join('');
+    `<a href="#${id}" aria-label="${name}" ${id === page?'aria-current="page"':''}>${icon(symbol,17)}<span>${name}</span><small>${({orders:'Orders',calls:'Calls'})[id] || name}</small></a>`).join('');
   const lead = `<div class="lead"><div><h1>${title}</h1>
     <div class="meta">${icon('map-pin',15)} Bratislava, Slovakia <i></i> ${icon('calendar-days',15)} ${date(Date.now())}
     ${data.mode === 'demo' ? '<span class="demo">Demo data</span>' : ''}</div></div>
     ${home || page === 'inspections' ? `<button class="primary" data-action="upload" ${data.running?'disabled':''}>
-    ${data.running?icon('refresh-cw')+' Inspecting…':icon('upload')+' Upload photos'}</button>` : ''}</div>`;
+    ${data.running?icon('refresh-cw')+' Inspecting…':icon('upload')+' Upload<span> photos</span>'}</button>` : ''}</div>`;
   const progress = data.running ? `<div class="progress">${esc(data.events.at(-1)?.message || 'Inspecting photos…')}</div>` : '';
   main.innerHTML = lead + progress + (home ? `${stats()}
     <div class="overview">${mapPanel()}${risks()}</div>
     <div class="photos-head"><h2>Inspection photos</h2>${link('inspections',`View all ${data.findings.length}`)}</div>
     ${gallery(data.findings.slice(0,5))}${evaluation()}` : {inspections,orders,calls,reports}[page]());
+  centerMap(main);
 }
+
+let drag;
+function centerMap(container) {
+  const view = container.querySelector('.viewport');
+  if (!view) return;
+  view.scrollLeft = (view.scrollWidth-view.clientWidth)/2;
+  view.scrollTop = (view.scrollHeight-view.clientHeight)/2;
+  view.classList.toggle('zoomed',zoom > 1);
+}
+
+document.addEventListener('pointerdown', e => {
+  const view = e.target.closest('.viewport.zoomed');
+  if (!view || e.pointerType !== 'mouse' || e.target.closest('button')) return;
+  view.setPointerCapture(e.pointerId);
+  drag = {view, x:e.clientX+view.scrollLeft, y:e.clientY+view.scrollTop};
+});
+document.addEventListener('pointermove', e => {
+  if (drag) drag.view.scrollTo(drag.x-e.clientX, drag.y-e.clientY);
+});
+document.addEventListener('lostpointercapture', () => drag = null);
 
 function modal(title, content, wide=false) {
   dialog.classList.toggle('wide',wide);
@@ -304,10 +329,19 @@ document.addEventListener('click', async e => {
     if (action === 'tower') showTower(id);
     if (action === 'upload') upload();
     if (action === 'folder') await startBatch([]);
-    if (action === 'expand') modal('Tower network',mapPanel(),true);
+    if (action === 'expand') {
+      modal('Tower network',mapPanel(),true);
+      centerMap(dialog);
+    }
     if (action.startsWith('zoom-')) {
-      zoom = Math.max(1,Math.min(3,zoom + (action==='zoom-in'?.5:-.5)));
-      document.querySelectorAll('.terrain').forEach(el => el.style.setProperty('--zoom',zoom));
+      const previous = zoom;
+      zoom = Math.max(1,Math.min(3,zoom + (action==='zoom-in' ? .5 : -.5)));
+      document.querySelectorAll('.viewport').forEach(view => {
+        const x = view.scrollLeft + view.clientWidth/2, y = view.scrollTop + view.clientHeight/2;
+        view.firstElementChild.style.setProperty('--zoom',zoom);
+        view.scrollTo(x*zoom/previous-view.clientWidth/2,y*zoom/previous-view.clientHeight/2);
+        view.classList.toggle('zoomed',zoom>1);
+      });
     }
     if (action === 'approve') {
       button.disabled = true;
