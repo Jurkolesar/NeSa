@@ -41,7 +41,7 @@ Then ask about the next finding, until each one you summarized is assigned or th
 
 Say in one sentence who is going where. Say goodbye and end the call.
 
-If a tool fails, say the office system did not answer, and do not guess.
+If a tool is refused, say the reason it gave in one short sentence. Only if it says the office system did not answer, say exactly that. Never guess.
 """
 
 server = AgentServer()

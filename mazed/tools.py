@@ -52,6 +52,7 @@ async def call(method, path, body=None):
             response = await client.request(method, path, json=body, headers=headers)
         except httpx.HTTPError as e:
             if attempt == 2:
+                print(f"tool failed: {method} {path} -> {type(e).__name__}", flush=True)
                 raise ToolError(f"The office system did not answer: {type(e).__name__}")
             await asyncio.sleep(1.5)
             continue
@@ -66,6 +67,7 @@ async def call(method, path, body=None):
             detail = None
         if not isinstance(detail, str):
             detail = f"request refused with status {response.status_code}"
+        print(f"tool refused: {method} {path} -> {response.status_code} {detail}", flush=True)
         raise ToolError(detail)
     return response.json()
 

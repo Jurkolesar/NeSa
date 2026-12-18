@@ -201,9 +201,18 @@ def manager_assign(request: Request, body: VoiceAssignment, tasks: BackgroundTas
         order = lookup(state["orders"], oid, "work order")
         people = {t["id"]: t for t in resources(state, "technicians")}
         guard(body.person_id in people, "Unknown technician")
-        guard(order["status"] == "pending", "This job is not waiting for a decision")
         log = log_for(state, oid)
-        apply_action(state, order, log, OrderRef(work_order_id=oid), "approve")
+        accepted = (log.get("dispatch") or {}).get("dispatch") == "accepted"
+        guard(
+            order["status"] == "pending" or (order["status"] == "approved" and not accepted),
+            f"This job is already {order['status'].replace('_', ' ')}"
+            + (f" with {order.get('technician_id')}" if order.get("technician_id") else ""),
+        )
+        if order["status"] == "pending":
+            apply_action(state, order, log, OrderRef(work_order_id=oid), "approve")
+        else:
+            # Approved but nobody has accepted it yet: the manager reassigns it.
+            log["dispatch"] = None
         order["technician_id"] = body.person_id
         log["approved_by"] = "manager by voice"
         for item in state.get("proposals", []):
