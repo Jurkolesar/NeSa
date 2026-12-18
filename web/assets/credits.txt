@@ -1,0 +1,20 @@
+GridMind · Grok Build Hackathon Vienna
+
+Inspection photography
+InsPLAD by André Luiz Vieira-e-Silva, Heitor Felix, Francisco Simões and
+Veronica Teichrieb. Noncommercial use only. See /samples/CREDITS.txt for
+sources, modifications, dataset licenses and attribution. The home page's
+boxes, sample findings and risk inputs are illustrative overlays.
+
+Dispatcher simulation
+The script is fictional. The clip is synthesized locally with Piper using
+the en_US-kristin-medium (public domain LibriVox recordings) and
+en_US-ryan-medium (RyanSpeech, CC BY-NC-SA 4.0) models. It is not a recording
+of a live Mazed session. The demo clip is shared under CC BY-NC-SA 4.0:
+https://creativecommons.org/licenses/by-nc-sa/4.0/
+https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/kristin/medium
+https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_US/ryan/medium
+https://www.kaggle.com/datasets/roholazandie/ryanspeech
+
+Inter: /assets/inter-license.txt
+Dashboard icons: /assets/lucide-license.txt
