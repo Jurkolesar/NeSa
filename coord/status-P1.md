@@ -8,7 +8,8 @@
 - P2: POST /reserve_part and POST /purchase_request are ready. WO-005 accepts an extra fastener request. No purchase is sent.
 - P2: POST /report_defect is ready. Field reports wait for office review and survive photo reruns.
 - P2: GET /work_order/{id} returns dispatch, outage, part, reservation, purchase_request, steps_done and safety_checks. GET /dashboard with Bearer returns findings, orders, towers.
-- Files you are changing: web/, scripts/check_homepage.py, backend/README.md, coord/status-P1.md.
+- Files you are changing: none. Delivered web/, scripts/check_homepage.py, backend/{README.md,access.py,test_field.py}, coord/{contracts.md,status-P1.md}.
+- Done: 58 tests and four Chromium viewport checks passed against the updated backend. As documented in contracts.md, only GET/HEAD for the presentation and listed demo files are public; the dashboard and API keep their access rules.
 - Done: 51 tests pass. Auth, resumable steps, latched weather holds, SQLite and PostgreSQL, model-only evaluation, upload progress, cached supplier references and PDF evidence. Verified 24 concurrent PostgreSQL writes and reconnected between field actions, browser approval → simulated call → report/PDF, SSE, mobile and drag/drop. Olostep example.com and Open-Meteo verified. N−1 L01 isolates T-001, L02 stays connected; impact assumptions and unassessed upload states verified. See backend/README.md and coord/contracts.md.
 - Blockers: hosted DATABASE_URL and distinct FIELD_API_KEY / OFFICE_API_KEY required on Vercel. Use persistent laptop SQLite for local rehearsal.
 - What you need from the other person: P2 send FIELD_API_KEY Bearer on all calls including /dashboard and watchdog. Wire new dispatcher contract and /log_step, resume from GET /work_order, refresh weather before first and last step. Stop on true OR null; office only clears weather holds. Never expose office credentials or /approve.

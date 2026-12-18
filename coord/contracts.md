@@ -6,6 +6,14 @@ are complete successful bodies (values vary). Start with `WO-001`, `T-001`.
 Office must approve before field operations. These are simulated work records,
 not authority to perform work or switch equipment.
 
+## Project website
+
+`GET /` serves the standalone GridMind demonstration. Only the page and its
+explicitly listed static presentation assets (including three public InsPLAD
+examples) are available without office credentials. The demo never calls an
+API. `GET /office.html` serves the Elostirion dashboard under the existing
+office access rules. No change to field or office API authentication.
+
 ## Integration update · field and office separation
 
 - Field tools use `Authorization: Bearer <FIELD_API_KEY>` over HTTPS. Configure
