@@ -1,7 +1,7 @@
 # P2 status
 
-- Current task: Mazed field agent is on main. Tunnel script is ready. The quick tunnel cannot stay up here because outbound port 7844 is blocked.
-- Files you are changing: mazed/, docs/demo.md, README.md, scripts/tunnel.sh, coord/notes.md, coord/status-P2.md
-- Done: system prompt, knowledge base copied from P1 mock procedures and checks, Mazed action setup, four test calls, two-minute demo script, README, tunnel script.
-- Blockers: `main` contracts.md is still the placeholder. Real routes are on `cursor/gridmind-office-0206`. Weather there returns `alert: null` unless debug=true. Logs are in memory. Cloudflare quick tunnel cannot dial port 7844 from this network.
-- What you need from the other person: merge the office API to `main`, keep `scripts/tunnel.sh` as P2's file, return a real weather boolean, and expose finished steps on GET /work_order. Approve WO-001 from the dashboard before a live call. Do not restart uvicorn mid-call.
+- Current task: Percept-1 agents in `mazed/`: field agent that sees the technician's camera, and a read-only office briefing agent. Next: LiveKit Cloud keys and a first live call.
+- Files you are changing: mazed/, docs/demo.md, README.md, scripts/tunnel.sh, coord/notes.md, coord/status-P2.md, .env.example (added LIVEKIT_* and GRIDMIND_API)
+- Done: system prompt, knowledge base, hosted Mazed action setup, test call scripts, demo script, tunnel script. Office API live at `https://nesa-dusky.vercel.app` (public, replaces the blocked tunnel). New: `mazed/field_agent.py` + `camera_prompt.md` (compares the live camera with the drone finding, logs `Camera:` findings, checks the finished repair), `mazed/office_agent.py` (risk briefing by voice, cannot approve), shared tools in `mazed/tools.py`, setup in `mazed/percept.md`. Tools tested read-only against the live API.
+- Blockers: no LiveKit Cloud keys yet, so no live Percept call has run. No XAI_API_KEY. On Vercel, approvals and logged checks reset when the function restarts.
+- What you need from the other person: merge the office branch to `main` (keep `[tool.vercel]`, `dependencies` and the `/tmp` DATA line). Expose finished steps on GET /work_order. Keep work-order state across restarts if possible. Do not rename or change the JSON of GET /dashboard `findings`, `orders` or `towers`; the agents read them. Order ids follow findings (F-001 -> WO-001).
