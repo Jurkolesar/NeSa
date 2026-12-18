@@ -1,8 +1,13 @@
-"""Voice proposes; only a human office decision can release the work."""
+"""Assignments: the manager decides, by voice on the manager call or on the dashboard.
 
+Either way the dispatcher rings the technician DISPATCH_DELAY_S seconds later.
+"""
+
+import os
+import time
 from uuid import uuid4
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from backend.field import (
@@ -19,6 +24,15 @@ from backend.field import (
 )
 
 router = APIRouter()
+DISPATCH_DELAY_S = float(os.getenv("DISPATCH_DELAY_S", "15"))
+
+
+def ring_later(store, work_order_id, person_id):
+    """Give the manager a moment, then the dispatcher calls the technician with the brief."""
+    from backend.calls import offer_dispatch
+
+    time.sleep(DISPATCH_DELAY_S)
+    offer_dispatch(store, work_order_id, person_id)
 
 
 class Proposal(OrderRef):
@@ -123,7 +137,7 @@ def propose_assignment(request: Request, body: Proposal | FindingProposal):
 
 
 @router.post("/approve_assignment")
-def approve_assignment(request: Request, body: Approval):
+def approve_assignment(request: Request, body: Approval, tasks: BackgroundTasks):
     if request.state.field:
         raise HTTPException(403, "Office only")
     with request.app.state.store.edit() as state:
@@ -160,9 +174,46 @@ def approve_assignment(request: Request, body: Approval):
             result = remember(state, key, digest, proposal)
             place_call = True
     if place_call:
-        from backend.calls import offer_dispatch
+        tasks.add_task(ring_later, request.app.state.store, oid, tech)
+    return result
 
-        call = offer_dispatch(request.app.state.store, oid, tech)
-        if call:
-            result = {**result, "call_id": call["call_id"]}
+
+class VoiceAssignment(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    finding_id: str | None = None
+    work_order_id: str | None = None
+    person_id: str
+    confirmed: bool
+
+
+@router.post("/manager_assign")
+def manager_assign(request: Request, body: VoiceAssignment, tasks: BackgroundTasks):
+    """The manager said who takes the job and confirmed it on the manager call."""
+    if not request.state.field:
+        raise HTTPException(403, "Field credentials required")
+    guard(body.confirmed, "Read the choice back and wait for the manager to say yes")
+    with request.app.state.store.edit() as state:
+        check_mode(request, state)
+        key, digest, previous = receipt(request, state, body)
+        if previous:
+            return previous["result"]
+        oid = body.work_order_id or (body.finding_id or "").replace("F-", "WO-", 1)
+        order = lookup(state["orders"], oid, "work order")
+        people = {t["id"]: t for t in resources(state, "technicians")}
+        guard(body.person_id in people, "Unknown technician")
+        guard(order["status"] == "pending", "This job is not waiting for a decision")
+        log = log_for(state, oid)
+        apply_action(state, order, log, OrderRef(work_order_id=oid), "approve")
+        order["technician_id"] = body.person_id
+        log["approved_by"] = "manager by voice"
+        for item in state.get("proposals", []):
+            if item.get("work_order_id") == oid:
+                item.update(person_id=body.person_id, person_name=people[body.person_id]["name"], status="approved")
+        name = people[body.person_id]["name"]
+        state.emit("approve_assignment", f"Assigned by the manager by voice · {name}", oid)
+        result = remember(state, key, digest, {
+            "work_order_id": oid, "person_id": body.person_id, "person_name": name,
+            "status": "approved", "call_in_seconds": DISPATCH_DELAY_S,
+        })
+    tasks.add_task(ring_later, request.app.state.store, oid, body.person_id)
     return result

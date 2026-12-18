@@ -32,10 +32,10 @@ function crewPage() {
       <small>${esc(order.id)}</small></li>`;
   }).join('');
   const blocked = data.place && !lineReady()
-    ? `<p class="muted">Accept the dispatch on the call before you call from the line.</p>`
+    ? `<p class="muted">Accept the job on the dispatcher call, then call the agent from the tower.</p>`
     : '';
   const button = lineReady()
-    ? `<button class="primary crew-call" type="button" data-phone="line">Call from the line</button>`
+    ? `<button class="primary crew-call" type="button" data-phone="line">Call the agent</button>`
     : '';
   return `<section class="crew-board">
     <div class="lead"><div><div class="meta"><span>${esc(data.person_id)}</span><i></i><span>Technician</span></div>

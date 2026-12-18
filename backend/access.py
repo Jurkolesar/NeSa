@@ -61,6 +61,7 @@ FIELD_POST = {
     "/call_transcript",
     "/calls",
     "/propose_assignment",
+    "/manager_assign",
     "/closeup",
     "/live_frame",
 }
@@ -101,6 +102,14 @@ def match_crew(request, scheme, credential):
     state = request.app.state.store.read()
     ids = {item.get("id") for item in resources(state, "technicians")}
     return user if user in ids else None
+
+
+def roster_member(request, person_id):
+    from backend.field import resources
+
+    state = request.app.state.store.read()
+    ids = {item.get("id") for item in resources(state, "technicians")}
+    return person_id if person_id in ids else None
 
 
 def worker_allowed(method, path):
@@ -185,6 +194,12 @@ async def authorize(request, call_next):
         office_ok = bool(
             office and scheme.lower() == "basic" and compare_digest(credential.encode(), expected)
         )
+        view_as = headers.get("x-view-as") or request.query_params.get("as") or ""
+        if office_ok and re.fullmatch(r"[A-Za-z0-9_-]{1,40}", view_as):
+            # The manager switched to a technician view: act exactly as that technician.
+            person = await asyncio.to_thread(roster_member, request, view_as)
+            if person:
+                request.state.technician = person
         if not local_demo and not office_ok:
             person = await asyncio.to_thread(match_crew, request, scheme, credential)
             if person:

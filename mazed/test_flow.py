@@ -486,8 +486,8 @@ class FlowTest(unittest.TestCase):
         self.assertEqual(dispatch_agent.server._agent_name, "dispatcher")
         self.assertEqual(manager_agent.server._agent_name, "manager")
         self.assertIs(office_agent.server, manager_agent.server)
-        self.assertIn("propose_assignment", manager_agent.INSTRUCTIONS)
-        self.assertIn("dashboard", manager_agent.INSTRUCTIONS)
+        self.assertIn("assign_now", manager_agent.INSTRUCTIONS)
+        self.assertIn("clear yes", manager_agent.INSTRUCTIONS)
         self.assertIn("Can you take this job?", dispatch_agent.INSTRUCTIONS)
         frame_jpeg = camera.jpeg_from_frame(
             __import__("livekit.rtc", fromlist=["VideoFrame"]).VideoFrame(
