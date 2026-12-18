@@ -6,13 +6,39 @@ are complete successful bodies (values vary). Start with `WO-001`, `T-001`.
 Office must approve before field operations. These are simulated work records,
 not authority to perform work or switch equipment.
 
+## Integration update · field and office separation
+
+- Field tools use `Authorization: Bearer <FIELD_API_KEY>` over HTTPS. Configure
+  this as a **secret header** in Mazed; never put it in prompts or arguments.
+  Missing/wrong credentials: 401. Field credentials cannot use office routes
+  (403), including `/approve`, `/clear_stop`, `/pipeline`, `/dashboard`, `/events`,
+  `/review`, `/photo`, `/reports` and `/grid`. Office uses HTTP Basic user
+  `office` with `OFFICE_API_KEY` as password. Use distinct values. The isolated
+  unconfigured loopback demo only accepts simulated field requests with
+  `X-Demo-Call: 1` in demo mode; never forward that interface through a tunnel.
+- Include `Idempotency-Key: <unique action ID>` on field writes if supported.
+  Reuse the same ID and payload only on retry (409 if payload differs). Duplicate
+  checks, step logs, findings and transcripts also deduplicate by content.
+- For each call read `GET /work_order/{id}` and resume at `next_step`. Reading
+  a procedure is not evidence of completion. POST `/log_step` after **each**
+  explicit completion. Do not infer completed steps from speech on reconnect.
+- Before the first and last steps call `GET /weather_alert/{tower_id}`.
+  A new check is required after the penultimate step. Readings expire after
+  15 minutes. True **or null** latches a stop on active work at that tower;
+  stop, hand off, and submit a transcript. A subsequent good forecast alone
+  never unlocks work. Only an office operator can clear a weather stop after
+  a fresh non-alert reading. Other safety handoffs cannot be cleared this way.
+
 ## Lookups
 
 `GET /work_order/WO-001`
 ```json
-{"id":"WO-001","tower_id":"T-001","defect":"broken_insulator","severity":5,"procedure_id":"P-01","technician_id":"TECH-01","part":"insulator","fix_by":"2026-12-19","status":"pending"}
+{"id":"WO-001","tower_id":"T-001","defect":"broken_insulator","severity":5,"procedure_id":"P-01","technician_id":"TECH-01","part":"insulator","fix_by":"2026-12-19","status":"pending","steps_done":[],"safety_checks":[],"next_step":1,"total_steps":3,"weather_stop":false,"approved_at":null,"findings":[],"parts":[],"weather":null,"handoff":null}
 ```
 Status: `pending`, `approved`, `in_progress`, `handoff`, `fixed`, `false_alarm`, `closed`.
+`next_step` is null after completion; checks are timestamped as in the report.
+`weather` is the latest weather response plus `timestamp`; `handoff` contains
+`who` and `reason`; `findings` and `parts` are arrays of strings.
 
 `GET /tower/T-001`
 ```json
@@ -71,7 +97,23 @@ Next-hour gusts > 50 km/h or debug triggers an alert. If unavailable,
 {"work_order_id":"WO-001","status":"handoff"}
 ```
 
-`POST /confirm_fix`
+`POST /log_step` (sequential, after checks, finding and weather)
+```json
+{"work_order_id":"WO-001","step":1}
+```
+```json
+{"work_order_id":"WO-001","step":1,"timestamp":"2026-12-18T12:03:00Z","next_step":2}
+```
+
+`POST /clear_stop` (office only; refresh forecast first, then recheck C3)
+```json
+{"work_order_id":"WO-001","reason":"Site lead revalidated conditions"}
+```
+```json
+{"work_order_id":"WO-001","status":"in_progress"}
+```
+
+`POST /confirm_fix` (must match all recorded steps, no active stop)
 ```json
 {"work_order_id":"WO-001","parts":["insulator"],"steps_done":[1,2,3]}
 ```
@@ -96,6 +138,10 @@ Next-hour gusts > 50 km/h or debug triggers an alert. If unavailable,
 ```
 The report never changes operational state. Source `local` means the structured
 field logs were used without Grok. Result is the actual order status.
+Reports additionally include `tower_id`, `tower_name`, `technician`, `severity`,
+`defect`, `approved_at`, `weather`, `unresolved` (list of strings), `finding_id`,
+`generated_at`, `step_log` (step/timestamp records), `sign_off` (office release,
+not repair certification). `GET /reports/{work_order_id}.pdf` downloads the report.
 
 Errors: 404 `{"detail":"Unknown work order"}`, 409 `{"detail":"Approval required"}`
 or other state conflict; 422 FastAPI validation error (`detail` array). Stop on
@@ -121,3 +167,16 @@ data: {"id":1,"timestamp":"2026-12-18T12:00:00Z","type":"log_check","work_order_
 ```json
 {"id":"F-001","image":"sample.jpg","tower_id":"T-001","defect":"broken_insulator","severity":5,"confidence":0.94,"reason":"Broken disc","needs_review":false,"source":"demo","risk_score":97,"fix_by":"2026-12-19","risk_reason":"Severity 5/5; peak wind 57 km/h","weather":{"wind":22,"gusts":43,"temperature":3,"humidity":78,"ice_risk":false,"next_hour_gusts":57,"source":"demo"},"prediction":"broken_insulator","label":null}
 ```
+
+New optional office fields:
+- Findings carry `bounding_box`: null or normalized `[left,top,right,bottom]`
+  (Grok only). `accuracy` also includes `eligible`, `failed`, `coverage`,
+  `accuracy`, `precision`, `recall`, `f1`, `false_negatives`, `classes`,
+  `matrix` (actual rows, predicted columns), `per_class`. Undefined ratios
+  are null. `orders` use the extended work-order shape.
+- Dashboard `progress` contains `stage`, `completed`, `total`, `message`;
+  `paid_enabled` indicates opt-in. `POST /pipeline` also accepts `{"sample":true}`
+  for the labeled subset; add `"live":true` to explicitly authorize paid inspection.
+  Cached results may be reused. Offline uploads go to review, not inference.
+- Optional supplier references may also include `url`, `specifications` (list of
+  strings) and `datasheet_url` (nullable); only trusted operator-configured URLs.
