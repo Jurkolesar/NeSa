@@ -110,6 +110,19 @@ nav a:hover, footer a:hover, .horizon > :is(a,button):hover { color: white }
 .hero { height: calc(100svh - var(--banner)); min-height: 660px; position: relative; isolation: isolate; overflow: hidden; display: grid; place-items: center; scroll-margin-top: var(--banner) }
 #scene, #field, canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
 #scene, #field { z-index: -1 }
+/* Fade above the zooming artwork, but below the controls, so the blend stays
+   anchored to the section boundary throughout the scroll. */
+.hero::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 21%;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(transparent, color-mix(in srgb, var(--ink) 18%, transparent) 32%,
+    color-mix(in srgb, var(--ink) 84%, transparent) 78%, var(--ink) 99%);
+}
+#scene { mask-image: linear-gradient(transparent, #0004 7%, #000 21%) }
 #field { transform-origin: 50% 48% }
 #flux { filter: hue-rotate(-10deg) saturate(.79); transition: filter .65s }
 .hero:has(#weather[aria-pressed=true]) #flux { filter: hue-rotate(-29deg) saturate(1.2) }
