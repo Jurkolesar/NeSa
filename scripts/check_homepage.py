@@ -60,8 +60,13 @@ def check(browser, width, height):
     expect(get("#detail")).to_have_attribute("aria-pressed", "false")
     get("#explore").click()
     expect(get("#viewer")).not_to_be_visible()
+    if width > 740:
+        expect(get('nav a[href="#workflow"]')).to_have_attribute("aria-current", "location")
+        assert get("#workflow-title").bounding_box()["y"] >= get("header").bounding_box()["height"]
     expect(get("#speed")).to_have_text("75 km/h")
     expect(get("#wind-alert")).to_contain_text("Weather hold")
+    get('[data-gust="42"]').hover()
+    expect(get('.presets [aria-pressed="true"]')).to_have_text("Storm")
     get('[data-gust="42"]').click()
     expect(get("#wind-alert")).to_contain_text("Site clearance still required")
     expect(get("#score")).to_have_text("72 / 100")

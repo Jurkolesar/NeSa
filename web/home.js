@@ -12,22 +12,28 @@
       menu.focus();
     }
   });
+  const sections = Array.from(document.querySelectorAll('nav a'), link => ({
+    link, section: $(link.hash)
+  }));
+  let activeLink;
   function updateHeader() {
+    const next = sections.find(({section}) => {
+      const {top, bottom} = section.getBoundingClientRect();
+      return top <= innerHeight * .4 && bottom > innerHeight * .4;
+    })?.link;
+    if (next !== activeLink) {
+      activeLink?.removeAttribute('aria-current');
+      next?.setAttribute('aria-current', 'location');
+      activeLink = next;
+    }
     $('header').classList.toggle('solid', scrollY > 38);
     const progress = Math.min(1, scrollY / innerHeight);
     $('#field').style.transform = `scale(${1 + progress * 1.35})`;
     $('#field').style.opacity = 1 - progress;
   }
   window.addEventListener('scroll', updateHeader, {passive: true});
+  window.addEventListener('resize', updateHeader);
   updateHeader();
-  const sectionObserver = new IntersectionObserver(entries => {
-    for (const entry of entries) {
-      const link = $(`nav [href="#${entry.target.id}"]`);
-      if (entry.isIntersecting) link.setAttribute('aria-current', 'location');
-      else link.removeAttribute('aria-current');
-    }
-  }, {rootMargin: '-32% 0px -53%'});
-  document.querySelectorAll('.block').forEach(section => sectionObserver.observe(section));
 
   // Keep old dashboard bookmarks working without taking over the homepage anchors.
   if (/^#(overview|inspections|orders|reports|calls)(\/|$)/.test(location.hash)) {
