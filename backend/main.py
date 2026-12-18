@@ -1,10 +1,11 @@
 """Single-worker FastAPI service for the GridMind demo."""
+
 import asyncio
 import base64
 import json
 import os
 import tempfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -13,16 +14,30 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints
 
-from backend.pipeline import (DATA, EXTENSIONS, FOLDER, ROOT, SAMPLES, accuracy,
-                              mock, photos, run, save, towers, work_orders)
+from backend.pipeline import (
+    DATA,
+    EXTENSIONS,
+    FOLDER,
+    ROOT,
+    SAMPLES,
+    accuracy,
+    mock,
+    photos,
+    run,
+    save,
+    towers,
+    work_orders,
+)
 from vision.grok import complete_json
 from vision.rank import fetch_weather, rank
 
 BATCH = DATA / "batch.json"
 SESSION = DATA / "session.json"
-batch = json.loads(BATCH.read_text()) if BATCH.exists() else {
-    "folder": str(SAMPLES), "findings": run(demo=True)
-}
+batch = (
+    json.loads(BATCH.read_text())
+    if BATCH.exists()
+    else {"folder": str(SAMPLES), "findings": run(demo=True)}
+)
 session = json.loads(SESSION.read_text()) if SESSION.exists() else {}
 orders = work_orders(batch["findings"])
 logs = session.get("logs", {})
@@ -60,12 +75,19 @@ async def protect_writes(request: Request, call_next):
 
 
 def now():
-    return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+    return datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
 def emit(kind, message, order_id=None):
-    events.append(dict(id=len(events) + 1, timestamp=now(), type=kind,
-                       work_order_id=order_id, message=message))
+    events.append(
+        {
+            "id": len(events) + 1,
+            "timestamp": now(),
+            "type": kind,
+            "work_order_id": order_id,
+            "message": message,
+        }
+    )
     persist()
 
 
@@ -86,8 +108,11 @@ async def stream(request: Request):
             if offset == len(events):
                 yield ": heartbeat\n\n"
 
-    return StreamingResponse(frames(), media_type="text/event-stream",
-                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+    return StreamingResponse(
+        frames(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
@@ -119,7 +144,9 @@ class Fix(OrderRef):
 
 
 class Transcript(OrderRef):
-    transcript: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=32000)]
+    transcript: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=32000)
+    ]
 
 
 def lookup(rows, key, label):
@@ -166,21 +193,36 @@ async def procedure(id: str, n: int):
     if not 1 <= n <= len(steps):
         raise HTTPException(404, "Unknown step")
     emit("procedure", f"{id} · Step {n} retrieved")
-    return dict(procedure_id=id, step=n, total=len(steps), text=steps[n - 1])
+    return {"procedure_id": id, "step": n, "total": len(steps), "text": steps[n - 1]}
 
 
 @app.get("/weather_alert/{tower_id}")
 async def weather_alert(tower_id: str, debug: bool = False):
     tower = lookup(towers, tower_id, "tower")
-    weather = {"next_hour_gusts": None, "source": "debug"} if debug else (
-        await asyncio.to_thread(fetch_weather, tower)
+    weather = (
+        {"next_hour_gusts": None, "source": "debug"}
+        if debug
+        else (await asyncio.to_thread(fetch_weather, tower))
     )
     gusts = weather["next_hour_gusts"]
     alert = True if debug else None if gusts is None else gusts > 50
-    reason = ("Demo alert" if debug else "Forecast unavailable" if gusts is None
-              else "Forecast gusts exceed 50 km/h" if alert else "No gust alert")
+    reason = (
+        "Demo alert"
+        if debug
+        else "Forecast unavailable"
+        if gusts is None
+        else "Forecast gusts exceed 50 km/h"
+        if alert
+        else "No gust alert"
+    )
     emit("weather_alert", f"{tower_id} · {reason}")
-    return dict(tower_id=tower_id, alert=alert, gusts_kmh=gusts, reason=reason, source=weather["source"])
+    return {
+        "tower_id": tower_id,
+        "alert": alert,
+        "gusts_kmh": gusts,
+        "reason": reason,
+        "source": weather["source"],
+    }
 
 
 @app.get("/safety_checklist/{work_order_id}")
@@ -188,27 +230,36 @@ async def checklist(work_order_id: str):
     require(work_order_id)
     recorded = field(work_order_id)["checks"]
     emit("safety_checklist", "Safety checklist retrieved", work_order_id)
-    return dict(work_order_id=work_order_id, checks=[
-        dict(id=key, text=text, passed=recorded.get(key, {}).get("passed"))
-        for key, text in mock["checks"].items()
-    ])
+    return {
+        "work_order_id": work_order_id,
+        "checks": [
+            {"id": key, "text": text, "passed": recorded.get(key, {}).get("passed")}
+            for key, text in mock["checks"].items()
+        ],
+    }
 
 
 @app.post("/approve")
 async def approve(body: OrderRef):
     if running:
         raise HTTPException(409, "Inspection in progress")
-    return transition(require(body.work_order_id, "pending"), "approved", "approve", "Approved by office")
+    return transition(
+        require(body.work_order_id, "pending"), "approved", "approve", "Approved by office"
+    )
 
 
 @app.post("/log_check")
 async def log_check(body: Check):
     order = require(body.work_order_id, "approved", "in_progress")
     lookup(mock["checks"], body.check_id, "check")
-    entry = dict(check_id=body.check_id, passed=body.passed, timestamp=now())
+    entry = {"check_id": body.check_id, "passed": body.passed, "timestamp": now()}
     field(order["id"])["checks"][body.check_id] = entry
-    transition(order, "in_progress" if body.passed else "handoff", "log_check",
-               f"{body.check_id} {'passed' if body.passed else 'failed · handoff required'}")
+    transition(
+        order,
+        "in_progress" if body.passed else "handoff",
+        "log_check",
+        f"{body.check_id} {'passed' if body.passed else 'failed · handoff required'}",
+    )
     return dict(work_order_id=order["id"], **entry)
 
 
@@ -220,7 +271,9 @@ async def log_finding(body: Finding):
         raise HTTPException(409, "Complete safety checks first")
     entry = dict(**body.model_dump(), timestamp=now())
     log["findings"].append(entry)
-    transition(order, "false_alarm" if body.false_alarm else "in_progress", "log_finding", body.finding)
+    transition(
+        order, "false_alarm" if body.false_alarm else "in_progress", "log_finding", body.finding
+    )
     return entry
 
 
@@ -244,8 +297,12 @@ async def confirm(body: Fix):
 
 @app.post("/close_work_order")
 async def close(body: OrderRef):
-    return transition(require(body.work_order_id, "fixed", "false_alarm"),
-                      "closed", "close_work_order", "Work order closed")
+    return transition(
+        require(body.work_order_id, "fixed", "false_alarm"),
+        "closed",
+        "close_work_order",
+        "Work order closed",
+    )
 
 
 class Summary(BaseModel):
@@ -265,22 +322,35 @@ async def report(body: Transcript):
         "explicitly completed numbered steps, used parts and observed findings. Use empty "
         "arrays when absent. Never infer a safety check, timestamp, approval or closure. "
         "The tool records override transcript claims. Input data: "
-        + json.dumps({"order": order, "transcript": body.transcript,
-                      "records": {k: v for k, v in log.items() if k != "report"}})
+        + json.dumps(
+            {
+                "order": order,
+                "transcript": body.transcript,
+                "records": {k: v for k, v in log.items() if k != "report"},
+            }
+        )
     )
     try:
-        draft = await asyncio.to_thread(complete_json, prompt, Summary.model_json_schema(),
-                                        validator=Summary)
+        draft = await asyncio.to_thread(
+            complete_json, prompt, Summary.model_json_schema(), validator=Summary
+        )
         source = "grok"
     except RuntimeError:
-        draft = dict(steps_done=[], parts=[], findings=[], summary=body.transcript[:1500])
+        draft = {"steps_done": [], "parts": [], "findings": [], "summary": body.transcript[:1500]}
         source = "local"
-        emit("fallback", "Grok unavailable · using field records and transcript excerpt", order["id"])
-    result = dict(work_order_id=order["id"], steps_done=log["steps_done"],
-                  safety_checks=list(log["checks"].values()),
-                  findings=[row["finding"] for row in log["findings"]] or draft["findings"],
-                  parts=log["parts"] if log["steps_done"] else draft["parts"],
-                  result=order["status"], summary=draft["summary"], source=source)
+        emit(
+            "fallback", "Grok unavailable · using field records and transcript excerpt", order["id"]
+        )
+    result = {
+        "work_order_id": order["id"],
+        "steps_done": log["steps_done"],
+        "safety_checks": list(log["checks"].values()),
+        "findings": [row["finding"] for row in log["findings"]] or draft["findings"],
+        "parts": log["parts"] if log["steps_done"] else draft["parts"],
+        "result": order["status"],
+        "summary": draft["summary"],
+        "source": source,
+    }
     if not log["steps_done"]:
         result["steps_done"] = draft["steps_done"]
     log["report"] = result
@@ -291,12 +361,25 @@ async def report(body: Transcript):
 @app.get("/dashboard")
 async def dashboard():
     rows = batch["findings"]
-    return dict(mode="demo" if rows[0]["source"] == "demo" else "inspection",
-                running=running, grok=bool(os.getenv("XAI_API_KEY", "").strip()),
-                findings=rows, orders=list(orders.values()), accuracy=accuracy(rows),
-                reports=[log["report"] for log in logs.values() if "report" in log],
-                events=events[-100:], **{k: mock[k] for k in
-                                        ("towers", "stock", "technicians", "procedures", "checks")})
+    cache = DATA / "part_notes.json"
+    notes = json.loads(cache.read_text()) if cache.exists() else {}
+    references = {
+        part: {name: note[name] for name in ("supplier", "excerpt", "fetched_at")}
+        for part, note in notes.items()
+        if part in mock["stock"]
+    }
+    return dict(
+        mode="demo" if rows[0]["source"] == "demo" else "inspection",
+        running=running,
+        grok=bool(os.getenv("XAI_API_KEY", "").strip()),
+        part_notes=references,
+        findings=rows,
+        orders=list(orders.values()),
+        accuracy=accuracy(rows),
+        reports=[log["report"] for log in logs.values() if "report" in log],
+        events=events[-100:],
+        **{k: mock[k] for k in ("towers", "stock", "technicians", "procedures", "checks")},
+    )
 
 
 def finding(key):
@@ -324,12 +407,14 @@ async def review(body: Review):
         raise HTTPException(409, "Not available for review")
     row.update(defect=body.defect, severity=body.severity, needs_review=False)
     row.update(rank(row, towers[row["tower_id"]], row["weather"]))
-    session.setdefault("reviews", {})[row["id"]] = {k: row[k] for k in
-        ("defect", "severity", "needs_review", "risk_score", "risk_reason", "fix_by")}
+    session.setdefault("reviews", {})[row["id"]] = {
+        k: row[k]
+        for k in ("defect", "severity", "needs_review", "risk_score", "risk_reason", "fix_by")
+    }
     orders.update(work_orders([row]))
     save(DATA / "findings.json", batch["findings"])
     emit("review", f"{row['tower_id']} reviewed · {body.defect}")
-    return dict(finding_id=row["id"], needs_review=False)
+    return {"finding_id": row["id"], "needs_review": False}
 
 
 class Upload(BaseModel):

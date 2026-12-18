@@ -232,6 +232,7 @@ function modal(title, content, wide=false) {
 function detail(f) {
   const t = tower(f.tower_id), o = orderFor(f), w = f.weather;
   const tech = o && data.technicians.find(a => a.id === o.technician_id);
+  const note = data.part_notes?.[o?.part];
   modal(`${f.tower_id} · ${t.name}`,`<div class="detail">
     ${photo(f)}<div class="detail-body"><div class="detail-title"><h2>${names[f.defect]}</h2>${badge(f)}</div>
     <p>${esc(f.reason)}</p>
@@ -245,6 +246,8 @@ function detail(f) {
       <button class="primary">Save review</button></form>` : ''}
     ${o ? `<h3>${o.id} · ${statuses[o.status]}</h3>
     <p>${tech.name} · ${o.part ? `${o.part} (${data.stock[o.part]} in stock)` : 'Specialist review'}</p>
+    ${note ? `<details><summary>Supplier reference · ${esc(note.supplier)}</summary>
+      <p>${esc(note.excerpt)}</p><p class="muted">Olostep · ${date(note.fetched_at)} · Unverified catalog text</p></details>` : ''}
     <details><summary>Procedure and safety checks</summary>
     <ul>${Object.values(data.checks).map(text=>`<li>${esc(text)}</li>`).join('')}</ul>
     <ol>${data.procedures[o.procedure_id].map(step=>`<li>${esc(step)}</li>`).join('')}</ol></details>
