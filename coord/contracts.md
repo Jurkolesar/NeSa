@@ -11,7 +11,7 @@ not authority to perform work or switch equipment.
 - Field tools use `Authorization: Bearer <FIELD_API_KEY>` over HTTPS. Configure
   this as a **secret header** in Mazed; never put it in prompts or arguments.
   Missing/wrong credentials: 401. Field credentials cannot use office routes
-  (403), including `/approve`, `/clear_stop`, `/pipeline`, `/dashboard`, `/events`,
+  (403), including `/approve`, `/clear_stop`, `/pipeline`, `/events`,
   `/review`, `/photo`, `/reports` and `/grid`. Office uses HTTP Basic user
   `office` with `OFFICE_API_KEY` as password. Use distinct values. The isolated
   unconfigured loopback demo only accepts simulated field requests with
@@ -29,6 +29,33 @@ not authority to perform work or switch equipment.
   never unlocks work. Only an office operator can clear a weather stop after
   a fresh non-alert reading. Other safety handoffs cannot be cleared this way.
 
+## Dispatcher tools (field Bearer authentication)
+
+`GET /dashboard` with field credentials returns only `findings`, `orders`, `towers`
+with the same record shapes as the office view. No approval capability.
+Every successful new action emits an event named after its route. Use
+`Idempotency-Key` to retry writes. Dispatch requires approved status; booking,
+reservation and purchase requests require approved or in-progress work.
+
+- `POST /dispatch` `{"work_order_id":"WO-001","technician_id":"TECH-01","accepted":false,"reason":"On another job"}`
+  → `{"work_order_id":"WO-001","technician_id":"TECH-01","dispatch":"declined","next_technician_id":"TECH-02"}`.
+  `reason` optional. Acceptance assigns the technician, returns `"dispatch":"accepted"`
+  and null next ID. A final decline returns null next ID and creates an office handoff.
+- `GET /outage_windows/WO-001` → `{"work_order_id":"WO-001","section":"West","fix_by":"2026-12-19","windows":[{"id":"OUT-1","start":"2026-12-19T07:00:00Z","hours":4,"available":true,"booked_by":null}]}`.
+- `POST /book_outage` `{"work_order_id":"WO-001","outage_id":"OUT-1"}` →
+  `{"work_order_id":"WO-001","outage_id":"OUT-1","start":"2026-12-19T07:00:00Z","hours":4}`.
+  Wrong section, unavailable, already booked or starting after fix_by (UTC date): 409.
+- `POST /reserve_part` `{"work_order_id":"WO-001"}` → `{"part":"insulator","reserved":true,"stock_left":4}`.
+  One per order. Shortage → `{"part":"fastener","reserved":false,"stock_left":0,"supplier":null}`
+  or cached supplier reference in place of null. No supplier calls.
+- `POST /purchase_request` `{"work_order_id":"WO-005","part":"fastener","quantity":1}`
+  → `{"request_id":"PR-001","status":"requested"}`. Required part only, positive integer;
+  one request per order. No purchase.
+- `POST /report_defect` `{"tower_id":"T-001","defect":"birds_nest","severity":2,"description":"Nest on the cross-arm above the east string","reported_by":"field_agent"}`
+  → `{"finding_id":"F-031","needs_review":true}`. Defect enum as review except `none`,
+  severity 1–5. No photo, model prediction or order. Office review creates or dismisses.
+  Repeat identical submissions deduplicate; use a distinct idempotency key for a new incident.
+
 ## Lookups
 
 `GET /work_order/WO-001`
@@ -40,6 +67,10 @@ Status: `pending`, `approved`, `in_progress`, `handoff`, `fixed`, `false_alarm`,
 `weather` is the latest weather response plus `timestamp`; `handoff` contains
 `who` and `reason`; `findings` and `parts` are arrays of strings.
 Dashboard orders additionally include `channel` (null, `field` or `simulation`).
+Both order views also return `dispatch`, `outage`, `reservation`, `purchase_request`
+(null or the corresponding response object above). `part` remains the required
+part name or null; `parts` remains the list actually used. `steps_done` and
+`safety_checks` remain authoritative on reconnect.
 
 `GET /tower/T-001`
 ```json
