@@ -108,8 +108,8 @@
     if (event?.type!=='incoming_call' || event.person_id!==person || !event.call_id ||
         (worker ? !token || event.kind==='manager' : event.kind!=='manager') ||
         seen.has(event.call_id) || !(Date.parse(event.expires_at)>Date.now())) return;
-    // Ignore SSE backlog on reload, while retaining reconnects after this navigation.
-    if (event.timestamp && Date.parse(event.timestamp)<performance.timeOrigin-1000) return;
+    // A technician can open an invitation after the call started.
+    if (!worker && event.timestamp && Date.parse(event.timestamp)<performance.timeOrigin-1000) return;
     seen.add(event.call_id);
     pending.push(event);
     nextCall();
@@ -122,7 +122,7 @@
     audio.remove();
     call.audio.delete(track);
   }
-  function finish(call,message) {
+  function finish(call,message,failed=false) {
     if (!call || active!==call) return;
     active = null;
     clearTimeout(call.timeout);
@@ -133,6 +133,12 @@
     call.room?.disconnect(true);
     panel.close();
     panel.replaceChildren();
+    if (failed && !pending.length) {
+      show('Spojenie zlyhalo',`<p role="alert" id="phone-failure"></p>
+        <div class="phone-actions">${button('dismiss','Zavrieť')}</div>`);
+      set('failure',message);
+      return;
+    }
     if (message) {
       if (worker) set('state',message);
       else notify(message);
@@ -170,7 +176,10 @@
       });
       room.on(LK.RoomEvent.TrackUnsubscribed,track=>detach(call,track));
       room.on(LK.RoomEvent.AudioPlaybackStatusChanged,playback);
-      room.on(LK.RoomEvent.Disconnected,()=>finish(call,'Hovor sa skončil.'));
+      room.on(LK.RoomEvent.Disconnected,()=>{
+        if (call.connected) finish(call,'Hovor sa skončil.');
+        else finish(call,'Médiá sa nepripojili. Skontrolujte sieť a prístup k LiveKit.',true);
+      });
       room.on(LK.RoomEvent.Reconnecting,()=>{ if (active===call) set('status','Obnovujem spojenie…'); });
       room.on(LK.RoomEvent.Reconnected,()=>{ if (active===call) set('status','Hovor prebieha'); });
       await room.connect(access.url,access.token);
@@ -181,6 +190,7 @@
         return room.disconnect(true);
       }
       get('actions').insertAdjacentHTML('afterbegin',button('mute','Stíšiť mikrofón'));
+      call.connected = true;
       set('status','Hovor prebieha');
       playback();
       if (worker) {
@@ -199,7 +209,7 @@
         }
       }
     } catch (err) {
-      finish(call,err.status ? err.message : 'Hovor sa nepodarilo spojiť. Skontrolujte sieť a povolenie mikrofónu.');
+      finish(call,err.status ? err.message : 'Hovor sa nepodarilo spojiť. Skontrolujte sieť a povolenie mikrofónu.',true);
     }
   }
 
