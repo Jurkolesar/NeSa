@@ -213,9 +213,6 @@ def pipeline(request: Request, body: Inspection, tasks: BackgroundTasks):
         raise HTTPException(422, "Select a registered tower and upload inspection media")
     if body.live and not paid_enabled():
         raise HTTPException(403, "Paid inference is disabled")
-    if upload and paid_enabled():
-        # Demo default: every uploaded batch goes through Grok while paid inference is on.
-        body.live = True
     if upload != bool(body.tower_id):
         raise HTTPException(422, "Select a tower for uploaded media")
     if (upload and body.sample) or (body.images and body.video):
