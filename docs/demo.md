@@ -4,7 +4,7 @@ One continuous take. Phone on speaker. Dashboard visible. API already approved f
 
 | Time | Picture | What you say and do |
 | --- | --- | --- |
-| 0:00 | Tower photo, then the phone | "A technician is on tower T-001. The office already released a broken-insulator job. They call GridMind instead of reading a PDF in the wind." |
+| 0:00 | Tower photo, then the phone | "A technician is on tower T-001. The office already released a broken-insulator job. They call Elostirion instead of reading a PDF in the wind." |
 | 0:12 | Call connects | Technician: "Tower T-001. Work order WO-001." Agent: "Checking that now." Then it names Devínska Nová Ves, the broken insulator, and the clamp replaced in February 2025. |
 | 0:28 | Dashboard shows the checklist events | Agent reads C1 only. Technician: "Yes." Same for C2 and C3. Each yes is one log_check on the dashboard. |
 | 0:50 | Technician looks at the hardware | "Cracked disc on the insulator." Agent logs the finding. It does not start a step before this. |

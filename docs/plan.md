@@ -1,4 +1,4 @@
-# GridMind
+# Elostirion
 
 Hackathon ends 18:00.
 

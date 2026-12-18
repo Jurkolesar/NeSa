@@ -1,4 +1,4 @@
-# GridMind
+# Elostirion
 
 Drone photos of power lines go to Grok vision. Defects become a risk rank, then a work order. A technician on the tower calls a Mazed voice agent. The agent calls the office HTTP API during the call, files a repair report, and the dashboard updates live.
 
