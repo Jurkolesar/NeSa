@@ -15,15 +15,16 @@ change to storage, modes or seeding must keep it working:
   T-001 to T-010, technicians TECH-01 Martin Horváth and TECH-02 Eva Nováková,
   outage windows OUT-1 to OUT-3, the current stock, the 30 sample findings and
   their work orders, including WO-001 on T-001 with procedure P-01.
-- An empty operational workspace is opt-in only, through an explicit setting,
-  never the default. Switching modes never deletes the demo workspace.
+- For local rehearsals the operational workspace is opt-in. The hosted website
+  uses operational storage unless explicitly configured for a demo. Switching
+  modes never deletes the demo workspace.
 - Field routes, their JSON shapes, the field Bearer key, and the field view of
   `GET /dashboard` (`findings`, `orders`, `towers`) stay as documented below.
 - Order IDs keep following finding IDs (F-001 → WO-001).
 
-`ELO_WORKSPACE=operational` selects the isolated operational store; otherwise
-the application runs the demo. New uploads append to the demo and do not
-replace the original orders. Demo resources are fixed, not editable.
+`ELO_WORKSPACE=operational` selects the isolated operational store locally.
+In the demo workspace new uploads append to the demo and do not replace
+the original orders. Demo resources are fixed, not editable.
 
 ## LiveKit calls and office decisions
 
@@ -383,13 +384,16 @@ data: {"id":1,"timestamp":"2026-12-18T12:00:00Z","type":"log_check","work_order_
 
 ### Workspace modes
 
-`ELO_WORKSPACE` selects the workspace: `demo` (default when unset) or
-`operational`. Each mode has its own tables (`elo_*` for demo, `elo_live_*` for
+`ELO_WORKSPACE` selects the workspace: `demo` or `operational`. If unset, Vercel
+selects `operational` and local rehearsal servers retain `demo`. The dashboard,
+worker phone and field API on a server always use the same workspace, including
+technicians, assignment proposals, weather and calls. Explicit `demo` is for
+isolated rehearsals only. Each mode has its own tables (`elo_*` for demo, `elo_live_*` for
 operational), so switching never deletes or overwrites the other. Any other value
 stops the server at startup. The office `GET /dashboard` includes
 `workspace: "demo"|"operational"`, and the dashboard header shows it. The demo
 workspace keeps everything in "Demo workspace guarantee". The operational
-workspace is described below and is opt-in.
+workspace is described below.
 
 ### Operational workspace
 

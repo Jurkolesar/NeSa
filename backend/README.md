@@ -6,7 +6,7 @@ Run from the repository root, Python 3.12:
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r backend/requirements.txt
-uvicorn backend.main:app --host 127.0.0.1 --port 8765
+ELO_WORKSPACE=operational uvicorn backend.main:app --host 127.0.0.1 --port 8765
 ```
 
 Open `http://127.0.0.1:8765` for the project homepage. **Run demo** steps through
@@ -16,11 +16,14 @@ browser only; it never contacts Mazed or changes a work order. The presentation
 and its exact list of public static files in `backend/access.py` need no login.
 
 Choose **Open dashboard** or visit `http://127.0.0.1:8765/office.html` for Elostirion.
-The default demo seeds 30 InsPLAD photos, WO-001 on T-001, two technicians,
-outages and stock on first use. To rehearse from scratch without deleting
-orders, point `ELO_DATA_DIR` to a new local directory with `DATABASE_URL` unset.
-Set `ELO_WORKSPACE=operational` explicitly for the isolated, initially empty
-live workspace. **Add tower** there with the actual section and coordinates.
+The operational office starts empty. Vercel defaults to `operational`; use the
+command above locally and set the same `ELO_WORKSPACE` for CLI jobs. An unset
+local server or explicit `ELO_WORKSPACE=demo` uses a separate rehearsal
+workspace with 30 InsPLAD photos, WO-001 on T-001, two technicians, outages
+and stock. To rehearse from scratch without deleting orders, point `ELO_DATA_DIR`
+to a new local directory with `DATABASE_URL` unset.
+
+In the operational workspace **Add tower** with the actual section and coordinates.
 **Upload photos or video** takes one tower per batch: up to 50 photos or
 one MP4, MOV or WebM, 3 MiB total. FFmpeg samples at seconds 0–29, at most
 30 images. Identical frames can reuse the same inference.
