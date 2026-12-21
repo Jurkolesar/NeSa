@@ -54,7 +54,6 @@ main {padding-bottom:40px}
 
 /* The office and public walkthrough share a black instrument bar. */
 @media (prefers-reduced-motion:no-preference) {
-  @view-transition {navigation:auto}
   header {view-transition-name:instrument-bar}
   ::view-transition-group(*) {animation-duration:.48s}
   :root:has(.paused)::view-transition-group(*) {animation-duration:0s}

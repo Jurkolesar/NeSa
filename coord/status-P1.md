@@ -1,5 +1,8 @@
 # P1 status
 
+- Current task (P1, complete): Stabilize local homepage navigation to the office and grid. Files: web/{index.html,office.html,home.css,office.css}, scripts/check_homepage.py, coord/status-P1.md.
+- Done: Independent review verified early transition opt-in and grid clearance. 10/10 Chrome navigations from the weather scene started native transitions without page errors. All four responsive walkthroughs passed, including ticker clearance. Blockers: none. What you need from the other person: nothing.
+
 - Current task (P1, complete): Local Elostirion homepage and dashboard redesign with moving panoramas and the oversized outline footer. Files: web/{index.html,home.css,home.js,landscape.js,assets/,office.html,style.css,office.css,viewas.css,chief.css,app.js}, backend/access.py, scripts/check_homepage.py, coord/{contracts,status-P1}.md. Five presentation images added to the contract.
 - Done: Four browser sizes passed the walkthrough, footer, motion preferences, office navigation and work-order bounds checks. 21 backend field and technician tests passed. Independent verification covered mobile and desktop, risk meters, motion and footer layout. Authenticated technician data checked with a test fixture. No paid calls or live operations.
 - Local-only hosting (P1): `vercel.json` excludes only `cursor/asi-local-home-403c` from auto-deployment. Verified the branch name and Vercel schema; other branches keep their existing behavior.

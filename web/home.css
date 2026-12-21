@@ -1,5 +1,4 @@
 @media (prefers-reduced-motion: no-preference) {
-  @view-transition { navigation: auto }
   header { view-transition-name: instrument-bar }
   ::view-transition-group(*) { animation-duration: .48s }
   :root:has(.paused)::view-transition-group(*) { animation-duration: 0s }
@@ -342,7 +341,7 @@ dialog::backdrop { background: #090909bb; backdrop-filter: blur(10px) }
 
 /* Walkthrough */
 .block { width: min(1180px, 100% - 2 * var(--gutter)); margin: auto; padding: clamp(72px, 8vw, 120px) 0; scroll-margin-top: 60px }
-#grid { width: 100%; isolation: isolate; position: relative; overflow: hidden; text-align: center; height: 90svh; min-height: 580px; padding: 14svh var(--gutter) 0 }
+#grid { width: 100%; isolation: isolate; position: relative; overflow: hidden; text-align: center; height: 90svh; min-height: 580px; scroll-margin-top: 0; padding: max(110px, 14svh) var(--gutter) 0 }
 #grid .copy { margin: 16px auto 0; max-width: 44vw }
 #forecast { position: absolute; bottom: 5%; left: 50%; transform: translateX(-50%); padding: 12px 15px; border: 1px solid var(--line); background: #101010e6 }
 #forecast:is(:hover,[aria-pressed=true]) { color: var(--accent); border-color: var(--accent) }
@@ -546,7 +545,7 @@ footer a:hover { color: #ff594e }
   #voice .copy { display: none }
   #voice .note { margin-top: 0 }
   #workflow .console, #booking { scroll-margin-top: 86px }
-  #grid { padding-top: 10svh }
+  #grid { padding-top: max(80px, 10svh) }
   #grid .copy { max-width: 17em; font-size: 16px }
   .actions { margin-top: 24px; gap: 9px }
   .actions .btn { padding: 0 18px; height: 44px; font-size: 14px }

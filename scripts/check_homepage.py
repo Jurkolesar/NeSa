@@ -7,6 +7,29 @@ from playwright.sync_api import expect, sync_playwright
 BASE = "http://127.0.0.1:" + os.environ.get("ELO_TEST_PORT", "8765")
 
 
+def check_slide_navigation(browser):
+    page = browser.new_page(viewport={"width": 1440, "height": 900}, reduced_motion="no-preference")
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.add_init_script("""addEventListener('pagereveal', event => {
+        window.navigationReady = event.viewTransition?.ready;
+    })""")
+    page.goto(BASE)
+    page.locator("#forward").click()
+    expect(page.locator("#number")).to_have_text("02")
+    page.wait_for_function("document.querySelector('.turbines use').getAnimations()[0].currentTime > 300")
+    page.locator("a.office").click()
+    expect(page.locator(".stats")).to_be_visible()
+    if page.evaluate("'onpagereveal' in window"):
+        page.wait_for_function("'navigationReady' in window")
+        assert page.evaluate("window.navigationReady instanceof Promise")
+        page.evaluate("window.navigationReady")
+    expect(page.locator("h1")).to_have_text("Operations overview")
+    assert not errors, errors
+    page.close()
+    print("Weather slide to office navigation passed")
+
+
 def check_motion(browser):
     page = browser.new_page(viewport={"width": 1440, "height": 900})
     errors = []
@@ -86,6 +109,9 @@ def check(browser, width, height):
     expect(get("#finding")).to_have_text("Broken insulator")
     get("#dismiss").click()
     get('.horizon a').click()
+    assert page.evaluate("""document.querySelector('.ticker').getBoundingClientRect().bottom <= 1 &&
+        document.querySelector('#grid .eyebrow').getBoundingClientRect().top >
+        document.querySelector('header').getBoundingClientRect().bottom""")
     get("#forecast").click()
     expect(get("#forecast")).to_have_attribute("aria-pressed", "true")
     get(".pin").first.click()
@@ -214,6 +240,7 @@ def check(browser, width, height):
 if __name__ == "__main__":
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel=os.environ.get("ELO_TEST_CHANNEL"))
+        check_slide_navigation(browser)
         check_motion(browser)
         for viewport in [(1366, 768), (800, 950), (390, 844), (320, 670)]:
             check(browser, *viewport)

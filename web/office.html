@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#060508">
+  <!-- Chrome checks navigation opt-in before external styles necessarily load. -->
+  <style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto } }</style>
   <script src="/theme.js"></script>
   <script src="/viewas.js"></script>
   <link rel="stylesheet" href="/viewas.css">
