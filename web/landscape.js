@@ -1,17 +1,38 @@
+// A pause chosen on either page also applies after navigating to the other.
+(() => {
+  const motion = document.querySelector('#motion');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const key = 'elostirion-paused';
+  function apply(paused) {
+    document.body.classList.toggle('paused', paused);
+    motion.querySelector('use')?.setAttribute('href', paused ? '#play' : '#pause');
+    motion.title = paused ? 'Play animation' : 'Pause animation';
+    motion.setAttribute('aria-label', motion.title);
+    document.dispatchEvent(new CustomEvent('motionchange', {detail: {paused}}));
+  }
+  let saved = false;
+  try { saved = localStorage.getItem(key) === 'true'; } catch {}
+  apply(reduced.matches || saved);
+  motion.onclick = () => {
+    saved = !document.body.classList.contains('paused');
+    try { localStorage.setItem(key, String(saved)); } catch {}
+    apply(saved);
+  };
+  reduced.onchange = () => apply(reduced.matches || saved);
+})();
+
 function mountLandscape(scene, compact = false) {
   const paper = scene.querySelector('canvas:first-child').getContext('2d');
   const lights = scene.querySelector('canvas:last-child').getContext('2d');
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const {sin, cos, PI} = Math;
   let width, height, mobile, seed, drone, wires, beacons;
-  let paused = reduced.matches, clock = 0, last = 0, frame;
+  let paused = document.body.classList.contains('paused'), clock = 0, last = 0, frame;
   let pointer, storm = false, stars, drops;
   let steer = 0;
   const resize = new ResizeObserver(draw);
   resize.observe(scene);
   // Office intake reuses only the static landscape, never the demo controls.
   if (compact) return resize;
-  const motion = document.querySelector('#motion');
   const grid = scene.parentElement;
   let visible = false;
 
@@ -390,7 +411,7 @@ function mountLandscape(scene, compact = false) {
   }
 
   function tick(now) {
-    if (now - last >= 32) {
+    if (now - last >= 15) {
       const delta = Math.min(64, now - last);
       clock += delta;
       last = now;
@@ -401,20 +422,15 @@ function mountLandscape(scene, compact = false) {
 
   function update() {
     cancelAnimationFrame(frame);
-    motion.querySelector('use').setAttribute('href', paused ? '#play' : '#pause');
-    const label = paused ? 'Play animation' : 'Pause animation';
-    motion.setAttribute('aria-label', label);
-    document.body.classList.toggle('paused', paused);
     if (visible && !paused && !document.querySelector('#viewer').open) frame = requestAnimationFrame(tick);
   }
 
-  motion.onclick = () => { paused = !paused; update(); };
+  document.addEventListener('motionchange', event => { paused = event.detail.paused; update(); });
   new MutationObserver(update).observe(document.querySelector('#viewer'), {attributeFilter: ['open']});
   grid.addEventListener('forecast', event => {
     storm = event.detail.storm;
     draw();
   });
-  reduced.onchange = () => { paused = reduced.matches; update(); };
   grid.onpointermove = e => { pointer = [e.clientX, e.clientY - grid.getBoundingClientRect().top]; };
   grid.onpointerleave = () => { pointer = null; };
   new IntersectionObserver(([entry]) => {

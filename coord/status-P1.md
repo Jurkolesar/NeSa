@@ -1,5 +1,8 @@
 # P1 status
 
+- Current task (P1, in progress): Extend the localhost redesign to the dashboard and add smoother motion. Files: web/{office.html,style.css,office.css,viewas.css,chief.css,app.js,home.js,home.css,index.html,landscape.js}, scripts/check_homepage.py, coord/status-P1.md. Acceptance: dashboard navigation, filters, roles, modals, animation and reduced motion across desktop and mobile.
+- Done: previous homepage pass passed the four viewport smoke tests and 18 field/access tests. Blockers: none for local use. What you need from the other person: nothing.
+
 - Current task (P1, in progress): Rebuild the public Elostirion homepage for localhost using ASI's visual design and moving animations. Files: web/{index.html,home.css,home.js,landscape.js,assets/}, backend/access.py, scripts/check_homepage.py, coord/{contracts,status-P1}.md. The contract lists five static images including separate cloud and tower layers. Acceptance: responsive hero, grid and demo interactions, accessible motion and navigation, unchanged office access.
 - Done: local FastAPI preview started. Blockers: ASI's live browser view returns a checkpoint; using a published design capture. What you need from the other person: nothing for this task.
 

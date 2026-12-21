@@ -41,12 +41,20 @@
   const exploreSlide = $('#explore-slide');
   const hero = $('.hero');
   const intro = $('.intro');
+  const headline = Array.from(intro.querySelectorAll('h1 span'));
+  const progress = $('.counter i');
+  const motionEnabled = () => !document.body.classList.contains('paused');
+  document.addEventListener('motionchange', event => {
+    if (event.detail.paused) {
+      document.querySelectorAll('.enter').forEach(element => element.classList.remove('enter'));
+    }
+  });
   const inView = new IntersectionObserver(entries => {
     for (const {target, intersectionRatio} of entries) {
       if (target === hero) {
         hero.classList.toggle('offscreen', intersectionRatio < .04);
       } else if (intersectionRatio >= .04) {
-        target.classList.add('enter');
+        target.classList.toggle('enter', motionEnabled());
         inView.unobserve(target);
       }
     }
@@ -56,20 +64,22 @@
   for (const {section} of sections) inView.observe(section);
   const slides = [
     {
-      heading: $('h1').innerHTML, description: $('.intro p').textContent,
+      heading: headline.map(line => line.textContent), description: $('.intro p').textContent,
       link: exploreSlide.hash, action: exploreSlide.textContent
     },
     {
-      heading: 'Weather<br>risk', description: 'See how a change in wind speed can move a repair up the queue or put it on hold.',
+      heading: ['Weather', 'risk'], description: 'See how a change in wind speed can move a repair up the queue or put it on hold.',
       link: '#demo', action: 'Compare risk'
     },
     {
-      heading: 'Voice<br>dispatch', description: 'Hear a voice agent negotiate an outage window for two repairs on the same line.',
+      heading: ['Voice', 'dispatch'], description: 'Hear a voice agent negotiate an outage window for two repairs on the same line.',
       link: '#voice', action: 'Hear a call'
     }
   ];
   let slide = 0;
-  function changeSlide(delta) {
+  function changeSlide(delta, automatic = false) {
+    intro.setAttribute('aria-live', automatic ? 'off' : 'polite');
+    progress.getAnimations().forEach(animation => { animation.currentTime = 0; });
     slide = (slide + delta + slides.length) % slides.length;
     panoramas.forEach((image, i) => {
       image.inert = i !== slide;
@@ -79,13 +89,14 @@
     // Restart the reveal in the same paint as the new headline.
     intro.classList.remove('enter');
     void intro.offsetWidth;
-    intro.classList.add('enter');
-    $('h1').innerHTML = heading;
+    intro.classList.toggle('enter', motionEnabled());
+    headline.forEach((line, index) => { line.textContent = heading[index]; });
     $('.intro p').textContent = description;
     exploreSlide.href = link;
     exploreSlide.querySelector('span').textContent = action;
     $('#number').textContent = String(slide + 1).padStart(2, '0');
   }
+  progress.addEventListener('animationend', () => changeSlide(1, true));
   $('#back').onclick = () => changeSlide(-1);
   $('#forward').onclick = () => changeSlide(1);
   hero.onkeydown = event => {

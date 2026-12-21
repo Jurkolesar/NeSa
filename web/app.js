@@ -101,6 +101,8 @@ function risks() {
   return `<section class="panel ranking"><div class="section-head"><h2>${icon('triangle-alert')}Risk ranking</h2>${rows.length ? link('inspections/risk') : ''}</div>
     <div class="risk-list">${top.map(f => `<button class="risk-row" data-action="detail" data-id="${esc(f.id)}">
       ${photo(f)}<span class="row-info"><b>${names[f.defect]}</b><small>${esc(f.tower_id)} · ${esc(tower(f.tower_id)?.name || 'Tower unavailable')}</small></span>
+      <span class="risk-score ${risk(f)}" aria-label="Risk ${esc(f.risk_score)} out of 100">${esc(f.risk_score)}<small>/100</small>
+        <span><i style="width:${Math.min(100, Number(f.risk_score))}%"></i></span></span>
       ${badge(f)}${icon('chevron-right',16)}</button>`).join('') || (awaiting ? empty('Awaiting classification','Review outstanding findings before ranking risk.') :
         data.findings.length ? empty('No open risks','Check inspections for new findings.') : empty('No inspections yet','Findings will appear here in order of risk.'))}</div>
       ${awaiting ? `<div class="call-tip">${awaiting} unassessed ${link('inspections/review','Review findings')}</div>`:''}</section>`;
@@ -328,6 +330,32 @@ function reports() {
     || `<div class="panel">${empty('No repair reports yet','A technician’s call transcript generates a report here.')}</div>`}</div>${filter==='all' && !rows.some(r=>fieldFinding(finding(r.finding_id))) ? evaluation() : ''}`;
 }
 
+// Only stage a new view on navigation, not on every live dashboard update.
+function enterView(view) {
+  if (main.dataset.view === view) return;
+  main.dataset.view = view;
+  if (document.body.classList.contains('paused')) return;
+  const entrance = (selector, distance, stagger) => {
+    main.querySelectorAll(selector).forEach((element, i) => {
+      element.animate([
+        {opacity: 0, transform: `translateY(${distance}px)`},
+        {opacity: 1, transform: 'none'}
+      ], {duration: 500, delay: i * stagger, easing: 'cubic-bezier(.2,.75,.22,1)', fill: 'backwards'});
+    });
+  };
+  entrance('.meta, h1, .stat>div, .chief-strip, .ranking, .activity, .crew-board>.panel', 16, 42);
+  entrance('.order-row:nth-child(-n+8), .photo-card:nth-child(-n+10), .risk-row, .resource-row:nth-child(-n+8)', 9, 48);
+  // Roll the actual totals into place without showing made-up intermediate counts.
+  main.querySelectorAll('.stat strong').forEach((value, i) => value.animate(
+    [{transform: 'translateY(-100%)', filter: 'blur(5px)'}, {transform: 'none', filter: 'none'}],
+    {duration: 680, delay: 180 + i * 85, easing: 'cubic-bezier(.18,.78,.18,1)', fill: 'backwards'}
+  ));
+  main.querySelectorAll('.risk-score i').forEach(bar => bar.animate(
+    [{transform: 'scaleX(0)'}, {transform: 'scaleX(1)'}],
+    {duration: 780, delay: 320, easing: 'ease-out', fill: 'backwards'}
+  ));
+}
+
 function render() {
   if (!data) return;
   window.sessionPerson = data.person_id || 'MANAGER';
@@ -338,6 +366,7 @@ function render() {
     document.title = `${data.name} · Elostirion`;
     $('nav').replaceChildren();
     main.innerHTML = crewPage();
+    enterView('crew');
     return;
   }
   ring.hidden = false;
@@ -352,7 +381,7 @@ function render() {
   document.title = `${title} · Elostirion`;
   $('nav').innerHTML = Object.entries(pages).map(([id,[symbol,name]]) =>
     `<a href="#${id}" aria-label="${name}" ${id === page?'aria-current="page"':''}>${icon(symbol,17)}<span>${name}</span><small>${({orders:'Orders',calls:'Calls'})[id] || name}</small></a>`).join('');
-  const lead = `<div class="lead"><div><div class="meta">
+  const lead = `<div class="lead">${home ? '<div class="weather-layer" aria-hidden="true"></div>' : ''}<div><div class="meta">
     <span>${data.workspace === 'demo' ? 'Demo · InsPLAD' : 'Office'}</span><i></i>
     ${new Date().toLocaleDateString('en-GB',{month:'short',day:'numeric',year:'numeric'})}</div>
     <h1>${title}</h1></div>
@@ -365,6 +394,7 @@ function render() {
   const proposals = (page==='orders' || home) && data.proposals?.length ? assignmentPanel() : '';
   main.innerHTML = lead + progress + proposals + (home ? overview() : {inspections,orders,calls,reports,resources,chief:chiefPage}[page]());
   chiefMounted();
+  enterView(`${page}/${filter}`);
 }
 
 function modal(title, content, wide=false) {
