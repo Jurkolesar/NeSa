@@ -12,15 +12,29 @@ def check_motion(browser):
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(BASE)
-    image = page.locator(".panorama img").first
-    expect(image).to_have_css("animation-play-state", "running")
+    layers = [page.locator(selector).first for selector in (
+        ".mountains", ".clouds", ".lines", ".current path", ".ticker ul"
+    )]
+    for layer in layers:
+        expect(layer).to_have_css("animation-play-state", "running")
+    page.wait_for_function("document.querySelector('.lines').getAnimations()[0].currentTime > 300")
     page.locator("#motion").click()
-    expect(image).to_have_css("animation-play-state", "paused")
-    expect(page.locator(".ticker ul").first).to_have_css("animation-play-state", "paused")
+    for layer in layers:
+        expect(layer).to_have_css("animation-play-state", "paused")
     for target in ("#demo", "#voice", "#grid"):
         page.locator("#forward").click()
         expect(page.locator("#explore-slide")).to_have_attribute("href", target)
         expect(page.locator(".panorama[aria-hidden=false]")).to_have_count(1)
+        if target == "#demo":
+            rotor = page.locator(".turbines use").first
+            expect(rotor).to_have_css("animation-play-state", "paused")
+            page.locator("#motion").click()
+            expect(rotor).to_have_css("animation-play-state", "running")
+            page.wait_for_function("document.querySelector('.turbines use').getAnimations()[0].currentTime > 100")
+    expect(rotor).to_have_css("animation-play-state", "paused")
+    page.locator("#explore-slide").click()
+    expect(page.locator("#grid")).to_have_class("block enter")
+    expect(page.locator(".lines")).to_have_css("animation-play-state", "paused")
     assert not errors, errors
     page.close()
     print("Panorama, ticker and slide controls passed")
@@ -36,7 +50,8 @@ def check(browser, width, height):
     page.goto(BASE)
     get = page.locator
     expect(get("header .brand")).to_have_text("Elostirion")
-    assert get(".panorama img").evaluate_all("images => images.length === 3 && images.every(i => i.naturalWidth > 0)")
+    expect(get(".panorama")).to_have_count(3)
+    assert get(".panorama img").evaluate_all("images => images.length === 5 && images.every(i => i.naturalWidth > 0)")
     get("#forward").click()
     expect(get("#number")).to_have_text("02")
     get("#explore-slide").click()

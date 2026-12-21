@@ -32,6 +32,8 @@ SITE_FILES = {
     "/assets/inter-latin-ext-wght-normal.woff2",
     "/assets/grid.svg",
     "/assets/corridor.webp",
+    "/assets/clouds.webp",
+    "/assets/pylons.webp",
     "/assets/wind.webp",
     "/assets/transmission.webp",
     "/assets/inter-latin-wght-normal.woff2",

@@ -26,6 +26,11 @@
     <symbol id="zoom" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></symbol>
     <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
     <symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <path id="blade" d="M0 0C-2-6-3-13-2-21L0-73Q1-75 1-71L3-18Q3-11 0 0"/>
+    <g id="rotor">
+      <use href="#blade"/><use href="#blade" transform="rotate(120)"/><use href="#blade" transform="rotate(240)"/>
+      <circle r="3"/>
+    </g>
   </svg>
   <header>
     <a class="brand" href="#top"><svg aria-hidden="true"><use href="#mark"/></svg>Elostirion</a>
@@ -40,11 +45,33 @@
   </header>
   <main>
     <section class="hero" id="top" aria-label="Platform overview" aria-roledescription="carousel">
-      <div class="panorama">
-        <img src="/assets/corridor.webp" alt="" fetchpriority="high">
+      <div class="panorama corridor">
+        <div class="plate" aria-hidden="true">
+          <img class="mountains" src="/assets/corridor.webp" alt="" fetchpriority="high">
+          <img class="clouds" src="/assets/clouds.webp" alt="" fetchpriority="high">
+          <div class="lines">
+            <img src="/assets/pylons.webp" alt="" fetchpriority="high">
+            <svg viewBox="0 0 2400 1440" class="current">
+              <path pathLength="100" d="M1144 729Q1351 875 1559 481Q2034 459 2509 238"/>
+              <path pathLength="100" d="M1125 780Q1310 991 1494 662Q1969 760 2444 659"/>
+              <path pathLength="100" d="M1139 850Q1340 1152 1541 914Q2016 1176 2491 1238"/>
+            </svg>
+          </div>
+        </div>
         <button class="target" aria-label="Inspect tower T-001" aria-haspopup="dialog"><span>T-001</span></button>
       </div>
-      <div class="panorama" aria-hidden="true"><img src="/assets/wind.webp" alt="" fetchpriority="low"></div>
+      <div class="panorama wind" aria-hidden="true">
+        <div class="plate">
+          <img src="/assets/wind.webp" alt="" fetchpriority="low">
+          <svg viewBox="0 0 1280 853" class="turbines">
+            <g transform="translate(218 269) scale(.73)"><use href="#rotor" fill="#a9afb0"/></g>
+            <g transform="translate(369 258) scale(.76)"><use href="#rotor" fill="#959da0"/></g>
+            <g transform="translate(575 224) scale(.84)"><use href="#rotor" fill="#67747b"/></g>
+            <g transform="translate(777 221) scale(.95)"><use href="#rotor" fill="#354149"/></g>
+            <g transform="translate(1107 182)"><use href="#rotor" fill="#202b30"/></g>
+          </svg>
+        </div>
+      </div>
       <div class="panorama" aria-hidden="true"><img src="/assets/transmission.webp" alt="" fetchpriority="low"></div>
       <div class="intro" aria-live="polite" aria-atomic="true">
         <h1>Power grid<br>intelligence</h1>

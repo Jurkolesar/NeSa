@@ -77,7 +77,7 @@ nav a:is(:hover,[aria-current])::before { color: #ff3024; transform: rotate(45de
   padding: 110px var(--gutter) 100px;
 }
 :root { --strip: clamp(54px, 4.35vw, 84px) }
-.panorama, .panorama::after, .panorama img, #scene, #scene canvas {
+.panorama, .panorama::after, .panorama img, .plate svg, .lines, #scene, #scene canvas {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -86,18 +86,76 @@ nav a:is(:hover,[aria-current])::before { color: #ff3024; transform: rotate(45de
 }
 .panorama { z-index: -2; transition: opacity .7s; container-type: size }
 .panorama[aria-hidden=true] { opacity: 0; visibility: hidden; transition: opacity .7s, visibility 0s .7s }
-.panorama:first-child {
+.corridor {
   /* Offset from the tower axis to the insulator in the 5:3 cover image. */
   --pin-x: calc(73.33% - max(11.1cqw, 18.5cqh));
   --pin-y: calc(37.5% + max(3cqw, 5cqh));
 }
-.panorama img {
+.panorama > img {
   object-fit: cover;
   object-position: 73.33% 37.5%;
-  transform-origin: var(--pin-x, 70%) var(--pin-y, 40%);
-  animation: drift 24s ease-in-out alternate infinite;
 }
-@keyframes drift { to { transform: scale(1.09) } }
+/* Each plate crops as a unit, keeping its SVG paths aligned at every aspect ratio. */
+.plate {
+  position: absolute;
+  width: max(100cqw, 100cqh * 5 / 3);
+  aspect-ratio: 5 / 3;
+  left: 73.33%;
+  top: 37.5%;
+  translate: -73.33% -37.5%;
+}
+.plate .clouds {
+  height: 41.67%;
+  mask-image: linear-gradient(black 65%, transparent);
+  animation: clouds 22s linear alternate infinite;
+}
+@keyframes clouds {
+  from { transform: scaleX(1.24) translateX(-9%) }
+  to { transform: scaleX(1.24) translateX(9%) }
+}
+.mountains { animation: approach 16s ease-in-out alternate infinite }
+@keyframes approach { to { transform: scale(1.07) translate(2%, 1.5%) } }
+.lines {
+  transform-origin: 62.23% 42.5%;
+  animation: flyby 13s ease-in-out alternate infinite;
+}
+@keyframes flyby {
+  from { transform: scale(1.01) }
+  to { transform: scale(1.23) skewX(-4deg) }
+}
+.current path {
+  stroke: white;
+  stroke-width: 3;
+  stroke-dasharray: 3 97;
+  animation: transmit 5s linear infinite;
+}
+.current path:nth-child(2) { animation-delay: -2.1s }
+.current path:nth-child(3) { animation-delay: -3.7s }
+@keyframes transmit {
+  0% { stroke-dashoffset: 3; opacity: 0 }
+  20%, 88% { opacity: .95 }
+  100% { stroke-dashoffset: -97; opacity: 0 }
+}
+.wind .plate { aspect-ratio: 3 / 2; width: max(100cqw, 150cqh) }
+.turbines { stroke: none }
+.turbines use { animation: turn 6s linear infinite }
+.turbines g:nth-child(even) use { animation-delay: -1.45s; animation-duration: 6.6s }
+.turbines g:nth-child(3) use { animation-delay: -3s; animation-duration: 5.8s }
+@keyframes turn { to { transform: rotate(360deg) } }
+.wind .plate, .panorama > img {
+  transform-origin: 70% 40%;
+  animation: drift 12s ease-in-out alternate infinite;
+}
+@keyframes drift { to { transform: scale(1.16) translateX(2%) } }
+@supports (animation-timeline: view()) {
+  .hero { view-timeline: --flyover }
+  body:not(.paused) .panorama {
+    animation: recede linear both;
+    animation-timeline: --flyover;
+    animation-range: exit;
+  }
+  @keyframes recede { to { transform: translateY(22%) scale(1.18) } }
+}
 .panorama::after {
   content: '';
   background: linear-gradient(90deg, #070c13b8, #0a111870 43%, transparent 70%),
@@ -143,6 +201,18 @@ nav a:is(:hover,[aria-current])::before { color: #ff3024; transform: rotate(45de
 }
 .target span { position: absolute; bottom: calc(100% + 14px); right: 50%; margin-right: 54px; background: #121212; padding: 3px 7px; font-size: 11px; white-space: nowrap }
 .target span::before { content: ''; position: absolute; top: 100%; left: 100%; height: 1px; width: 39px; background: white; transform-origin: left; transform: rotate(32deg) }
+.target::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  background: linear-gradient(transparent, #ff302455 95%, #ff2515 95%);
+  animation: track 4s ease-in-out infinite;
+}
+@keyframes track {
+  0%, 45%, 100% { transform: translateY(-60%); opacity: 0 }
+  14%, 30% { opacity: 1 }
+  44% { transform: translateY(50%); opacity: 0 }
+}
 .target:hover::before { transform: scale(1.25) }
 .target:hover span { background: #d52218 }
 .horizon {
@@ -168,7 +238,19 @@ nav a:is(:hover,[aria-current])::before { color: #ff3024; transform: rotate(45de
 .ticker li { display: flex; align-items: center; white-space: nowrap; margin-inline: 1.9vw }
 .ticker li::before, .eyebrow::before { content: ''; width: 7px; height: 7px; background: #ff2315; margin-right: 14px; flex: none }
 @keyframes ticker { to { transform: translateX(-100%) } }
-.paused .ticker ul, .paused .panorama img, .panorama[aria-hidden=true] img { animation-play-state: paused }
+.paused .ticker ul, .paused .panorama, .offscreen .panorama,
+body:has(#viewer[open]) .panorama, .panorama[aria-hidden=true] { --play: paused }
+.ticker ul, .hero .panorama *, .hero .target::after { animation-play-state: var(--play, running) }
+
+/* One-off entrances never hide content if JS or animation is disabled. */
+body:not(.paused) .enter :is(.eyebrow,h2), body:not(.paused) .intro.enter h1 {
+  animation: uncover .85s cubic-bezier(.22,.7,.25,1) backwards;
+}
+body:not(.paused) .enter :is(.columns, .copy), body:not(.paused) .intro.enter p {
+  animation: lift .75s .12s ease-out backwards;
+}
+@keyframes uncover { from { clip-path: inset(0 0 100%); transform: translateY(28px) } to { clip-path: inset(0) } }
+@keyframes lift { from { opacity: 0; transform: translateY(22px) } }
 
 /* Interactive grid */
 #scene { z-index: -1; filter: grayscale(1) }

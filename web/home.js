@@ -39,6 +39,21 @@
 
   const panoramas = document.querySelectorAll('.panorama');
   const exploreSlide = $('#explore-slide');
+  const hero = $('.hero');
+  const intro = $('.intro');
+  const inView = new IntersectionObserver(entries => {
+    for (const {target, intersectionRatio} of entries) {
+      if (target === hero) {
+        hero.classList.toggle('offscreen', intersectionRatio < .04);
+      } else if (intersectionRatio >= .04) {
+        target.classList.add('enter');
+        inView.unobserve(target);
+      }
+    }
+  }, {threshold: .04});
+  inView.observe(hero);
+  inView.observe(intro);
+  for (const {section} of sections) inView.observe(section);
   const slides = [
     {
       heading: $('h1').innerHTML, description: $('.intro p').textContent,
@@ -61,6 +76,10 @@
       image.setAttribute('aria-hidden', i !== slide);
     });
     const {heading, description, link, action} = slides[slide];
+    // Restart the reveal in the same paint as the new headline.
+    intro.classList.remove('enter');
+    void intro.offsetWidth;
+    intro.classList.add('enter');
     $('h1').innerHTML = heading;
     $('.intro p').textContent = description;
     exploreSlide.href = link;
@@ -69,7 +88,7 @@
   }
   $('#back').onclick = () => changeSlide(-1);
   $('#forward').onclick = () => changeSlide(1);
-  $('.hero').onkeydown = event => {
+  hero.onkeydown = event => {
     if (event.key === 'ArrowRight') changeSlide(1);
     if (event.key === 'ArrowLeft') changeSlide(-1);
   };

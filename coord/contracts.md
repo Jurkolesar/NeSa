@@ -114,8 +114,9 @@ API. `GET /office.html` serves the Elostirion dashboard under the existing
 office access rules. No change to field or office API authentication.
 `/theme.js` and `/theme.css` are public presentation assets. The color preference
 is stored in the browser only and does not change a workspace or user record.
-`/assets/corridor.webp`, `/assets/wind.webp` and `/assets/transmission.webp`
-are static homepage artwork. They contain no operational imagery or data.
+`/assets/corridor.webp`, `/assets/clouds.webp`, `/assets/pylons.webp`,
+`/assets/wind.webp` and `/assets/transmission.webp` are static homepage
+artwork. They contain no operational imagery or data.
 For browser navigation to `/office.html`, the HTTP Basic 401 challenge includes
 an HTML help page if sign-in is cancelled. API errors remain JSON.
 
