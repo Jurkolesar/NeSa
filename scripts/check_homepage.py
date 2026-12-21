@@ -153,6 +153,12 @@ def check(browser, width, height):
     expect(get("#toggle")).to_have_attribute("aria-label", "Play call")
     get("summary").last.click()
     expect(get("details").last.locator("p")).to_be_visible()
+    expect(get("footer .brand use")).to_have_attribute("href", "#mark")
+    expect(get("footer .signature text")).to_have_text("ELOSTIRION")
+    expect(get("footer .signature")).to_have_css("stroke", "rgb(250, 250, 250)")
+    assert get("footer .signature").bounding_box()["width"] >= width * .88
+    get('footer a[href="#top"]').last.click()
+    expect(get(".hero")).to_be_in_viewport()
     get("a.office").click()
     expect(get("h1")).to_have_text("Operations overview")
     assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
@@ -183,6 +189,9 @@ def check(browser, width, height):
         expect(get(".phone-tools")).to_have_text("Calling is not configured on this server.")
     page.goto(BASE + "/#orders/open")
     expect(get("h1")).to_have_text("Work orders")
+    assert get('.orders [data-action="approve"]').evaluate_all("""buttons =>
+        buttons.every(b => b.getBoundingClientRect().right < b.closest('.orders').getBoundingClientRect().right)
+    """)
     page.get_by_role("button", name="Switch to light theme").press("Enter")
     expect(get("html")).to_have_css("color-scheme", "light")
     expect(get(".orders")).to_have_css("background-color", "rgb(255, 255, 255)")

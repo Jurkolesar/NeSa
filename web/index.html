@@ -14,7 +14,7 @@
   <script src="/home.js" defer></script>
   <script src="/landscape.js" defer></script>
 </head>
-<body>
+<body class="paused">
   <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
     <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
     <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v18m-8-8 8 8 8-8"/></symbol>
@@ -40,6 +40,7 @@
       <a href="#voice">Voice agent</a>
       <a href="#faq">FAQ</a>
     </nav>
+    <button class="theme-toggle" type="button" hidden></button>
     <a class="office" href="/office.html">Dashboard <svg><use href="#out"/></svg></a>
     <button id="menu" aria-label="Toggle navigation" aria-controls="navigation" aria-expanded="false"><span></span><span></span></button>
   </header>
@@ -253,8 +254,10 @@
     <span>Chemistry &amp; Engineering · Grok Build Hackathon Vienna</span>
     <a href="https://github.com/Jurkolesar/NeSa" target="_blank" rel="noopener">GitHub ↗</a>
     <a href="/assets/credits.txt">Credits</a>
-    <button class="theme-toggle" type="button" hidden></button>
     <a href="#top">Back to top ↑</a>
+    <svg class="signature" aria-hidden="true" viewBox="0 0 1000 154">
+      <text x="494" y="146" text-anchor="middle" textLength="992" lengthAdjust="spacingAndGlyphs">ELOSTIRION</text>
+    </svg>
   </footer>
 </body>
 </html>

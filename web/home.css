@@ -70,6 +70,7 @@ nav a::before {
 nav a:is(:hover,[aria-current])::before { color: #ff3024; transform: rotate(45deg) }
 .office svg { transition: transform .2s }
 .office:hover svg { transform: translate(2px,-2px); color: #ff3024 }
+header .theme-toggle:not([hidden]) { margin: 0 18px 0 auto; width: 32px; height: 32px; border-radius: 0; border-color: #ffffff38 }
 #menu { display: none }
 .hero {
   position: relative;
@@ -442,6 +443,7 @@ dt { color: var(--muted) }
 .transcript button.current { box-shadow: -2px 0 var(--accent); padding-left: 10px; margin-left: -10px }
 .transcript b { display: block; font-weight: 500; margin-bottom: 4px; color: var(--paper) }
 .transcript button:nth-child(odd) b { color: var(--accent) }
+#faq { max-width: 900px; padding-bottom: clamp(72px, 8vw, 120px) }
 #faq h2 { margin-bottom: 56px }
 details { border-top: 1px solid var(--line) }
 summary { cursor: pointer; padding: 24px 0; list-style: none; display: flex; gap: 24px; align-items: center; justify-content: space-between; font-size: clamp(18px, 2vw, 24px); letter-spacing: -.035em }
@@ -449,9 +451,40 @@ summary::-webkit-details-marker { display: none }
 summary::after { content: '+'; color: var(--muted) }
 details[open] summary::after { content: '−'; color: var(--accent) }
 details p { padding-bottom: 32px; max-width: 700px }
-footer { padding: 48px var(--gutter); border-top: 1px solid var(--line); gap: 32px; color: var(--muted); flex-wrap: wrap; overflow: hidden; font-size: 14px }
-footer .brand { margin-right: auto; color: var(--paper) }
-footer a:hover { color: var(--accent) }
+footer {
+  background: #050505;
+  border-top: 1px solid #ffffff35;
+  padding: 48px var(--gutter) 0;
+  gap: 32px;
+  color: #d6d6d6;
+  flex-wrap: wrap;
+  overflow: hidden;
+  font: 12px/1.5 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: .06em;
+}
+footer .brand { margin-right: auto; color: white }
+footer > span::before { content: ''; display: inline-block; background: #ff2315; width: 7px; height: 7px; margin-right: 12px }
+footer a:hover { color: #ff594e }
+.signature {
+  width: 100%;
+  height: auto;
+  font: 510 183px Inter, sans-serif;
+  letter-spacing: -.055em;
+  fill: #050505;
+  paint-order: stroke fill;
+  stroke-width: 2.2;
+  stroke: #fafafa;
+  mask-image: linear-gradient(#000 30%, #0002 100%);
+  margin: 4vw 0 0;
+}
+@supports (animation-timeline: view()) {
+  body:not(.paused) .signature {
+    animation: uncover linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 85%;
+  }
+}
 .signin { max-width:540px; margin:auto; padding:20vh 22px 60px }
 .signin-bar { display:flex; align-items:center; justify-content:space-between }
 .signin h1 { font-size:clamp(42px,7vw,66px); margin-top:56px; letter-spacing:-.055em; line-height: 1.1; font-weight: 500 }
@@ -469,6 +502,10 @@ footer a:hover { color: var(--accent) }
 [data-theme="light"] :is(.schedule-bar,.presets) [aria-pressed=true] { color: white }
 [data-theme="light"] :is(.steps button[aria-expanded=true], .transcript button.current, .transcript button:hover, .steps button:hover) { color: var(--paper) }
 [data-theme="light"] :is(.label, .zoom-icon, .jobs span) { color: white }
+@media (max-width: 1080px) {
+  footer > span { width: 100%; order: 1 }
+  .signature { order: 2 }
+}
 @media (max-width: 940px) {
   .intro h1 { font-size: 6.5vw }
   nav { display: none; inset: 100% 0 auto; transform: none; background: #050505; padding: 8px 16px 20px }
@@ -477,13 +514,12 @@ footer a:hover { color: var(--accent) }
   #menu span { width: 19px; height: 1px; background: white }
   #menu[aria-expanded=true] span:first-child { transform: translateY(3.5px) rotate(45deg) }
   #menu[aria-expanded=true] span:last-child { transform: translateY(-3.5px) rotate(-45deg) }
-  .office { margin-left: auto }
   .columns { gap: 5%; grid-template-columns: 1fr 1.25fr }
   .ticker li { margin-inline: 22px }
-  footer > span { width: 100%; order: 1 }
 }
 @media (max-width: 740px) {
   .brand { font-size: 19px; gap: 5px }
+  header .theme-toggle:not([hidden]) { margin-right: 10px }
   .office { font-size: 11px; gap: 5px }
   .hero { align-items: end; min-height: max(590px, 100svh - var(--strip)); padding-bottom: max(134px, 17svh) }
   .panorama::after { background: linear-gradient(0deg, #040910e8, #070f1b99 41%, transparent 71%) }
@@ -515,15 +551,20 @@ footer a:hover { color: var(--accent) }
   .actions { margin-top: 24px; gap: 9px }
   .actions .btn { padding: 0 18px; height: 44px; font-size: 14px }
   .pin span { display: none }
-  footer { gap: 20px; font-size: 12px }
+  footer { gap: 16px; font-size: 11px; padding-top: 32px }
+  .signature { stroke-width: 4.4 }
 }
 @media (max-width: 480px) {
+  footer .brand { width: 100% }
+  footer { justify-content: space-between }
   .player { gap: 10px }
   .presets button { padding-inline: 10px }
   .viewer-info .btn { padding-inline: 12px }
 }
 @media (max-width: 370px) {
   :root { --gutter: 15px }
+  header { padding-inline: 10px }
+  #menu { padding-left: 10px }
   .counter { position: absolute; top: -14px; right: 0; font-size: 0; margin: 0; gap: 0 }
   .counter i { width: 79px }
   .brand { font-size: 17px }
