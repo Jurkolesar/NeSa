@@ -12,15 +12,18 @@ def check_motion(browser):
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(BASE)
-    expect(page.locator("#stage")).to_have_text("risk assessment", timeout=15000)
+    image = page.locator(".panorama img").first
+    expect(image).to_have_css("animation-play-state", "running")
     page.locator("#motion").click()
-    expect(page.locator("#stage span")).to_have_css("opacity", "1")
-    for name in ("outage planning", "crew dispatch", "grid inspections"):
-        page.locator("#trace").click()
-        expect(page.locator("#stage")).to_have_text(name)
+    expect(image).to_have_css("animation-play-state", "paused")
+    expect(page.locator(".ticker ul").first).to_have_css("animation-play-state", "paused")
+    for target in ("#demo", "#voice", "#grid"):
+        page.locator("#forward").click()
+        expect(page.locator("#explore-slide")).to_have_attribute("href", target)
+        expect(page.locator(".panorama[aria-hidden=false]")).to_have_count(1)
     assert not errors, errors
     page.close()
-    print("Animated and manual stages passed")
+    print("Panorama, ticker and slide controls passed")
 
 
 def check(browser, width, height):
@@ -32,12 +35,18 @@ def check(browser, width, height):
     page.on("request", lambda r: errors.append(r.url) if r.method == "POST" else None)
     page.goto(BASE)
     get = page.locator
-    expect(get(".wordmark")).to_have_text("Elostirion")
-    expect(get("#stage")).to_have_text("grid inspections")
-    get("#trace").click()
-    expect(get("#stage")).to_have_text("risk assessment")
+    expect(get("header .brand")).to_have_text("Elostirion")
+    assert get(".panorama img").evaluate_all("images => images.length === 3 && images.every(i => i.naturalWidth > 0)")
+    get("#forward").click()
+    expect(get("#number")).to_have_text("02")
+    get("#explore-slide").click()
+    expect(get("#rank")).to_be_visible()
+    get("header .brand").click()
+    get("#back").press("ArrowLeft")
+    expect(get("#number")).to_have_text("01")
     assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
     expect(get("#motion")).to_have_attribute("aria-label", "Play animation")
+    expect(get(".panorama img").first).to_have_css("animation-play-state", "paused")
     get("#motion").click()
     expect(get("#motion")).to_have_attribute("aria-label", "Pause animation")
     get("#motion").click()
@@ -47,13 +56,12 @@ def check(browser, width, height):
         page.keyboard.press("Escape")
         expect(get("nav")).not_to_be_visible()
 
-    get("#weather").click()
-    expect(get("#weather")).to_have_attribute("aria-pressed", "true")
+    get(".target").click()
+    expect(get("#finding")).to_have_text("Broken insulator")
+    get("#dismiss").click()
     get('.horizon a').click()
+    get("#forecast").click()
     expect(get("#forecast")).to_have_attribute("aria-pressed", "true")
-    get("#forecast").click()
-    expect(get("#weather")).to_have_attribute("aria-pressed", "false")
-    get("#forecast").click()
     get(".pin").first.click()
     expect(get("#viewer")).to_be_visible()
     expect(get("#reading")).to_have_text("Risk 97 / 100")
@@ -74,9 +82,12 @@ def check(browser, width, height):
     get('[data-gust="42"]').click()
     expect(get("#wind-alert")).to_contain_text("Site clearance still required")
     expect(get("#score")).to_have_text("72 / 100")
-    expect(get("#weather")).to_have_attribute("aria-pressed", "false")
+    expect(get("#forecast")).to_have_attribute("aria-pressed", "false")
     get("header .brand").click()
-    get(".actions .primary").click()
+    if get("#menu").is_visible():
+        get("#menu").click()
+    get('nav a[href="#workflow"]').click()
+    get('[aria-controls="inspect"]').click()
     get("#samples button").nth(2).click()
     expect(get("#tower")).to_contain_text("Human review")
     get(".photo").click()
@@ -104,12 +115,9 @@ def check(browser, width, height):
     expect(get("#download")).not_to_be_visible()
 
     get("header .brand").click()
-    if get("#listen").is_visible():
-        get("#listen").click()
-    else:
-        get("#menu").click()
-        get('nav a[href="#voice"]').click()
-        get("#toggle").click()
+    get("#back").click()
+    expect(get("#number")).to_have_text("03")
+    get("#explore-slide").click()
     page.wait_for_function("document.querySelector('audio').currentTime > 0.1")
     get("#rate").click()
     expect(get("#rate")).to_have_text("1.5×")
@@ -139,10 +147,11 @@ def check(browser, width, height):
         page.wait_for_function("""() => document.querySelector(
             'office-landscape canvas'
         ).getContext('2d').getImageData(0, 0, 1, 1).data[3] > 0""")
-    get('nav a[href="#resources"]').click()
+    # Manager navigation hides these tabs; the office still supports deep links.
+    page.goto(BASE + "/office.html#resources")
     get('a[href="#resources/stock"]').click()
     expect(get(".resource-row")).to_have_count(len(state["stock"]))
-    get('nav a[href="#calls"]').click()
+    page.goto(BASE + "/office.html#calls")
     if not state["calls_enabled"]:
         expect(get(".phone-tools")).to_have_text("Calling is not configured on this server.")
     page.goto(BASE + "/#orders/open")
@@ -168,7 +177,7 @@ def check(browser, width, height):
 
 if __name__ == "__main__":
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch()
+        browser = playwright.chromium.launch(channel=os.environ.get("ELO_TEST_CHANNEL"))
         check_motion(browser)
         for viewport in [(1366, 768), (800, 950), (390, 844), (320, 670)]:
             check(browser, *viewport)

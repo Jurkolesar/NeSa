@@ -1,5 +1,8 @@
 # P1 status
 
+- Current task (P1, in progress): Rebuild the public Elostirion homepage for localhost using ASI's visual design. Files: web/{index.html,home.css,home.js,landscape.js,assets/}, backend/access.py, scripts/check_homepage.py, coord/{contracts,status-P1}.md. The contract lists three new static images. Acceptance: responsive hero, grid and demo interactions, accessible motion and navigation, unchanged office access.
+- Done: local FastAPI preview started. Blockers: ASI's live browser view returns a checkpoint; using a published design capture. What you need from the other person: nothing for this task.
+
 - Current task (P1): Technician sessions and live line samples are in the office app. Martin (`TECH-01`) and Eva (`TECH-02`) sign in with `CREW_PASSWORD` (rehearsal password `linework`, not the office key). The manager keeps the full dashboard. A technician sees only their orders, the recorded tower on the active job, and Call from the line. During that field call the phone samples a JPEG every few seconds to `POST /live_frame`. Grok classifies the still. The latest watch does not approve work. Files: backend/{access,calls,closeups,crew,main,test_crew}.py, web/{office.html,sign-in.html,app.js,phone.js,crew.js,crew.css}, coord/contracts.md. Mazed reads the same watch from mazed/.
 - Done: 84 backend tests passed, including session isolation, no approve, a missing tower staying empty, and a second frame within 8 seconds not calling Grok. 13 Mazed checks passed with LiveKit disabled. No live call placed for this check.
 - Done: Blend the homepage hero into the grid without a hard edge. Files: web/home.css. Four browser sizes passed; the transition and controls were verified in both themes, including zoom and reduced motion.
