@@ -1,5 +1,8 @@
 # P1 status
 
+- Current task (P1): Promote the verified homepage and role pages to `main`, preserving the previous production code. Scope: the reviewed redesign, this status file and the Git rollback tag.
+- Done: `website-before-redesign-2026-12-22` is on origin at `bd5904b`. The old production homepage matched its HTML byte for byte. Independent verification confirmed the tag and ancestry. 107 backend tests and the responsive browser suite passed before promotion. Blockers: none. What you need from the other person: nothing.
+
 - Current task (P1, complete): Separate manager and technician pages, including the local demo. Files: backend/{access,main,test_crew}.py, web/ dashboard, homepage and crew assets, scripts/check_homepage.py, coord/{contracts,status-P1}.md. Contract adds `/technician.html` and scoped `/technician_roster`; `/office.html` remains the manager page.
 - Done: 107 backend tests and four viewport smoke tests passed. Independent browser verification confirmed that the manager, Martin and Eva retain separate orders and URLs on reload in the same browser, with no manager actions on the crew page. Stale preview links return to the roster. No live calls or order changes. Blockers: none. What you need from the other person: nothing.
 
