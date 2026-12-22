@@ -21,6 +21,10 @@ from backend.storage import now
 SITE_FILES = {
     "/",
     "/index.html",
+    "/favicon.ico",
+    "/favicon.svg",
+    "/apple-touch-icon.png",
+    "/assets/elostirion-preview.jpg",
     "/home.css",
     "/home.js",
     "/theme.css",

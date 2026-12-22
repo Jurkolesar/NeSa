@@ -127,6 +127,9 @@ is stored in the browser only and does not change a workspace or user record.
 `/assets/corridor.webp`, `/assets/clouds.webp`, `/assets/pylons.webp`,
 `/assets/wind.webp` and `/assets/transmission.webp` are static homepage
 artwork. They contain no operational imagery or data.
+`/favicon.ico`, `/favicon.svg`, `/apple-touch-icon.png` and
+`/assets/elostirion-preview.jpg` are public, read-only branding files for
+browser tabs, bookmarks and link previews.
 For browser navigation to `/office.html`, the HTTP Basic 401 challenge includes
 an HTML help page if sign-in is cancelled. API errors remain JSON.
 

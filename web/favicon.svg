@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <title>Elostirion</title>
+  <rect width="48" height="48" rx="8" fill="#050505"/>
+  <path transform="translate(5 10)" fill="#ff392c" d="M11 1h27l-4 7H7zm-5 9h24l-4 7H2zm-2 9h27l-4 7H0z"/>
+</svg>
