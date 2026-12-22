@@ -1,5 +1,15 @@
 GridMind · Grok Build Hackathon Vienna
 
+Homepage artwork
+The transmission corridor is an illustration, not a photograph of a real
+inspection site. The towers and cables are rendered over edited Unsplash
+landscapes. Photography used under https://unsplash.com/license :
+Mountains: https://images.unsplash.com/photo-1500534314209-a25ddb2bd429
+Clouds: https://images.unsplash.com/photo-1475924156734-496f6cac6ec1
+Forest: https://images.unsplash.com/photo-1476362555312-ab9e108a0b7e
+Wind: https://images.unsplash.com/photo-1532601224476-15c79f2f7a51
+Transmission: https://images.unsplash.com/photo-1473341304170-971dccb5ac1e
+
 Inspection photography
 InsPLAD by André Luiz Vieira-e-Silva, Heitor Felix, Francisco Simões and
 Veronica Teichrieb. Noncommercial use only. See /samples/CREDITS.txt for

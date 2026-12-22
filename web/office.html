@@ -4,25 +4,25 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#060508">
+  <!-- Chrome checks navigation opt-in before external styles necessarily load. -->
+  <style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto } }</style>
   <script src="/theme.js"></script>
-  <script src="/viewas.js"></script>
   <link rel="stylesheet" href="/viewas.css">
   <title>Elostirion · Operations overview</title>
-  <link rel="icon" href="/assets/grid.svg">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='red' d='M8 4H32L28 11H4ZM4 13H24L20 20H0ZM4 22H28L24 29H0Z'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/style.css">
-  <link rel="stylesheet" href="/office.css">
   <link rel="stylesheet" href="/phone.css">
   <link rel="stylesheet" href="/assignments.css">
   <link rel="stylesheet" href="/theme.css">
   <link rel="stylesheet" href="/chief.css">
-  <link rel="stylesheet" href="/crew.css">
+  <link rel="stylesheet" href="/office.css">
   <script src="/landscape.js" defer></script>
+  <script src="/workspace.js" defer></script>
   <script src="/overview.js" defer></script>
   <script src="/resources.js" defer></script>
   <script src="/phone.js" defer></script>
   <script src="/assignments.js" defer></script>
   <script src="/chief.js" defer></script>
-  <script src="/crew.js" defer></script>
   <script src="/app.js" defer></script>
   <script src="/coach.js" defer></script>
   <script src="/calls.js" defer></script>
@@ -30,10 +30,18 @@
 <body>
   <header>
     <div class="bar wrap">
-      <a class="brand" href="/" aria-label="Elostirion · Back to homepage"><img src="/assets/grid.svg" alt="">Elostirion</a>
+      <a class="brand" href="/" aria-label="Elostirion · Back to homepage">
+        <svg viewBox="0 0 38 28" aria-hidden="true"><path fill="currentColor" d="M11 1h27l-4 7H7zm-5 9h24l-4 7H2zm-2 9h27l-4 7H0z"/></svg>Elostirion
+      </a>
       <nav aria-label="Workspace"></nav>
       <div class="account">
         <span id="connection" class="connecting" role="status">Connecting</span>
+        <button id="motion" type="button" aria-label="Pause animation">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+            <path class="pause" d="M6 4h4v16H6zm8 0h4v16h-4z"/>
+            <path class="play" d="M6 3v18l15-9z"/>
+          </svg>
+        </button>
         <button class="theme-toggle" type="button" hidden></button>
         <button class="secondary compact" data-action="ring" disabled>
           <svg class="icon" aria-hidden="true" width="15" height="15"><use href="/assets/icons.svg#phone-call"/></svg>Call
@@ -42,7 +50,9 @@
     </div>
   </header>
   <div class="toast" role="status" hidden></div>
-  <main class="wrap"><p role="status">Loading inspection data…</p></main>
+  <main class="wrap" data-view="overview/loading">
+    <div class="lead"><p class="meta" role="status">Loading inspection data…</p></div>
+  </main>
   <dialog aria-labelledby="dialog-title"></dialog>
 </body>
 </html>

@@ -1,3 +1,34 @@
+async function openTechnicianPage() {
+  try {
+    const {role, technicians} = await api('technician_roster');
+    const manager = role === 'manager';
+    const person = manager ? new URLSearchParams(location.search).get('as') : technicians[0]?.id;
+    if (!person) {
+      $('#connection').hidden = true;
+      main.innerHTML = `<div class="lead"><div><div class="meta">Field operations</div>
+        <h1>Choose a technician</h1></div></div>
+        <section class="panel roster"><div class="section-head"><h2>Technicians</h2>
+          <a class="link" href="/office.html">Manager ${icon('arrow-right', 16)}</a></div>
+        ${technicians.map(t => `<a class="crew-member" href="${technicianURL(t.id)}">
+          <small>${esc(t.id)}</small><b>${esc(t.name)}</b>${icon('arrow-right')}</a>`).join('') ||
+          empty('No technicians registered', 'Add a technician in the manager workspace.')}</section>`;
+      enterView('roster');
+      return;
+    }
+    if (!technicians.some(t => t.id === person)) throw Error('Technician not on the roster.');
+    if (manager) mountViewSwitch(technicians, person);
+    connectDashboard(() => {
+      document.title = `${data.name} · Technician · Elostirion`;
+      main.innerHTML = crewPage();
+      enterView('crew');
+    }, person);
+  } catch (error) {
+    connection('Offline');
+    main.innerHTML = empty('Could not open technician page', '<a class="link" href="/technician.html">Try again</a>');
+    notify(error.message);
+  }
+}
+
 function lineReady() {
   const place = data.place;
   if (!data.calls_enabled || !place) return false;
@@ -9,7 +40,8 @@ function lineReady() {
 function placeCopy() {
   const place = data.place;
   if (!place) {
-    return `<div class="empty"><strong>Nowhere to go yet</strong><p>No approved job is assigned to you. The office will send one when there is work.</p></div>`;
+    return `<div class="empty">${icon('clipboard-list', 30)}<strong>No active assignment</strong>
+      <p>When the office approves a job, its tower and dispatch details will appear here.</p></div>`;
   }
   const tower = place.tower;
   const where = tower
@@ -21,29 +53,35 @@ function placeCopy() {
   const look = watch
     ? `<p class="crew-look">Latest sample · ${esc(names[watch.defect] || watch.observation || 'Unclear')}. A few seconds apart, not every frame. This does not approve the climb.</p>`
     : '';
-  return `<div class="crew-where">${where}${look}</div>`;
+  return `<div class="crew-where"><p class="meta">${esc(place.work_order_id)} · ${esc(names[place.defect] || place.defect)}</p>${where}${look}</div>`;
 }
 
 function crewPage() {
   const jobs = data.orders.map(order => {
     const site = data.towers.find(item => item.id === order.tower_id);
-    return `<li><b>${esc(names[order.defect] || order.defect)}</b>
-      <span>${esc(statuses[order.status] || order.status)} · ${esc(site?.name || order.tower_id || 'Tower unavailable')}</span>
-      <small>${esc(order.id)}</small></li>`;
+    return `<li><div><small>${esc(order.id)} · ${esc(order.tower_id || 'Tower unavailable')}</small>
+      <b>${esc(names[order.defect] || order.defect)}</b>
+      ${site?.name ? `<span>${esc(site.name)}</span>` : ''}</div>
+      <span class="state ${esc(order.status)}">${esc(statuses[order.status] || order.status)}</span></li>`;
   }).join('');
+  const active = data.orders.find(order => order.id === data.place?.work_order_id);
   const blocked = data.place && !lineReady()
-    ? `<p class="muted">Accept the job on the dispatcher call, then call the agent from the tower.</p>`
+    ? `<p class="crew-note">${active?.weather_stop ? 'Weather hold. Contact the office.' :
+      !data.calls_enabled ? 'Calling is not configured on this server.' :
+      'Accept the job on the dispatcher call before calling the agent.'}</p>`
     : '';
   const button = lineReady()
     ? `<button class="primary crew-call" type="button" data-phone="line">Call the agent</button>`
     : '';
   return `<section class="crew-board">
-    <div class="lead"><div><div class="meta"><span>${esc(data.person_id)}</span><i></i><span>Technician</span></div>
+    <div class="lead"><div><div class="meta"><span>Technician · ${esc(data.person_id)}</span>${data.demo ? '<i></i> Demo' : ''}</div>
       <h1>${esc(data.name)}</h1></div></div>
-    <section class="panel crew-place"><div class="section-head"><h2>Where you should be now</h2></div>${placeCopy()}</section>
-    <section class="panel"><div class="section-head"><h2>Your work</h2></div>
+    <section class="panel crew-place"><div class="section-head"><h2>${icon('activity')}Current assignment</h2></div>
+      ${placeCopy()}${blocked}${button}</section>
+    <section class="panel"><div class="section-head"><h2>${icon('clipboard-list')}My work orders</h2><small>${data.orders.length}</small></div>
       ${jobs ? `<ul class="crew-jobs">${jobs}</ul>` : empty('No job assigned', 'Orders for other people stay on the manager dashboard.')}
-      ${blocked}${button}
     </section>
   </section>`;
 }
+
+openTechnicianPage();

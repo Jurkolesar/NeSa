@@ -110,10 +110,23 @@ format remains supported alongside explicit calls.
 `GET /` serves the standalone Elostirion demonstration. Only the page and its
 explicitly listed static presentation assets (including three public InsPLAD
 examples) are available without office credentials. The demo never calls an
-API. `GET /office.html` serves the Elostirion dashboard under the existing
-office access rules. No change to field or office API authentication.
+API. `GET /office.html` serves the manager dashboard. Signed-in technicians
+using this legacy entry point are redirected to `GET /technician.html`, their
+separate work page. Both pages require the existing office or crew session.
+An office user opening `/technician.html` can choose a roster member or open
+`/technician.html?as=TECH-01` directly. The selection belongs to that tab's URL.
+`GET /technician_roster` returns `{"role":"manager","technicians":[{"id":"TECH-01","name":"Martin Horváth"}]}`.
+For a technician login `role` is `technician` and only that login is listed.
+The roster is not public or available with field or invitation credentials.
+Office sessions and the unconfigured loopback demo can request the existing
+technician scope with `X-View-As` or `?as=` (event stream). Invalid technician
+selections are refused, never treated as manager access. Crew credentials
+remain restricted to their own identity. No change to field authentication.
 `/theme.js` and `/theme.css` are public presentation assets. The color preference
 is stored in the browser only and does not change a workspace or user record.
+`/assets/corridor.webp`, `/assets/clouds.webp`, `/assets/pylons.webp`,
+`/assets/wind.webp` and `/assets/transmission.webp` are static homepage
+artwork. They contain no operational imagery or data.
 For browser navigation to `/office.html`, the HTTP Basic 401 challenge includes
 an HTML help page if sign-in is cancelled. API errors remain JSON.
 

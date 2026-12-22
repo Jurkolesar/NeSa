@@ -10,7 +10,7 @@ import os
 import re
 from secrets import compare_digest
 
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 
 from backend.calls import fingerprint
 from backend.pipeline import ROOT
@@ -31,6 +31,11 @@ SITE_FILES = {
     "/phone.css",
     "/assets/inter-latin-ext-wght-normal.woff2",
     "/assets/grid.svg",
+    "/assets/corridor.webp",
+    "/assets/clouds.webp",
+    "/assets/pylons.webp",
+    "/assets/wind.webp",
+    "/assets/transmission.webp",
     "/assets/inter-latin-wght-normal.woff2",
     "/assets/dispatcher.mp3",
     "/assets/wave.png",
@@ -66,7 +71,7 @@ FIELD_POST = {
     "/live_frame",
 }
 CREW_GET = re.compile(
-    r"^/(?:office\.html|dashboard|events|call_token|live_watch/[^/]+|photo/[^/]+)$"
+    r"^/(?:technician\.html|technician_roster|dashboard|events|call_token|live_watch/[^/]+|photo/[^/]+)$"
 )
 CREW_ASSET = re.compile(r"^/(?:[\w.-]+\.(?:js|css|svg|woff2|mp3|png|txt|webp)|assets/[\w.-]+)$")
 
@@ -194,12 +199,15 @@ async def authorize(request, call_next):
         office_ok = bool(
             office and scheme.lower() == "basic" and compare_digest(credential.encode(), expected)
         )
-        view_as = headers.get("x-view-as") or request.query_params.get("as") or ""
-        if office_ok and re.fullmatch(r"[A-Za-z0-9_-]{1,40}", view_as):
-            # The manager switched to a technician view: act exactly as that technician.
-            person = await asyncio.to_thread(roster_member, request, view_as)
-            if person:
-                request.state.technician = person
+        view_as = headers.get("x-view-as", request.query_params.get("as"))
+        if (office_ok or local_demo) and view_as is not None:
+            if not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", view_as) or not await asyncio.to_thread(
+                roster_member, request, view_as
+            ):
+                if path == "/technician.html" and "x-view-as" not in headers and request.method in {"GET", "HEAD"}:
+                    return RedirectResponse("/technician.html", headers={"Cache-Control": "private, no-store"})
+                return JSONResponse({"detail": "Unknown technician"}, 404)
+            request.state.technician = view_as
         if not local_demo and not office_ok:
             person = await asyncio.to_thread(match_crew, request, scheme, credential)
             if person:
@@ -209,7 +217,7 @@ async def authorize(request, call_next):
                     "WWW-Authenticate": 'Basic realm="Elostirion office"',
                     "Cache-Control": "private, no-store",
                 }
-                if path == "/office.html" and "text/html" in headers.get("accept", ""):
+                if path in {"/office.html", "/technician.html"} and "text/html" in headers.get("accept", ""):
                     return FileResponse(
                         ROOT / "web/sign-in.html", status_code=401, headers=challenge
                     )
@@ -219,6 +227,13 @@ async def authorize(request, call_next):
                     headers=challenge,
                 )
         if request.state.technician:
+            if view_as is not None and view_as != request.state.technician:
+                return JSONResponse({"detail": "Technician session cannot change identity"}, 403)
+            if path == "/office.html" and request.method in {"GET", "HEAD"}:
+                target = "/technician.html"
+                if office_ok or local_demo:
+                    target += f"?as={request.state.technician}"
+                return RedirectResponse(target, headers={"Cache-Control": "private, no-store"})
             if not crew_allowed(request.method, path):
                 return JSONResponse({"detail": "Technician session cannot do that"}, 403)
         elif field and headers.get("x-demo-call") == "1":

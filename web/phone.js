@@ -28,6 +28,7 @@
   async function request(path, body, options={}) {
     const headers = new Headers(options.headers);
     if (worker) headers.set('Authorization',`Worker ${token}`);
+    else if (document.body.classList.contains('crew')) headers.set('X-View-As', identity());
     if (body) headers.set('Content-Type','application/json');
     const res = await fetch(path,{...options,headers, method:body?'POST':'GET',
       credentials:worker?'omit':'same-origin', redirect:'error', cache:'no-store',

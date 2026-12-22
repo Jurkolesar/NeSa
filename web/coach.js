@@ -36,6 +36,8 @@
   // office.html?tour restarts the tour at step 1.
   if (new URLSearchParams(location.search).has('tour')) { set(STEP, '0'); set(OFF, ''); }
   let index = Math.min(Number(get(STEP, '0')) || 0, STEPS.length);
+  const crew = document.body.classList.contains('crew');
+  if (crew && (index < 6 || index > 8)) return;
   let off = get(OFF, '') === '1';
   let target = null, armed = null;
 
@@ -70,6 +72,7 @@
   }
 
   function update() {
+    if (crew && !q('#view-switch')) return clear();
     if (off || index >= STEPS.length) return clear();
     let [label, find, event, wait] = STEPS[index];
     let el = find();
@@ -105,7 +108,7 @@
   addEventListener('DOMContentLoaded', () => {
     // A small header button that puts the tour back on step 1 at any time.
     const slot = q('header .account');
-    if (slot && !q('#tour-restart')) {
+    if (!crew && slot && !q('#tour-restart')) {
       const b = document.createElement('button');
       b.id = 'tour-restart';
       b.type = 'button';

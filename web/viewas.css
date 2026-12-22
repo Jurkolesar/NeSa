@@ -1,9 +1,8 @@
 /* Manager view: only what the manager needs. Other pages stay reachable by link. */
 nav a[href="#inspections"], nav a[href="#calls"], nav a[href="#resources"], nav a[href="#chief"] {display:none}
 header [data-action="ring"] {display:none}
-#view-switch {font:inherit;font-size:14px;color:inherit;background:transparent;border:1px solid var(--line);border-radius:999px;padding:7px 12px;min-height:40px;margin-right:10px;cursor:pointer}
+#view-switch {font:inherit;font-size:14px;color:inherit;background:transparent;border:1px solid var(--line);border-radius:0;padding:7px 12px;min-height:40px;margin-right:10px;cursor:pointer}
 #view-switch:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
-.as-technician .crew-call {font-size:18px;min-height:56px;padding:0 32px;margin-top:18px}
 
 /* Delete detection: quiet until confirmed. */
 button.danger {margin-top:16px;color:#ff8a8f;border-color:#ff8a8f55}
@@ -21,10 +20,10 @@ button.danger[data-confirm="yes"] {background:#e5484d;color:#fff;border-color:#e
 @media (min-width:1000px) {.guide-steps {grid-template-columns:repeat(5,minmax(0,1fr));gap:18px;padding-left:18px}}
 
 /* Product-tour hint: outline the next thing to click, tiny label beside it. */
-.coach-target {outline:2px solid #b794ff !important;outline-offset:4px;border-radius:10px;animation:coach-pulse 1.6s ease-in-out infinite}
-@keyframes coach-pulse {50% {outline-color:#b794ff55;outline-offset:7px}}
+.coach-target {outline:2px solid #ff5449 !important;outline-offset:4px;border-radius:0;animation:coach-pulse 1.6s ease-in-out infinite}
+@keyframes coach-pulse {50% {outline-color:#ff544955;outline-offset:7px}}
 @media (prefers-reduced-motion:reduce) {.coach-target {animation:none}}
-.coach-tip {position:fixed;z-index:60;display:flex;align-items:center;gap:6px;padding:6px 6px 6px 12px;border-radius:999px;background:#8b5cf6;color:#fff;font-size:13px;font-weight:600;white-space:nowrap;box-shadow:0 6px 18px #0007;pointer-events:auto}
-.coach-tip button {width:22px;height:22px;border-radius:50%;font-size:11px;color:#fff;opacity:.8}
+.coach-tip {position:fixed;z-index:60;display:flex;align-items:center;gap:6px;padding:6px 6px 6px 12px;border-radius:0;background:#b71e14;color:#fff;font-size:13px;font-weight:600;white-space:nowrap;box-shadow:0 6px 18px #0007;pointer-events:auto}
+.coach-tip button {width:22px;height:22px;border-radius:0;font-size:11px;color:#fff;opacity:.8}
 .coach-tip button:hover {opacity:1;background:#ffffff26}
 

@@ -1,5 +1,5 @@
-const $ = selector => document.querySelector(selector);
-const main = $('main'), dialog = $('dialog');
+const dialog = $('dialog');
+let ranked, page, filter;
 const pages = {
   overview: ['layout-dashboard', 'Overview'],
   inspections: ['scan-line', 'Inspections'],
@@ -9,14 +9,6 @@ const pages = {
   resources: ['layers', 'Resources'],
   chief: ['headset', 'Chief']
 };
-const names = {broken_insulator:'Broken insulator', corrosion:'Corrosion', birds_nest:'Bird’s nest',
-  missing_part:'Missing part', none:'No defect', unknown:'Unassessed', not_visible:'Not visible', unclear:'Unclear'};
-const statuses = {pending:'Pending approval', approved:'Approved', in_progress:'In progress',
-  closed:'Closed', handoff:'Handoff', fixed:'Fix confirmed', false_alarm:'False alarm'};
-let data, ranked, page, filter;
-let timer, requestId = 0, appliedId = 0;
-const esc = value => String(value).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const icon = (name, size=18) => `<svg aria-hidden="true" class="icon" width="${size}" height="${size}"><use href="/assets/icons.svg#${name}"/></svg>`;
 const towerIcon = `<svg class="icon" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="m6 22 6-20 6 20M4 8h16M2 13h20M8 18l8-5M16 18l-8-5M4 8l8-5 8 5M2 13l8-4m4 0 8 4"/></svg>`;
 const date = value => value ? new Date(value).toLocaleDateString('en-US', {month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}) : 'Not set';
 const time = value => new Date(value).toLocaleTimeString('en-GB');
@@ -35,52 +27,7 @@ const risk = f => !f || unassessed(f) ? 'Uninspected' : f.risk_score >= 75 ? 'Cr
 const reviewBadge = '<span class="badge review">Review</span>';
 const badge = f => unassessed(f) ? reviewBadge : `<span class="badge ${risk(f)}">${risk(f)}</span>`;
 const link = (to, text='View all') => `<a class="link" href="#${to}">${text} ${icon('arrow-right',16)}</a>`;
-const empty = (title, detail) => `<div class="empty"><strong>${title}</strong><p>${detail}</p></div>`;
 const iconBtn = (action, symbol, label) => `<button data-action="${action}" title="${label}" aria-label="${label}" class="icon-btn">${icon(symbol)}</button>`;
-
-async function api(path, body) {
-  const headers = {};
-  if (body) headers['Content-Type'] = 'application/json';
-  const res = await fetch('/' + path, {cache:'no-store', headers,
-    method:body ? 'POST' : 'GET', body:JSON.stringify(body)});
-  if (!res.ok) {
-    const error = await res.json().catch(() => ({}));
-    if (Array.isArray(error.detail)) throw Error(error.detail.map(e=>`${e.loc?.at(-1) || 'Input'}: ${e.msg}`).join(' · '));
-    throw Error(typeof error.detail === 'string' ? error.detail : `Request failed (${res.status}). Check your input.`);
-  }
-  return res.json();
-}
-
-function notify(text) {
-  const toast = $('.toast');
-  clearTimeout(timer);
-  toast.hidden = false;
-  toast.textContent = text;
-  timer = setTimeout(() => toast.hidden = true, 4500);
-}
-
-async function refresh() {
-  const id = ++requestId;
-  try {
-    const state = await api('dashboard');
-    if (id < appliedId) return;
-    appliedId = id;
-    connection(stream?.readyState === 1 ? 'Live' : 'Polling');
-    if (JSON.stringify(state) === JSON.stringify(data)) return;
-    data = state;
-    window.sessionPerson = state.person_id || 'MANAGER';
-    for (const event of state.events || []) window.phoneEvent(event);
-    const score = f => hasRisk(f) ? f.risk_score : 0;
-    ranked = (data.findings || []).slice().sort((a,b) => score(b) - score(a));
-    render();
-    if (state.role !== 'technician') watchWeather();
-  } catch (error) {
-    if (id !== requestId) return;
-    connection('Offline');
-    if (!data) main.innerHTML = empty('Could not load the dashboard', '<button class="link" data-action="refresh">Try again</button>');
-    notify(error.message);
-  }
-}
 
 function stats() {
   const rows = [
@@ -101,6 +48,8 @@ function risks() {
   return `<section class="panel ranking"><div class="section-head"><h2>${icon('triangle-alert')}Risk ranking</h2>${rows.length ? link('inspections/risk') : ''}</div>
     <div class="risk-list">${top.map(f => `<button class="risk-row" data-action="detail" data-id="${esc(f.id)}">
       ${photo(f)}<span class="row-info"><b>${names[f.defect]}</b><small>${esc(f.tower_id)} · ${esc(tower(f.tower_id)?.name || 'Tower unavailable')}</small></span>
+      <span class="risk-score ${risk(f)}" aria-label="Risk ${esc(f.risk_score)} out of 100">${esc(f.risk_score)}<small>/100</small>
+        <span><i style="width:${Math.min(100, Number(f.risk_score))}%"></i></span></span>
       ${badge(f)}${icon('chevron-right',16)}</button>`).join('') || (awaiting ? empty('Awaiting classification','Review outstanding findings before ranking risk.') :
         data.findings.length ? empty('No open risks','Check inspections for new findings.') : empty('No inspections yet','Findings will appear here in order of risk.'))}</div>
       ${awaiting ? `<div class="call-tip">${awaiting} unassessed ${link('inspections/review','Review findings')}</div>`:''}</section>`;
@@ -224,7 +173,6 @@ function forecastText(id) {
   return `${result.alert ? '<b class="error">Weather advisory</b><br>' : ''}${rows.join('<br>')}`;
 }
 function watchWeather() {
-  if (data?.role === 'technician') return;
   for (const o of data?.orders.filter(monitored) || []) {
     const prior = forecasts.get(o.id);
     if (prior && Date.now() - prior.started < 60000) continue;
@@ -330,18 +278,7 @@ function reports() {
 
 function render() {
   if (!data) return;
-  window.sessionPerson = data.person_id || 'MANAGER';
   const ring = $('[data-action="ring"]');
-  if (data.role === 'technician') {
-    ring.hidden = true;
-    document.body.classList.add('crew');
-    document.title = `${data.name} · Elostirion`;
-    $('nav').replaceChildren();
-    main.innerHTML = crewPage();
-    return;
-  }
-  ring.hidden = false;
-  document.body.classList.remove('crew');
   ring.disabled = !data.calls_enabled;
   ring.title = data.calls_enabled ? 'New call' : 'Calling is not configured on this server';
   const [key,selected] = location.hash.slice(1).split('/');
@@ -352,8 +289,8 @@ function render() {
   document.title = `${title} · Elostirion`;
   $('nav').innerHTML = Object.entries(pages).map(([id,[symbol,name]]) =>
     `<a href="#${id}" aria-label="${name}" ${id === page?'aria-current="page"':''}>${icon(symbol,17)}<span>${name}</span><small>${({orders:'Orders',calls:'Calls'})[id] || name}</small></a>`).join('');
-  const lead = `<div class="lead"><div><div class="meta">
-    <span>${data.workspace === 'demo' ? 'Demo · InsPLAD' : 'Office'}</span><i></i>
+  const lead = `<div class="lead">${home ? '<div class="weather-layer" aria-hidden="true"></div>' : ''}<div><div class="meta">
+    <span>Manager · ${data.workspace === 'demo' ? 'Demo' : 'Office'}</span><i></i>
     ${new Date().toLocaleDateString('en-GB',{month:'short',day:'numeric',year:'numeric'})}</div>
     <h1>${title}</h1></div>
     ${(home && (data.findings.length || data.running)) || page === 'inspections' ? `<button class="primary" data-action="upload" ${data.running?'disabled':''}>
@@ -365,6 +302,7 @@ function render() {
   const proposals = (page==='orders' || home) && data.proposals?.length ? assignmentPanel() : '';
   main.innerHTML = lead + progress + proposals + (home ? overview() : {inspections,orders,calls,reports,resources,chief:chiefPage}[page]());
   chiefMounted();
+  enterView(`${page}/${filter}`);
 }
 
 function modal(title, content, wide=false) {
@@ -424,7 +362,7 @@ function detail(f) {
     <ul>${Object.values(data.checks).map(text=>`<li>${esc(text)}</li>`).join('')}</ul>
     <ol>${(data.procedures[o.procedure_id] || []).map(step=>`<li>${esc(step)}</li>`).join('')}</ol></details>
     <p class="muted">Office approval does not authorize field work or switching.</p>
-    ${o.status === 'pending' && data.calls_enabled && data.role !== 'technician' ? `<button class="primary" data-action="call-manager" data-id="${esc(o.id)}">${icon('phone-call',17)} Call me about this</button>` : ''}
+    ${o.status === 'pending' && data.calls_enabled ? `<button class="primary" data-action="call-manager" data-id="${esc(o.id)}">${icon('phone-call',17)} Call me about this</button>` : ''}
     ${approval(o) || link(`calls/${esc(o.id)}`,'Field calls')}` : ''}
     ${data.role !== 'technician' ? `<button class="secondary danger" data-action="delete-finding" data-id="${esc(f.id)}">Delete detection</button>` : ''}</div></div>`);
   if (needsReview(f)) {
@@ -590,8 +528,7 @@ document.addEventListener('click', async e => {
   const {action,id} = button.dataset;
   try {
     if (action === 'close') dialog.close();
-    if (action === 'ring' && data?.role !== 'technician') await callDialog();
-    if (action === 'refresh') await refresh();
+    if (action === 'ring') await callDialog();
     if (action === 'detail') detail(finding(id));
     if (action === 'delete-finding') {
       if (button.dataset.confirm !== 'yes') {
@@ -689,25 +626,10 @@ dialog.addEventListener('submit', async event => {
 });
 
 window.addEventListener('hashchange', () => { dialog.close(); window.scrollTo(0,0); render(); });
-const stream = window.EventSource ? new EventSource('/events') : null;
-const status = $('#connection');
-function connection(label) {
-  status.textContent = label;
-  status.className = label === 'Live' ? 'online' : 'connecting';
-}
-let pending;
-stream?.addEventListener('open',refresh);
-stream?.addEventListener('error',() => connection('Polling'));
-stream?.addEventListener('message',event => {
-  const update = JSON.parse(event.data);
-  window.phoneEvent(update);
-  if (update.id <= (data?.events.at(-1)?.id || 0)) return;
-  // The stream replays history on page load, before the first snapshot can arrive.
-  if (data && (update.type === 'pipeline' || update.type === 'fallback')) notify(update.message);
-  clearTimeout(pending);
-  pending = setTimeout(refresh,80);
+connectDashboard(() => {
+  mountViewSwitch(data.technicians);
+  const score = f => hasRisk(f) ? f.risk_score : 0;
+  ranked = data.findings.slice().sort((a,b) => score(b) - score(a));
+  render();
+  watchWeather();
 });
-setInterval(() => {
-  if (stream?.readyState !== 1 || data?.running || status.textContent === 'Offline') refresh();
-}, 4000);
-refresh();

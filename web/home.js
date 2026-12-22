@@ -26,10 +26,6 @@
       next?.setAttribute('aria-current', 'location');
       activeLink = next;
     }
-    $('header').classList.toggle('solid', scrollY > 38);
-    const progress = Math.min(1, scrollY / innerHeight);
-    $('#field').style.transform = `scale(${1 + progress * 1.35})`;
-    $('#field').style.opacity = 1 - progress;
   }
   window.addEventListener('scroll', updateHeader, {passive: true});
   window.addEventListener('resize', updateHeader);
@@ -40,6 +36,76 @@
     location.replace('/office.html' + location.hash);
     return;
   }
+
+  const panoramas = document.querySelectorAll('.panorama');
+  const exploreSlide = $('#explore-slide');
+  const hero = $('.hero');
+  const intro = $('.intro');
+  const headline = Array.from(intro.querySelectorAll('h1 span'));
+  const progress = $('.counter i');
+  const motionEnabled = () => !document.body.classList.contains('paused');
+  document.addEventListener('motionchange', event => {
+    if (event.detail.paused) {
+      document.querySelectorAll('.enter').forEach(element => element.classList.remove('enter'));
+    }
+  });
+  const inView = new IntersectionObserver(entries => {
+    for (const {target, intersectionRatio} of entries) {
+      if (target === hero) {
+        hero.classList.toggle('offscreen', intersectionRatio < .04);
+      } else if (intersectionRatio >= .04) {
+        target.classList.toggle('enter', motionEnabled());
+        inView.unobserve(target);
+      }
+    }
+  }, {threshold: .04});
+  inView.observe(hero);
+  inView.observe(intro);
+  for (const {section} of sections) inView.observe(section);
+  const slides = [
+    {
+      heading: headline.map(line => line.textContent), description: $('.intro p').textContent,
+      link: exploreSlide.hash, action: exploreSlide.textContent
+    },
+    {
+      heading: ['Weather', 'risk'], description: 'See how a change in wind speed can move a repair up the queue or put it on hold.',
+      link: '#demo', action: 'Compare risk'
+    },
+    {
+      heading: ['Voice', 'dispatch'], description: 'Hear a voice agent negotiate an outage window for two repairs on the same line.',
+      link: '#voice', action: 'Hear a call'
+    }
+  ];
+  let slide = 0;
+  function changeSlide(delta, automatic = false) {
+    intro.setAttribute('aria-live', automatic ? 'off' : 'polite');
+    progress.getAnimations().forEach(animation => { animation.currentTime = 0; });
+    slide = (slide + delta + slides.length) % slides.length;
+    panoramas.forEach((image, i) => {
+      image.inert = i !== slide;
+      image.setAttribute('aria-hidden', i !== slide);
+    });
+    const {heading, description, link, action} = slides[slide];
+    // Restart the reveal in the same paint as the new headline.
+    intro.classList.remove('enter');
+    void intro.offsetWidth;
+    intro.classList.toggle('enter', motionEnabled());
+    headline.forEach((line, index) => { line.textContent = heading[index]; });
+    $('.intro p').textContent = description;
+    exploreSlide.href = link;
+    exploreSlide.querySelector('span').textContent = action;
+    $('#number').textContent = String(slide + 1).padStart(2, '0');
+  }
+  progress.addEventListener('animationend', () => changeSlide(1, true));
+  $('#back').onclick = () => changeSlide(-1);
+  $('#forward').onclick = () => changeSlide(1);
+  hero.onkeydown = event => {
+    if (event.key === 'ArrowRight') changeSlide(1);
+    if (event.key === 'ArrowLeft') changeSlide(-1);
+  };
+  const repeat = $('.ticker ul').cloneNode(true);
+  repeat.setAttribute('aria-hidden', 'true');
+  $('.ticker').append(repeat);
 
   // A local example, independent of the office API and any active field session.
   const samples = [
@@ -61,7 +127,6 @@
   ];
   let selected;
   const gust = $('#gust');
-  const weather = $('#weather');
   const forecast = $('#forecast');
   const presets = document.querySelectorAll('.presets button');
   function rank() {
@@ -79,11 +144,9 @@
     const storm = speed > 50;
     $('#wind-alert').textContent = storm ? 'Weather hold · Gusts exceed 50 km/h.' :
       'Within the gust threshold. Site clearance still required.';
-    if (storm !== (weather.getAttribute('aria-pressed') === 'true')) {
-      weather.setAttribute('aria-pressed', storm);
+    if (storm !== (forecast.getAttribute('aria-pressed') === 'true')) {
       forecast.setAttribute('aria-pressed', storm);
       forecast.querySelector('span').textContent = storm ? 'Clear storm' : 'Simulate storm';
-      weather.querySelector('use').setAttribute('href', storm ? '#storm' : '#night');
       $('#grid').dispatchEvent(new CustomEvent('forecast', {detail: {storm}}));
     }
     presets.forEach(button => button.setAttribute('aria-pressed', Number(button.dataset.gust) === speed));
@@ -97,7 +160,7 @@
       rank();
     };
   }
-  forecast.onclick = weather.onclick = () => {
+  forecast.onclick = () => {
     gust.value = gust.valueAsNumber > 50 ? 20 : 75;
     rank();
   };
@@ -158,6 +221,7 @@
     gust.focus({preventScroll:true});
   };
   $('.photo').onclick = () => openFinding(selected);
+  $('.target').onclick = () => openFinding(samples[0]);
   for (const sample of samples) {
     const pin = document.createElement('button');
     pin.className = 'pin';
@@ -192,10 +256,6 @@
     }
   }
   steps.forEach(button => button.onclick = () => showStep(button));
-  $('.actions .primary').onclick = () => {
-    showStep(steps[0], false);
-    $('.photo').classList.add('scanning');
-  };
   $('#to-risk').onclick = () => { showStep(steps[1]); gust.focus({preventScroll:true}); };
   $('#to-plan').onclick = () => { showStep(steps[2]); $('#plan a').focus({preventScroll:true}); };
 
@@ -255,7 +315,10 @@
       if (error.name !== 'AbortError') $('#audio-error').hidden = false;
     }
   }
-  $('#listen').onclick = play;
+  exploreSlide.onclick = () => {
+    if (exploreSlide.hash === '#demo') showStep(steps[1], false);
+    if (exploreSlide.hash === '#voice') play();
+  };
   toggle.onclick = () => audio.paused ? play() : audio.pause();
   audio.onplay = audio.onpause = syncToggle;
   audio.onloadedmetadata = audio.ontimeupdate = syncPlayer;

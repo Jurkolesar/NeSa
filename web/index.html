@@ -4,79 +4,106 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#060508">
+  <!-- Chrome checks navigation opt-in before external styles necessarily load. -->
+  <style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto } }</style>
   <script src="/theme.js"></script>
   <title>Elostirion — Power grid intelligence</title>
   <meta name="description" content="Explore how Elostirion inspects power lines, prioritizes repairs and negotiates an outage window by phone.">
-  <link rel="icon" href="/assets/grid.svg">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='red' d='M8 4H32L28 11H4ZM4 13H24L20 20H0ZM4 22H28L24 29H0Z'/%3E%3C/svg%3E">
   <link rel="preload" href="/assets/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/home.css">
   <link rel="stylesheet" href="/theme.css">
   <script src="/home.js" defer></script>
   <script src="/landscape.js" defer></script>
 </head>
-<body>
+<body class="paused">
   <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
     <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
     <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v18m-8-8 8 8 8-8"/></symbol>
     <symbol id="play" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M5 4.5a2 2 0 0 1 3-1.8l12 7.6a2 2 0 0 1 0 3.4L8 21.3a2 2 0 0 1-3-1.8z"/></symbol>
     <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M7 5v14m10-14v14"/></symbol>
-    <symbol id="audio" viewBox="0 0 24 24"><path d="M2 10v4m5-9v14m5-17v20m5-15v10m5-7v4"/></symbol>
-    <symbol id="night" viewBox="0 0 24 24"><path d="M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11ZM16 3v6m-3-3h6"/></symbol>
+    <symbol id="mark" viewBox="0 0 38 28"><path stroke="none" fill="currentColor" d="M11 1h27l-4 7H7zm-5 9h24l-4 7H2zm-2 9h27l-4 7H0z"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M2 12h20m-8-8 8 8-8 8"/></symbol>
     <symbol id="storm" viewBox="0 0 24 24"><path d="M5 16a5 5 0 0 1 0-10 7 7 0 0 1 13 2 4 4 0 1 1 1 8m-6-5-4 6h5l-4 6"/></symbol>
     <symbol id="zoom" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></symbol>
     <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
     <symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <path id="blade" d="M0 0C-2-6-3-13-2-21L0-73Q1-75 1-71L3-18Q3-11 0 0"/>
+    <g id="rotor">
+      <use href="#blade"/><use href="#blade" transform="rotate(120)"/><use href="#blade" transform="rotate(240)"/>
+      <circle r="3"/>
+    </g>
   </svg>
-  <a class="announcement" href="https://github.com/Jurkolesar/NeSa" target="_blank" rel="noopener">
-    Grok Build Hackathon Vienna <span>·</span> View on GitHub <svg><use href="#out"/></svg>
-  </a>
   <header>
-    <a class="brand" href="#top"><img src="/assets/grid.svg" alt="">Elostirion</a>
+    <a class="brand" href="#top" aria-label="Elostirion"><svg aria-hidden="true"><use href="#mark"/></svg><span>Elostirion</span></a>
     <nav aria-label="Main" id="navigation">
-      <a href="#grid">Explore grid</a>
-      <a href="#workflow">How it works</a>
+      <a href="#grid">Platform</a>
+      <a href="#workflow">Workflow</a>
       <a href="#voice">Voice agent</a>
       <a href="#faq">FAQ</a>
     </nav>
-    <a id="listen" href="#voice"><svg><use href="#audio"/></svg>Hear a call</a>
     <button class="theme-toggle" type="button" hidden></button>
-    <a class="btn office" href="/office.html"><span><span class="verb">Open </span>Dashboard</span> <svg><use href="#out"/></svg></a>
+    <a class="office" href="/office.html">Manager <svg><use href="#out"/></svg></a>
+    <a class="field" href="/technician.html">Technician <svg><use href="#out"/></svg></a>
     <button id="menu" aria-label="Toggle navigation" aria-controls="navigation" aria-expanded="false"><span></span><span></span></button>
   </header>
   <main>
-    <section class="hero" id="top" aria-labelledby="title">
-      <div id="field" aria-hidden="true">
-        <canvas id="flux"></canvas>
-        <canvas id="particles"></canvas>
-      </div>
-      <div class="telemetry" aria-hidden="true">
-        <div>Transmission grid<br>West line &nbsp; / &nbsp; T-001</div>
-        <div>48°12′40″ N<br>16°58′37″ E</div>
-      </div>
-      <div class="intro">
-        <div class="wordmark"><img src="/assets/grid.svg" alt="">Elostirion</div>
-        <h1 id="title" aria-label="AI agents for power grid maintenance">AI agents for<br><span id="stage"><span>grid inspections</span><canvas aria-hidden="true"></canvas></span></h1>
-        <p class="description">Elostirion spots defects in drone photos, ranks the risk and calls dispatch to schedule repairs.</p>
-        <div class="actions">
-          <a class="btn primary" href="#workflow">Run demo <svg><use href="#down"/></svg></a>
+    <section class="hero" id="top" aria-label="Platform overview" aria-roledescription="carousel">
+      <div class="panorama corridor">
+        <div class="plate" aria-hidden="true">
+          <img class="mountains" src="/assets/corridor.webp" alt="" fetchpriority="high">
+          <img class="clouds" src="/assets/clouds.webp" alt="" fetchpriority="high">
+          <div class="lines">
+            <img src="/assets/pylons.webp" alt="" fetchpriority="high">
+            <svg viewBox="0 0 2400 1440" class="current">
+              <path pathLength="100" d="M1144 729Q1351 875 1559 481Q2034 459 2509 238"/>
+              <path pathLength="100" d="M1125 780Q1310 991 1494 662Q1969 760 2444 659"/>
+              <path pathLength="100" d="M1139 850Q1340 1152 1541 914Q2016 1176 2491 1238"/>
+            </svg>
+          </div>
         </div>
-        <button id="trace" aria-label="Show next workflow stage"><i></i><span>01 / 04 &nbsp; Inspect photo</span><svg><use href="#next"/></svg></button>
+        <button class="target" aria-label="Inspect tower T-001" aria-haspopup="dialog"><span>T-001</span></button>
+      </div>
+      <div class="panorama wind" aria-hidden="true">
+        <div class="plate">
+          <img src="/assets/wind.webp" alt="" fetchpriority="low">
+          <svg viewBox="0 0 1280 853" class="turbines">
+            <g transform="translate(218 269) scale(.73)"><use href="#rotor" fill="#a9afb0"/></g>
+            <g transform="translate(369 258) scale(.76)"><use href="#rotor" fill="#959da0"/></g>
+            <g transform="translate(575 224) scale(.84)"><use href="#rotor" fill="#67747b"/></g>
+            <g transform="translate(777 221) scale(.95)"><use href="#rotor" fill="#354149"/></g>
+            <g transform="translate(1107 182)"><use href="#rotor" fill="#202b30"/></g>
+          </svg>
+        </div>
+      </div>
+      <div class="panorama" aria-hidden="true"><img src="/assets/transmission.webp" alt="" fetchpriority="low"></div>
+      <div class="intro" aria-live="off" aria-atomic="true">
+        <h1><span>Power grid</span> <span>intelligence</span></h1>
+        <p>AI agents that inspect power lines, rank risks and coordinate repairs.</p>
       </div>
       <div class="horizon">
-        <button id="motion" aria-label="Pause animation"><svg><use href="#pause"/></svg><span>Pause animation</span></button>
-        <a href="#grid" aria-label="Scroll to explore the grid"><svg><use href="#down"/></svg></a>
-        <button id="weather" aria-pressed="false" aria-label="Storm mode">
-          <svg><use href="#night"/></svg><span>Storm mode</span><i></i>
-        </button>
+        <a href="#grid" id="explore-slide"><svg><use href="#down"/></svg><span>Explore grid</span></a>
+        <div class="slides">
+          <button id="motion" aria-label="Pause animation"><svg><use href="#pause"/></svg></button>
+          <span class="counter"><span id="number">01</span><i aria-hidden="true"></i>03</span>
+          <button id="back" aria-label="Previous slide"><svg><use href="#arrow"/></svg></button>
+          <button id="forward" aria-label="Next slide"><svg><use href="#arrow"/></svg></button>
+        </div>
       </div>
     </section>
+    <div class="ticker" aria-label="Platform capabilities">
+      <ul>
+        <li>Drone inspection</li><li>Defect detection</li><li>Risk scoring</li><li>Weather monitoring</li>
+        <li>Outage planning</li><li>Voice dispatch</li><li>Repair reports</li>
+      </ul>
+    </div>
 
     <section id="grid" class="block" aria-labelledby="grid-title">
       <div id="scene" aria-hidden="true">
         <canvas id="landscape"></canvas>
         <canvas id="signals"></canvas>
       </div>
-      <p class="eyebrow">Interactive grid &nbsp; / &nbsp; Simulation</p>
+      <p class="eyebrow">Platform &nbsp; / &nbsp; Simulation</p>
       <h2 id="grid-title">Inspect the line</h2>
       <p class="copy">Select a tower to see what the drone found.</p>
       <div class="pins" role="group" aria-label="Explore inspection sites"></div>
@@ -111,7 +138,7 @@
     </dialog>
 
     <section class="block" id="workflow" aria-labelledby="workflow-title">
-      <p class="eyebrow">How it works</p>
+      <p class="eyebrow">01 &nbsp; / &nbsp; Workflow</p>
       <h2 id="workflow-title">From photo to repair plan</h2>
       <div class="columns">
         <div class="steps">
@@ -181,7 +208,7 @@
     </section>
 
     <section class="block" id="voice" aria-labelledby="voice-title">
-      <p class="eyebrow">Voice agent &nbsp; / &nbsp; Simulated call</p>
+      <p class="eyebrow">02 &nbsp; / &nbsp; Voice agent</p>
       <div class="columns">
         <div>
           <h2 id="voice-title">When Tuesday doesn’t work.</h2>
@@ -216,7 +243,7 @@
       </div>
     </section>
     <section class="block" id="faq" aria-labelledby="faq-title">
-      <p class="eyebrow">FAQ</p>
+      <p class="eyebrow">03 &nbsp; / &nbsp; FAQ</p>
       <h2 id="faq-title">Common questions</h2>
       <details><summary>What happens after detection?</summary><p>In the <a href="/office.html">Elostirion operations dashboard</a>, office staff can inspect each finding, approve an order and follow a field call through to its repair report. Hosted dashboards require office sign-in.</p></details>
       <details><summary>Where does a person step in?</summary><p>Predictions below 60% confidence go to human review. The office must approve work orders before a technician can log work. In this scheduling demo, only you can approve the proposed outage.</p></details>
@@ -226,13 +253,13 @@
     </section>
   </main>
   <footer>
-    <a class="brand" href="#top"><img src="/assets/grid.svg" alt="">Elostirion</a>
+    <a class="brand" href="#top"><svg aria-hidden="true"><use href="#mark"/></svg>Elostirion</a>
     <span>Chemistry &amp; Engineering · Grok Build Hackathon Vienna</span>
     <a href="https://github.com/Jurkolesar/NeSa" target="_blank" rel="noopener">GitHub ↗</a>
     <a href="/assets/credits.txt">Credits</a>
     <a href="#top">Back to top ↑</a>
-    <svg class="signature" aria-hidden="true" viewBox="0 0 1000 200">
-      <text x="500" y="182" text-anchor="middle" textLength="985" lengthAdjust="spacingAndGlyphs">Elostirion</text>
+    <svg class="signature" aria-hidden="true" viewBox="0 0 1000 154">
+      <text x="494" y="146" text-anchor="middle" textLength="992" lengthAdjust="spacingAndGlyphs">ELOSTIRION</text>
     </svg>
   </footer>
 </body>

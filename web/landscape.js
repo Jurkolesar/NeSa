@@ -1,22 +1,40 @@
-// The two illustrations share one animation clock and motion control.
+// A pause chosen on either page also applies after navigating to the other.
+(() => {
+  const motion = document.querySelector('#motion');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const key = 'elostirion-paused';
+  function apply(paused) {
+    document.body.classList.toggle('paused', paused);
+    motion.querySelector('use')?.setAttribute('href', paused ? '#play' : '#pause');
+    motion.title = paused ? 'Play animation' : 'Pause animation';
+    motion.setAttribute('aria-label', motion.title);
+    document.dispatchEvent(new CustomEvent('motionchange', {detail: {paused}}));
+  }
+  let saved = false;
+  try { saved = localStorage.getItem(key) === 'true'; } catch {}
+  apply(reduced.matches || saved);
+  motion.onclick = () => {
+    saved = !document.body.classList.contains('paused');
+    try { localStorage.setItem(key, String(saved)); } catch {}
+    apply(saved);
+  };
+  reduced.onchange = () => apply(reduced.matches || saved);
+})();
+
 function mountLandscape(scene, compact = false) {
   const paper = scene.querySelector('canvas:first-child').getContext('2d');
   const lights = scene.querySelector('canvas:last-child').getContext('2d');
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const {sin, cos, PI} = Math;
   let width, height, mobile, seed, drone, wires, beacons;
-  let paused = reduced.matches, clock = 0, last = 0, frame;
+  let paused = document.body.classList.contains('paused'), clock = 0, last = 0, frame;
   let pointer, storm = false, stars, drops;
   let steer = 0;
   const resize = new ResizeObserver(draw);
   resize.observe(scene);
   // Office intake reuses only the static landscape, never the demo controls.
   if (compact) return resize;
-  const motion = document.querySelector('#motion');
   const grid = scene.parentElement;
-  const field = document.querySelector('#field');
-  const hero = field.parentElement;
-  const visible = new Set();
+  let visible = false;
 
   // A repeatable distribution keeps the terrain stable through a resize.
   function random() {
@@ -43,181 +61,6 @@ function mountLandscape(scene, compact = false) {
     ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
     ctx.restore();
   }
-
-  // A bundle of current lines splits into two lobes and rejoins at the edges.
-  // Cache the filaments; only the points of light travel on every frame.
-  const flux = document.querySelector('#flux').getContext('2d');
-  const particles = document.querySelector('#particles').getContext('2d');
-  let w, h, rx, ry, center, paths, sparks, hover;
-  function drawField() {
-    w = field.clientWidth;
-    h = field.clientHeight;
-    // Render the glow below display resolution; the small moving lights stay crisp.
-    for (const ctx of [flux, particles]) {
-      const scale = ctx === flux ? Math.min(.85, 1600 / w) : Math.min(devicePixelRatio, 1.5);
-      ctx.canvas.width = w * scale;
-      ctx.canvas.height = h * scale;
-      ctx.scale(scale, scale);
-    }
-    const portrait = w < 1.15 * h || w <= 740;
-    center = h * (portrait ? .52 : .5);
-    rx = portrait ? Math.max(w * .73, 295) : Math.min(w * .33, h * .54);
-    ry = h * (portrait ? .406 : .488);
-    seed = 722;
-    const extent = w / (2 * rx);
-    // Sample the envelope once. Each strand has its own phase and offset.
-    const segments = Math.ceil(w / 9);
-    const envelope = Array.from({length: segments + 1}, (_, i) => {
-      const x = (i / segments * 2 - 1) * extent;
-      const edge = Math.abs(x);
-      const bend = Math.exp(-.56 * edge ** 2.45 - .18 * edge ** 6);
-      const spread = .09 + .04 * bend + .18 * Math.exp(-((edge - 1.02) ** 2) * 7);
-      return {x, bend, spread};
-    });
-    function strand(side, offset) {
-      const phase = 2 * PI * random();
-      const frequency = 4 + 5 * random();
-      return envelope.map(({x, bend, spread}) => {
-        const ripple = .09*sin(frequency*x + phase) + .045*sin(14*x - phase);
-        return center + side * ry * (bend + spread * (offset + ripple));
-      });
-    }
-    function stroke(points, weight, color, opacity) {
-      flux.beginPath();
-      for (let i = 0; i <= segments; i++) flux.lineTo(i * w / segments, points[i]);
-      flux.strokeStyle = color;
-      flux.globalAlpha = opacity;
-      flux.lineWidth = weight;
-      flux.stroke();
-    }
-    flux.globalCompositeOperation = 'lighter';
-    paths = [];
-    for (const side of [-1, 1]) {
-      // Broad light scattering behind a fine, hot core.
-      for (let i = 0; i < 38; i++) {
-        const offset = (random() + random() + random() - 1.5) * 1.8;
-        stroke(strand(side, offset), ry * (.13 + random()*.27), '#6521ed', .035);
-      }
-      for (let i = 0; i < 320; i++) {
-        const offset = (random() + random() - 1) * (i % 6 ? 1.2 : 2.4);
-        const path = strand(side, offset);
-        const fine = i % 3 === 0;
-        const color = Math.abs(offset) < .42 ? '#dfc6ff' : '#8952fb';
-        stroke(path, fine ? .7 : 2 + random()*4, color, fine ? .235 : .055);
-        if (fine) paths.push(path);
-      }
-    }
-    flux.globalCompositeOperation = 'source-over';
-    flux.globalAlpha = 1;
-    // Fine film grain breaks up the smooth glow at high pixel densities.
-    for (let i = 0; i < w*h*.015; i++) {
-      flux.fillStyle = i % 2 ? '#09021f20' : '#e4caff0c';
-      flux.fillRect(random()*w, random()*h, 1, 1);
-    }
-    sparks = Array.from({length: Math.floor(w*3.3)}, () => ({
-      path: paths[Math.floor(random()*paths.length)], start: random(),
-      speed: (.025 + random()*.068) * (random() < .5 ? 1 : -1),
-      size: random() ** 3, drift: random() * 2 * PI,
-    }));
-    animateField();
-  }
-
-  function animateField() {
-    const time = clock / 1000;
-    particles.clearRect(0,0,w,h);
-    particles.save();
-    particles.globalCompositeOperation = 'lighter';
-    particles.fillStyle = storm ? '#e5deff' : '#dcc5ff';
-    const speed = storm ? 2.4 : 1;
-    for (const spark of sparks) {
-      const {path, start, size, drift} = spark;
-      const u = (start + time*speed*spark.speed % 1 + 1) % 1;
-      const p = u * (path.length - 1);
-      const i = Math.floor(p);
-      let x = u*w;
-      let y = path[i] + (p-i)*(path[i+1] - path[i]) + 4*sin(time + drift);
-      if (hover && !paused) {
-        const dx = x-hover[0], dy = y-hover[1];
-        const force = Math.max(0, 1 - (dx*dx+dy*dy)/27000);
-        x += dx*force*.45;
-        y += dy*force*.45;
-      }
-      particles.globalAlpha = .18 + .36*size + .15*sin(time*2 + drift);
-      particles.fillRect(x, y, .55 + size*1.9, .45 + size);
-    }
-    particles.globalAlpha = 1;
-    if (hover && !paused) glow(particles, ...hover, 165, '#c097ff45');
-    for (let i = 0; i < 8; i++) {
-      const path = paths[Math.floor(i * paths.length / 8)];
-      const u = (time*.094*speed + i*.127) % 1;
-      const index = Math.floor(u*(path.length-1));
-      const y = path[index] + (path[index+1]-path[index])*(u*(path.length-1)-index);
-      glow(particles, u*w, y, ry*.3, storm ? '#9773ff87' : '#b788ff30');
-    }
-    particles.restore();
-  }
-
-  const stages = [
-    ['grid inspections', 'Inspect photo'],
-    ['risk assessment', 'Rank risk'],
-    ['outage planning', 'Plan repairs'],
-    ['crew dispatch', 'Call dispatch'],
-  ];
-  const stage = document.querySelector('#stage');
-  const word = stage.querySelector('span');
-  const dust = stage.querySelector('canvas').getContext('2d', {willReadFrequently: true});
-  const trace = document.querySelector('#trace');
-  let stageIndex = 0, elapsed = 0;
-  let flecks = [];
-
-  // Sample the actual typeset word once, then settle the points into the letters.
-  function scatter() {
-    const style = getComputedStyle(word);
-    const canvas = dust.canvas;
-    canvas.width = canvas.clientWidth;
-    canvas.height = canvas.clientHeight;
-    dust.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-    dust.letterSpacing = style.letterSpacing;
-    dust.fillStyle = style.color;
-    dust.textAlign = 'center';
-    dust.textBaseline = 'middle';
-    dust.fillText(word.textContent, canvas.width/2, canvas.height/2);
-    const {data} = dust.getImageData(0, 0, canvas.width, canvas.height);
-    flecks = [];
-    for (let y = 0; y < canvas.height; y += 2) {
-      for (let x = 0; x < canvas.width; x += 2) {
-        if (data[(y*canvas.width + x)*4 + 3] > 90) {
-          flecks.push([x, y, random() - .5, random() - .5]);
-        }
-      }
-    }
-    settle();
-  }
-
-  function settle() {
-    const progress = Math.min(1, elapsed/860);
-    const opacity = Math.max(0, 2*progress - 1);
-    word.style.opacity = opacity;
-    dust.clearRect(0,0,dust.canvas.width,dust.canvas.height);
-    if (progress === 1) {
-      flecks = [];
-      return;
-    }
-    const distance = (1-progress) ** 3 * 70;
-    dust.globalAlpha = 1-opacity;
-    for (const [x, y, dx, dy] of flecks) {
-      dust.fillRect(x + dx*distance, y + dy*distance, 1.6, 1.6);
-    }
-  }
-  function nextStage() {
-    elapsed = 0;
-    stageIndex = (stageIndex + 1) % stages.length;
-    const [name, action] = stages[stageIndex];
-    word.textContent = name;
-    trace.querySelector('span').textContent = `0${stageIndex+1} / 04 \u00a0 ${action}`;
-    if (!paused) scatter();
-  }
-  trace.onclick = nextStage;
 
   function sky() {
     paper.globalAlpha = 1;
@@ -568,57 +411,33 @@ function mountLandscape(scene, compact = false) {
   }
 
   function tick(now) {
-    if (now - last >= 32) {
+    if (now - last >= 15) {
       const delta = Math.min(64, now - last);
       clock += delta;
       last = now;
-      if (visible.has(hero)) {
-        animateField();
-        elapsed += delta;
-        if (flecks.length) settle();
-        if (elapsed >= 4000) nextStage();
-      }
-      if (visible.has(scene)) animate();
+      animate();
     }
     frame = requestAnimationFrame(tick);
   }
 
   function update() {
     cancelAnimationFrame(frame);
-    motion.querySelector('use').setAttribute('href', paused ? '#play' : '#pause');
-    const label = paused ? 'Play animation' : 'Pause animation';
-    motion.setAttribute('aria-label', label);
-    motion.querySelector('span').textContent = label;
-    grid.classList.toggle('paused', paused);
-    if (paused && flecks.length) {
-      elapsed = 860;
-      settle();
-    }
-    if (visible.size && !paused && !document.querySelector('#viewer').open) frame = requestAnimationFrame(tick);
+    if (visible && !paused && !document.querySelector('#viewer').open) frame = requestAnimationFrame(tick);
   }
 
-  motion.onclick = () => { paused = !paused; update(); };
+  document.addEventListener('motionchange', event => { paused = event.detail.paused; update(); });
   new MutationObserver(update).observe(document.querySelector('#viewer'), {attributeFilter: ['open']});
   grid.addEventListener('forecast', event => {
     storm = event.detail.storm;
     draw();
-    animateField();
   });
-  reduced.onchange = () => { paused = reduced.matches; update(); };
   grid.onpointermove = e => { pointer = [e.clientX, e.clientY - grid.getBoundingClientRect().top]; };
   grid.onpointerleave = () => { pointer = null; };
-  hero.onpointermove = e => { hover = [e.clientX, e.clientY - hero.getBoundingClientRect().top]; };
-  hero.onpointerleave = () => { hover = null; };
-  new ResizeObserver(drawField).observe(field);
-  const observer = new IntersectionObserver(entries => {
-    for (const entry of entries) {
-      if (entry.isIntersecting) visible.add(entry.target);
-      else visible.delete(entry.target);
-    }
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
     update();
-  });
-  observer.observe(scene);
-  observer.observe(hero);
+  }).observe(scene);
+  update();
 }
 
 if (document.querySelector('#scene')) mountLandscape(document.querySelector('#scene'));
