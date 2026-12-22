@@ -74,6 +74,39 @@ def check_motion(browser):
     print("Panorama, ticker and slide controls passed")
 
 
+def check_roles(browser):
+    context = browser.new_context(reduced_motion="reduce")
+    manager = context.new_page()
+    manager.goto(BASE)
+    manager.evaluate("localStorage.setItem('elo-view', 'TECH-02')")
+    manager.locator("a.office").click()
+    expect(manager.locator(".stats")).to_be_visible()
+    state = manager.request.get(BASE + "/dashboard").json()
+    if state["demo"]:
+        for tech in state["technicians"]:
+            crew = context.new_page()
+            crew.set_viewport_size({"width": 390, "height": 844})
+            crew.goto(BASE)
+            crew.locator("a.field").click()
+            expect(crew.locator(".roster")).to_be_visible()
+            crew.get_by_role("link", name=tech["name"], exact=False).click()
+            expect(crew).to_have_url(BASE + "/technician.html?as=" + tech["id"])
+            crew.reload()
+            expect(crew.locator("h1")).to_have_text(tech["name"])
+            expect(crew.locator('nav, [data-action="upload"], [data-action="approve"]')).to_have_count(0)
+            assigned = [o["id"] for o in state["orders"] if o["technician_id"] == tech["id"]]
+            assert sorted(assigned) == sorted(crew.evaluate("data.orders.map(order => order.id)"))
+            assert crew.evaluate("document.documentElement.scrollWidth === innerWidth")
+            manager.reload()
+            expect(manager.locator("#view-switch")).to_have_value("")
+            expect(crew.locator("#view-switch")).to_have_value(tech["id"])
+        crew.locator("#view-switch").select_option("")
+        expect(crew).to_have_url(BASE + "/office.html")
+        expect(crew.locator(".stats")).to_be_visible()
+    context.close()
+    print("Manager and technician page separation passed")
+
+
 def check(browser, width, height):
     page = browser.new_page(viewport={"width": width, "height": height}, reduced_motion="reduce")
     errors = []
@@ -240,6 +273,7 @@ def check(browser, width, height):
 if __name__ == "__main__":
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel=os.environ.get("ELO_TEST_CHANNEL"))
+        check_roles(browser)
         check_slide_navigation(browser)
         check_motion(browser)
         for viewport in [(1366, 768), (800, 950), (390, 844), (320, 670)]:

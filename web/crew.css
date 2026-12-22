@@ -1,15 +1,43 @@
-body.crew nav:empty {display:none}
-.crew-board {display:grid;gap:16px}
+.crew-label {font:12px var(--mono);text-transform:uppercase;letter-spacing:.08em}
+.crew-label::before {content:'';display:inline-block;width:7px;height:7px;background:#ff3022;margin-right:10px}
+.crew main {max-width:1180px}
+.crew #view-switch {width:245px}
+.crew-board {display:grid;grid-template-columns:minmax(0, 1fr) minmax(0, 1.25fr);gap:20px;align-items:start}
+.crew-board .lead {grid-column:1/-1;margin:0;min-height:clamp(185px,16vw,245px)}
+.crew .lead::before {background:linear-gradient(90deg,#07111be6,transparent),url(/assets/transmission.webp) center 48% / cover}
+.crew .panel {overflow-wrap:anywhere}
+.roster {max-width:780px;margin:0 auto}
+.crew-member {display:flex;gap:20px;align-items:center;padding:24px;font-size:clamp(18px,2vw,25px);letter-spacing:-.035em}
+.crew-member+.crew-member {border-top:1px solid var(--line)}
+.crew-member small {font:12px var(--mono)}
+.crew-member svg {margin-left:auto;transition:transform .3s}
+.crew-member:hover {background:var(--tint)}
+.crew-member:focus-visible {outline-offset:-3px}
+.crew-member:hover svg {color:var(--accent);transform:translateX(4px)}
 .crew-place {padding-bottom:8px}
-.crew-where {padding:4px 22px 18px}
+.crew-place .empty {max-width:360px}
+.crew-place .empty svg {margin-bottom:16px}
+.crew-where {padding:24px 22px 18px}
+.crew-where .meta {color:var(--muted)}
 .crew-where h2 {margin:0 0 6px;font-size:28px}
 .crew-where p {margin:0 0 6px}
 .crew-look {color:var(--ink)}
 .crew-jobs {list-style:none;margin:0;padding:0}
-.crew-jobs li {display:grid;gap:2px;padding:14px 22px;border-top:1px solid var(--line)}
+.crew-jobs li {display:flex;justify-content:space-between;align-items:center;gap:12px;padding:18px 22px}
+.crew-jobs li+li {border-top:1px solid var(--line)}
+.crew-jobs li div {display:grid;gap:3px}
+.crew-jobs b {font-size:17px;letter-spacing:-.025em}
+.crew-jobs div span,.crew-note {color:var(--muted)}
 .crew-jobs small {font:11px var(--mono);color:var(--muted)}
-.crew-call {margin:4px 22px 18px}
+.crew-call {margin:4px 22px 18px;font-size:18px;min-height:56px}
+.crew-note {padding:0 22px 16px}
 @media (max-width:740px) {
+  .crew-board {grid-template-columns:100%;gap:14px}
+  .crew-label {display:none}
+  .crew .lead h1 {max-width:none}
+  .crew-member {gap:12px;padding:18px 15px}
+  .crew-jobs li {padding:15px;flex-wrap:wrap}
+  .crew-jobs b {font-size:15px}
   .crew-where h2 {font-size:24px}
   .crew-call {width:calc(100% - 44px)}
 }

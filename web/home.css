@@ -35,7 +35,7 @@ button { background: none; border: none; padding: 0; font: inherit; cursor: poin
 svg { width: 1.1em; height: 1.1em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 5px }
 ::selection { background: #ff5449; color: var(--ink) }
-header, nav, nav a, .brand, .office, footer, .actions, .horizon, .slides, #explore-slide,
+header, nav, nav a, .brand, .office, .field, footer, .actions, .horizon, .slides, #explore-slide,
 .player, .steps button, .eyebrow, #forecast { display: flex; align-items: center }
 header, .horizon, .ticker, .target, .eyebrow, #forecast, .label, #duration, .transcript b {
   font: 12px/1.4 var(--mono);
@@ -57,7 +57,7 @@ header {
 .brand svg { width: 1.36em; height: 1em }
 .brand img { width: 24px }
 nav { position: absolute; left: 50%; transform: translateX(-50%); gap: clamp(24px, 3vw, 65px) }
-nav a, .office { gap: 10px; white-space: nowrap; height: 44px }
+nav a, .office, .field { gap: 10px; white-space: nowrap; height: 44px }
 nav a::before {
   content: '';
   width: 11px;
@@ -67,8 +67,9 @@ nav a::before {
   transition: transform .2s;
 }
 nav a:is(:hover,[aria-current])::before { color: #ff3024; transform: rotate(45deg) }
-.office svg { transition: transform .2s }
-.office:hover svg { transform: translate(2px,-2px); color: #ff3024 }
+.field { margin-left: 18px }
+:is(.office,.field) svg { transition: transform .2s }
+:is(.office,.field):hover svg { transform: translate(2px,-2px); color: #ff3024 }
 header .theme-toggle:not([hidden]) { margin: 0 18px 0 auto; width: 32px; height: 32px; border-radius: 0; border-color: #ffffff38 }
 #menu { display: none }
 .hero {
@@ -505,7 +506,7 @@ footer a:hover { color: #ff594e }
   footer > span { width: 100%; order: 1 }
   .signature { order: 2 }
 }
-@media (max-width: 940px) {
+@media (max-width: 1150px) {
   .intro h1 { font-size: 6.5vw }
   nav { display: none; inset: 100% 0 auto; transform: none; background: #050505; padding: 8px 16px 20px }
   header:has([aria-expanded=true]) nav { display: block }
@@ -519,7 +520,7 @@ footer a:hover { color: #ff594e }
 @media (max-width: 740px) {
   .brand { font-size: 19px; gap: 5px }
   header .theme-toggle:not([hidden]) { margin-right: 10px }
-  .office { font-size: 11px; gap: 5px }
+  .office, .field { font-size: 11px; gap: 5px }
   .hero { align-items: end; min-height: max(590px, 100svh - var(--strip)); padding-bottom: max(134px, 17svh) }
   .panorama::after { background: linear-gradient(0deg, #040910e8, #070f1b99 41%, transparent 71%) }
   .intro { margin: 0 }
@@ -554,6 +555,11 @@ footer a:hover { color: #ff594e }
   .signature { stroke-width: 4.4 }
 }
 @media (max-width: 480px) {
+  header { padding-inline: 10px }
+  header .brand { font-size: 16px }
+  #menu { padding-left: 10px }
+  .field { margin-left: 12px }
+  .office svg, .field svg { display: none }
   footer .brand { width: 100% }
   footer { justify-content: space-between }
   .player { gap: 10px }
@@ -562,8 +568,7 @@ footer a:hover { color: #ff594e }
 }
 @media (max-width: 370px) {
   :root { --gutter: 15px }
-  header { padding-inline: 10px }
-  #menu { padding-left: 10px }
+  header .brand span { display: none }
   .counter { position: absolute; top: -14px; right: 0; font-size: 0; margin: 0; gap: 0 }
   .counter i { width: 79px }
   .brand { font-size: 17px }
