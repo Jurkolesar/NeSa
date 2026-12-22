@@ -61,6 +61,46 @@ class CrewTest(unittest.TestCase):
         self.eva.auth = ("TECH-02", "linework")
         self.field = TestClient(main.app, headers={"Authorization": "Bearer voice"})
 
+    def test_separate_dashboard_pages_and_rosters(self):
+        for path in ("/technician.html", "/technician_roster"):
+            self.assertEqual(TestClient(main.app).get(path).status_code, 401)
+            self.assertEqual(self.field.get(path).status_code, 403)
+        self.assertIn('/app.js', self.office.get("/office.html").text)
+        self.assertNotIn('/crew.js', self.office.get("/office.html").text)
+        page = self.martin.get("/office.html")
+        self.assertEqual(page.url.path, "/technician.html")
+        self.assertIn('/crew.js', page.text)
+        self.assertNotIn('/app.js', page.text)
+        self.assertEqual(self.martin.get("/technician_roster").json(), {
+            "role": "technician",
+            "technicians": [{"id": "TECH-01", "name": "Martin Horváth"}],
+        })
+        self.assertEqual(self.martin.get("/technician.html?as=TECH-02").status_code, 403)
+        self.assertEqual(self.martin.get("/dashboard?as=TECH-02").status_code, 403)
+        self.assertEqual(self.office.get("/technician_roster").json()["role"], "manager")
+
+    def test_local_and_office_previews_remain_scoped(self):
+        for local in (False, True):
+            with self.subTest(local=local), patch.dict(
+                os.environ, {"OFFICE_API_KEY": "", "FIELD_API_KEY": ""} if local else {}
+            ):
+                client = TestClient(main.app) if local else self.office
+                self.assertEqual(client.get("/technician.html?as=TECH-02").status_code, 200)
+                self.assertEqual(client.get("/technician.html?as=unknown").url.query, b"")
+                headers = {"X-View-As": "TECH-02"}
+                preview = client.get("/dashboard", headers=headers).json()
+                self.assertEqual(preview["role"], "technician")
+                self.assertEqual(preview["person_id"], "TECH-02")
+                self.assertNotIn("stock", preview)
+                self.assertTrue(all(row["technician_id"] == "TECH-02" for row in preview["orders"]))
+                self.assertEqual(client.post("/approve", headers=headers, json={"work_order_id": "WO-001"}).status_code, 403)
+                self.assertEqual(client.get("/dashboard").json()["role"], "manager")
+                self.assertEqual(client.get("/dashboard?as=unknown").status_code, 404)
+                self.assertEqual(client.get("/events?as=unknown&once=true").status_code, 404)
+                self.assertEqual(client.get("/dashboard", headers={"X-View-As": ""}).status_code, 404)
+                if local:
+                    self.assertEqual(client.get("/technician_roster", headers={"X-Forwarded-Host": "example.org"}).status_code, 401)
+
     def test_sessions_stay_separate_and_do_not_invent_a_job(self):
         denied = self.martin.get("/dashboard", auth=("TECH-01", "desk"))
         self.assertEqual(denied.status_code, 401)

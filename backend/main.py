@@ -34,6 +34,7 @@ from backend.field import (
     log_for,
     lookup,
     receipt,
+    resources as field_resources,
     remember,
     router,
 )
@@ -135,6 +136,19 @@ async def stream(request: Request, once: bool = False):
     return StreamingResponse(
         frames(), media_type="text/event-stream", headers={"X-Accel-Buffering": "no"}
     )
+
+
+@app.get("/technician_roster")
+def technician_roster(request: Request):
+    person = request.state.technician
+    roster = field_resources(request.app.state.store.read(), "technicians")
+    return {
+        "role": "technician" if person else "manager",
+        "technicians": [
+            {"id": row["id"], "name": row["name"]}
+            for row in roster if not person or row["id"] == person
+        ],
+    }
 
 
 @app.get("/dashboard")
