@@ -271,6 +271,13 @@ class FieldTest(unittest.TestCase):
         with patch.dict(os.environ, FIELD_API_KEY="voice", OFFICE_API_KEY="dashboard"):
             for path in SITE_FILES:
                 self.assertEqual(self.client.get(path).status_code, 200, path)
+            homepage = self.client.get("/").text
+            for path in ("/favicon.ico", "/favicon.svg", "/apple-touch-icon.png", "/assets/elostirion-preview.jpg"):
+                self.assertIn(path, homepage)
+                response = self.client.head(path)
+                self.assertEqual(response.status_code, 200, path)
+                self.assertTrue(response.headers["content-type"].startswith("image/"), path)
+                self.assertNotIn("www-authenticate", response.headers)
             for path in ("/office.html", "/app.js", "/dashboard", "/photo/F-001", "/events"):
                 self.assertEqual(self.client.get(path).status_code, 401, path)
             cancelled = self.client.get("/office.html", headers={"Accept": "text/html"})
